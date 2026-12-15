@@ -134,7 +134,7 @@ The "before" numbers had a shadow pass in every frame (and it ran once per scene
 - **Audio has not been heard** (only that it runs without errors).
 - **SSR is not implemented** (see Decisions); `F` is Planar <-> Environment map.
 - **Touch controls not built.**
-- Weather retune (twilight brightness, overcast sky patch) was built but only partially re-viewed; butterflies were reduced in size after looking odd and not re-viewed up close; the 2126 kitsune close-up was not re-checked after the single-mesh change.
+- Weather: overcast and rain re-shot and checked (no sun glare, streaks, wet look). Twilight sky was pure black in that shot, so I added an indigo dusk floor to the sky shader and raised the twilight sky elevation; re-shot at the koi garden and Senbon: indigo sky with the skyline visible. Butterflies were reduced in size after looking odd and not re-viewed up close; the 2126 kitsune close-up was not re-checked after the single-mesh change.
 - Interior lights cast no shadows; only the Honden, Okusha-style halls are enterable (not the Rōmon or Temizuya).
 - Several config blocks are not read by the code (`casters` / `interior` in `shadows.js`, most of `buildings.json`, `overgrowth.js`) and six generated textures are unused (see `src/assets/README.md`).
 - Per-frame cost of a sun-shadow re-render was not cleanly measured (earlier noisy run: about +100 draw calls / +1.2M triangles per shadow frame, which happens in <= ~10% of frames).

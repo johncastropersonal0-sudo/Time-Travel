@@ -115,12 +115,12 @@ async function main(): Promise<void> {
   scene.fog = new THREE.FogExp2(0xc2b89c, 0.0034);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.12, 3600);
 
-  const skyOvercast = { value: 0 };
+  const skyOvercast = { value: 0 }, skyDusk = { value: 0 };
   const sky = new Sky();
   // overcast / rain: pull the dome toward a soft grey that follows its own brightness (no sun disc or glare)
   sky.material.onBeforeCompile = (sh) => {
-    sh.uniforms.uOvercast = skyOvercast;
-    sh.fragmentShader = 'uniform float uOvercast;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'float ovL = dot(texColor, vec3(0.3, 0.55, 0.15)); texColor = mix(texColor, vec3(0.6, 0.65, 0.72) * clamp(ovL * 0.8, 0.0, 0.85), uOvercast);\n\t\t\tgl_FragColor = vec4( texColor, 1.0 );');
+    sh.uniforms.uOvercast = skyOvercast; sh.uniforms.uDusk = skyDusk;
+    sh.fragmentShader = 'uniform float uOvercast;\nuniform float uDusk;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'float ovL = dot(texColor, vec3(0.3, 0.55, 0.15)); texColor = mix(texColor, vec3(0.6, 0.65, 0.72) * clamp(ovL * 0.8, 0.0, 0.85), uOvercast);\n\t\t\tfloat duH = clamp(normalize(vWorldPosition - cameraPosition).y, 0.0, 1.0); texColor = max(texColor, uDusk * mix(vec3(0.16, 0.19, 0.42), vec3(0.03, 0.045, 0.15), sqrt(duH)));\n\t\t\tgl_FragColor = vec4( texColor, 1.0 );');
   };
   sky.scale.setScalar(1000);
   const su = sky.material.uniforms;
@@ -471,6 +471,7 @@ async function main(): Promise<void> {
     rays.uniforms.uSunUV.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
     rays.uniforms.uVis.value = THREE.MathUtils.smoothstep(fwd, -0.15, 0.45);
     rays.uniforms.uStrength.value = 0.24 + 0.5 * weather.mod.rayAdd;
+    skyDusk.value = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.12, 0.35);   // indigo dusk floor so the dome never goes black
     skyOvercast.value = weather.mod.cloud; su.cloudCoverage.value = 0.4 + 0.6 * weather.mod.cloud; su.cloudDensity.value = 0.4 + 0.45 * weather.mod.cloud; su.mieDirectionalG.value = 0.8 - 0.45 * weather.mod.cloud;
     rays.uniforms.uTime.value = clock.getElapsed() % 1;
     rays.uniforms.uTint.value.copy(sun.color).lerp(goldTint, 0.5);
