@@ -191,6 +191,7 @@ async function main(): Promise<void> {
   water.u.uReflTex.value = refl.target.texture;
   const audio = new AudioEngine();
   audio.muted = settings.state.muted; audio.volume = settings.state.volume;
+  const audioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0 };   // reused every frame (no allocation)
   const kick = (): void => audio.start();                       // browsers only allow audio after a user gesture
   addEventListener('pointerdown', kick); addEventListener('keydown', kick);
   const toastEl = document.createElement('div');
@@ -238,6 +239,8 @@ async function main(): Promise<void> {
   // clicking the top year readout steps backward through the eras (needs the cursor, i.e. pointer unlocked; B does the same while locked)
   const yearEl = document.getElementById('year')!;
   yearEl.addEventListener('click', (ev) => { ev.stopPropagation(); era.travel(-1, camera.position); });
+  yearEl.setAttribute('role', 'button'); yearEl.tabIndex = 0;   // keyboard users: focus it and press Enter / Space to travel back
+  yearEl.addEventListener('keydown', (ev) => { if (ev.code === 'Enter' || ev.code === 'Space') { ev.preventDefault(); ev.stopPropagation(); era.travel(-1, camera.position); } });
   addEventListener('mousedown', () => { if (document.pointerLockElement) interact.activate(); });
 
   // ---- post: MSAA HDR target -> subtle bloom -> ACES output ----
@@ -454,7 +457,8 @@ async function main(): Promise<void> {
       const pn = world.path.nearest(cp.x, cp.z);
       const surf: Surface = pondD < 15 ? 'gravel' : pn.d < pn.hw ? 'stone' : 'earth';
       audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), surf, weather.wet);
-      audio.update(dt, { wind: rig.wind, pondDist: pondD, rain: weather.rain, wet: weather.wet, indoors: inside, altitude: Math.min(1, Math.max(0, cp.y / 240)), night });
+      audioState.wind = rig.wind; audioState.pondDist = pondD; audioState.rain = weather.rain; audioState.wet = weather.wet; audioState.indoors = inside; audioState.altitude = Math.min(1, Math.max(0, cp.y / 240)); audioState.night = night;
+      audio.update(dt, audioState);
     }
     fx.update(dt, innerHeight);
     gateDebug.update(camera);
@@ -540,7 +544,7 @@ async function main(): Promise<void> {
   try {
     weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
     renderer.setRenderTarget(composer.renderTarget1);
-    for (const e of [3, 1, 2, 0] as const) { era.setImmediate(e); await renderer.compileAsync(scene, camera); }
+    for (const e of [3, 1, 2, 0] as const) { era.setImmediate(e); if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); }
   } catch (err) { console.warn('shader pre-compile skipped:', err); }
   renderer.setRenderTarget(null);
   applyTier(tierName, tierWhy);

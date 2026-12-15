@@ -68,11 +68,15 @@ export class AudioEngine {
   toggleMute(): boolean { this.setMuted(!this.muted); return this.muted; }
   setVolume(v: number): void { this.volume = Math.max(0, Math.min(1, v)); if (this.ctx && !this.muted) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.06); }
 
+  private now = 0;
+  private setParam = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, this.now, 0.4); };
+
   /** per-frame: blend the ambient layers and schedule the random one-shots */
   update(dt: number, s: AudioState): void {
     const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
     this.t += dt;
-    const now = ctx.currentTime, set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, now, 0.4); };
+    const now = ctx.currentTime;
+    const set = this.setParam; this.now = now;
     const open = 1 - 0.7 * s.indoors;
     set(this.windGain.gain, (0.035 + 0.07 * s.wind + 0.03 * s.altitude) * open * (1 - 0.4 * s.rain));
     set(this.windBand.frequency, 380 + 260 * s.wind);

@@ -9,6 +9,8 @@
  *           --gpu                        use the machine's real GPU instead of the SwiftShader software renderer
  *           --url=http://localhost:5173  test an already running server instead of starting one
  *           --quick                      fewer shots (modern + future only)
+ *           --size=1280x720              screenshot size (smaller is much faster on the software renderer)
+ * An already running dev server on port 5173 is reused (a second Vite in the same folder can clash with it).
  * If Playwright is not installed the script says so and exits with code 2 (install: npm i -D playwright && npx playwright install chromium).
  */
 import { spawn } from 'node:child_process';
@@ -19,6 +21,7 @@ import { resolve } from 'node:path';
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? '').split('=')[1] ?? d;
 const flag = (k) => process.argv.includes(`--${k}`);
 const quality = arg('quality', 'low'), useGpu = flag('gpu'), quick = flag('quick');
+const [vw, vh] = arg('size', '1280x720').split('x').map(Number);
 const outDir = resolve('artifacts/screenshots');
 
 let chromium;
@@ -29,6 +32,9 @@ try { ({ chromium } = await import('playwright')); } catch {
 
 const freePort = () => new Promise((ok, no) => { const s = createServer(); s.listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); }); s.on('error', no); });
 let server = null, url = arg('url', '');
+if (!url) {
+  try { const r = await fetch('http://localhost:5173/'); if (r.ok && /Fushimi/.test(await r.text())) { url = 'http://localhost:5173/'; console.log('reusing the dev server already running on port 5173'); } } catch { /* nothing running there */ }
+}
 if (!url) {
   const port = await freePort();
   server = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -43,7 +49,7 @@ process.on('exit', stop); process.on('SIGINT', () => { stop(); process.exit(130)
 mkdirSync(outDir, { recursive: true });
 const args = useGpu ? ['--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ args });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 const problems = [], notes = [];
 const IGNORE = /GPU stall|ReadPixels|Automatic fallback to software WebGL|swiftshader/i;
 page.on('pageerror', (e) => problems.push(`PAGE ERROR: ${e.message}`));

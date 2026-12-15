@@ -3,7 +3,7 @@
 ## How we name things (to avoid confusion)
 - Earlier work used "Milestone 1–3" (engine, buildings, eras). Those are finished and are not renamed.
 - This upgrade uses **Parts A–H** and stages named by letter + number (A1, B3, ...). The old "Phase 1.1" style numbers are not used.
-- "Milestone 4" (weather G, water F, koi, audio) is a separate, unbuilt backlog item and is not part of this upgrade.
+- "Milestone 4" (weather, water, koi, wildlife, audio, `verify:visual`) was a separate backlog item; it is now built (see "Milestone 4 + performance pass" at the end).
 
 ## Rules
 - Do ONE stage, then stop, report, and wait for "next". Split a stage if too big (B3a, B3b).
@@ -78,3 +78,68 @@ A newer pasted block said "do everything below in one pass" and adds requirement
 - Tree count: 1900 in Modern, Edo, Meiji and 2126 (`stats().trees`).
 - Draw calls / triangles (headless counter, includes the AO pass, so roughly double the real draws): Modern 266-406 / 3.8-5.2M, Edo 272-418, Meiji 266-398, 2126 381-569 / 4.5-6.1M depending on view. This is above the 350 target in several views, especially 2126, and higher than before this pass (222-279 / ~3M). Frame rate was not measured on a real GPU (headless software rendering, about 1 fps).
 - Not done / partial: the Rōmon and Temizuya are not enterable; no audio (so no creak or crash sounds); interior lights cast no shadows; no new volumetric mist outside; the `casters` and `interior` blocks of `shadows.js`, most of `buildings.json` and `overgrowth.js` are descriptive (not read); six generated textures are not used by the game (listed in `src/assets/README.md`); the shadow cast/receive flags were not audited object by object; only fox 0 and 3 (2126) and fox 4 (Modern) were viewed close-up; Edo and Meiji interiors were viewed from one angle each (paper lamps with tatami, gas lamps with carpet) and look dark in the headless renderer.
+
+
+---
+# Performance pass + Milestone 4 ("Phase 4") — done unattended
+
+## Decisions made (the user was asleep and asked me not to ask)
+- **"Phase 4" = Milestone 4.** No PLAN.md / ROADMAP.md / CLAUDE.md / docs exist; the only plan is the original brief, whose Milestone 4 (weather, water, koi garden and wildlife, procedural audio, `verify:visual`) was never built. I treated "Phase 4 of the main plan" as that, plus the polish / stability / accessibility list in the queued message.
+- **Key conflict:** the original brief put weather on `G`, but you later asked for the gate-variant overlay on `G`. I kept `G` for the gate overlay and put weather on **`V`**. Water reflection is `F`, mute `M`, settings `O`.
+- **SSR is NOT implemented.** The brief wanted a Planar <-> SSR toggle. A real screen-space reflection needs the scene depth buffer from the post stack, which this pipeline does not expose, and a fake would be dishonest. `F` therefore toggles **Planar (real-time mirror) <-> Environment map**, which is the brief's own "stable fallback". Planar also drops to the environment map automatically when the frame time stays over 20 ms near the pond.
+- **WebGPU not used** (standing rule: WebGL 2 so the `onBeforeCompile` patches keep working).
+- **No new runtime dependencies.** `stats-gl`, `lil-gui`, `howler`, `gsap` were not added: the stats overlay, settings panel, audio and tweening are small hand-written modules. `playwright` is a devDependency for `verify:visual`. gltf-transform / KTX2 / meshopt do not apply: there are no model or texture files to compress, everything is generated.
+- **Touch controls not built** (a keyboard-and-mouse pointer-lock game); the settings dialog and year readout are keyboard / mouse operable.
+- **Commits** use a generic `Claude Code <noreply@anthropic.com>` identity passed with `-c` (no git identity was configured and I did not change your git config).
+
+## Performance (Step 1 profile -> Step 2 fixes -> Step 3 tiers)
+Measured headless (SwiftShader software GL at 960x540, so **GPU time is meaningless here; draw calls and triangles are the deterministic numbers**). Counts include the post-processing passes (~2x the real scene draws). I have **no real-GPU frame rate** (no way to measure one here).
+
+Top bottlenecks found: (1) the six kitsune were submitted twice (intact + ruin copy, 1.64M triangles); (2) the sun shadow map was re-rendered on every scene render call (all post passes), ~1.65M triangles / 108 calls each time; (3) heavy post stack on a 4x MSAA half-float target; (4) ground cover (ferns, grass, moss) drawn far beyond where it has faded to nothing; (5) draw-call count in 2126.
+
+Fixes: one shared kitsune mesh (cracks / chips fade in with the future blend inside the granite shader) at a coarser 1.35 cm voxel; sun shadows are now static (`shadowMap.autoUpdate = false`) and re-rendered only when the frustum moves one coarse step (16 texels), the sun / preset changes, a transition or hall animation runs, or every 0.6 s; ground-cover cells beyond their fade-out distance are moved to an unused camera layer; High / Medium / Low tiers (`src/core/Quality.ts`) control pixel ratio cap, MSAA samples, shadow map size, AO, rays, bloom, planar water, tree LOD distances, ground-cover distance and particle counts; dynamic resolution (render scale 1 -> 0.5 in steps, with a cool-down, because each change re-allocates targets); the tab-hidden / context-lost cases are handled; shaders for all four eras are pre-compiled during loading so the first time travel does not hitch.
+
+Before / after (draw calls / triangles of a frame **without** a sun-shadow render; High tier; ~87% of frames in the headless run, expect <=10% of frames to render shadows while walking):
+
+| view | before | after High | after Medium | after Low |
+|---|---|---|---|---|
+| Modern entrance | 406 / 5.15M | 272 / 2.18M | 286 / 2.27M | 227 / 1.90M |
+| Modern Senbon | 269 / 4.13M | 123 / 1.50M | 121 / 1.34M | 95 / 1.23M |
+| Modern Okusha | 202 / 3.26M | 90 / 1.23M | 88 / 1.10M | 63 / 1.02M |
+| Edo entrance | 418 / 5.06M | 255 / 1.88M | | |
+| Meiji entrance | 398 / 5.73M | 241 / 2.17M | | |
+| 2126 entrance | 537 / 6.05M | 284 / 1.99M | 294 / 2.10M | 237 / 1.91M |
+| 2126 Senbon | 374 / 5.01M | 147 / 1.72M | 135 / 1.38M | 106 / 1.36M |
+| 2126 Okusha | 258 / 3.79M | 114 / 1.45M | 100 / 1.15M | 75 / 1.14M |
+
+The "before" numbers had a shadow pass in every frame (and it ran once per scene render call). Tree count stayed **1900** in all four eras in every run. Texture memory ~132 MB estimated (unchanged); shader programs 71 -> 92 as eras are first shown (now pre-compiled).
+
+## Milestone 4 — what was built
+- **Zen koi garden** (`Garden.ts`, FICTIONAL): walled courtyard with a gate, raised yin-yang pond (deep and shallow halves, stone S-ridge, an islet in each "eye"), a stone arched bridge you can walk across (walkable deck + parapet colliders; curb colliders keep you out of the water unless you are on the bridge), raked-gravel karesansui bed with rocks, five maples with wind sway, lily pads, lotus, stepping stones. Landmark 8 / key 8 now puts you just inside the gate.
+- **Water** (`Water.ts`): custom GLSL on a standard material: layered sine waves + two scrolling noise-normal layers, Schlick Fresnel, Beer-Lambert depth absorption (yin deep / yang shallow), rain-droplet ripple rings when `uWetness > 0.3`, greener and murkier in the Reclaimed Future, planar mirror at half resolution (only while the pond is on screen and within 55 m; automatic fallback).
+- **Koi** (`Koi.ts`): 18 instanced fish (<= 24), body / tail / pectoral-fin motion in the vertex shader, boid steering (separation, ridge / islet / pier avoidance, pond-edge wall); within 30 m 60 Hz, beyond that ~15 Hz staggered.
+- **Birds (16) and butterflies (20)** (`Wildlife.ts`): single instanced draws, closed-form flight paths and wing animation entirely on the GPU (so the 60 / 15 Hz throttle is moot: there is no CPU simulation). They fade out in rain, at night and in low tiers.
+- **Weather** (`Weather.ts`, key V): six states as modifiers over the era's own light (so rain in Edo is still Edo), eased over ~2.5 s; rain streaks (instanced, vertex shader), wetness 0.9 in rain easing to 0.65 in the post-rain phase after 55 s, overcast sky dome without sun glare, ground-fog / twilight indigo, lantern glow boost at sunset and twilight, softer shadows in overcast.
+- **Audio** (`src/audio/Audio.ts`, key M): procedural Web Audio: wind in the canopy, pond water by distance, rain and drips, distant hyoshigi clappers, surface-aware footsteps (stone path, packed earth, gravel), era-travel bell with wind shimmer. Starts on the first click / key press (autoplay policy), smooth mute, one-shot nodes are disconnected when they end. **I cannot hear it:** only that the graph builds without errors was checked.
+- **Settings panel** (key O), loading screen with progress, `prefers-reduced-motion` respected (fewer leaves / particles, no flashing effects), `webglcontextlost` handling, resize and tab-hidden handling.
+- **`npm run verify:visual`** (`scripts/verify-visual.mjs`).
+
+## Verification results (final)
+- `npm run typecheck`, `npm run build` and `npm run test:textures`: pass.
+- `npm run verify:visual -- --quick --quality=low --size=640x360` (headless Chromium, software GL, 18 viewpoints incl. all four eras, weather and the koi garden): **PASS**: 0 console / page / WebGL errors, tree count **1900** in Modern, Edo, Meiji and 2126, eye height ground + 1.7 m at every viewpoint. (Its first run failed on a `KHR_parallel_shader_compile not supported` warning from `compileAsync` under SwiftShader; the pre-compile now uses `renderer.compile` when the extension is missing.) Screenshots: `artifacts/screenshots/` (git-ignored; regenerate with the command above).
+- Smoke test (scratch script, headless): `M` starts the audio context and toggles mute both ways; `V` cycles sunset > twilight > rain > overcast > morning > golden; `F` toggles environment / planar; `O` opens the settings dialog, changing the quality select applies a tier, `Esc` closes it; `T` starts a transition, ends `idle` on Edo; koi 18, tiers reduce birds / butterflies (6 / 8 at Low); 0 errors; ready after 9 s including shader pre-compile.
+
+## Not verified / unfinished (honest list)
+- **No real-GPU frame rate.** Everything was measured on software rendering, so FPS targets (60 / 30) are unproven; only draw calls and triangles are comparable. Run `P` / `F3` on your machine; the adaptive quality should settle on its own.
+- **Audio has not been heard** (only that it runs without errors).
+- **SSR is not implemented** (see Decisions); `F` is Planar <-> Environment map.
+- **Touch controls not built.**
+- Weather retune (twilight brightness, overcast sky patch) was built but only partially re-viewed; butterflies were reduced in size after looking odd and not re-viewed up close; the 2126 kitsune close-up was not re-checked after the single-mesh change.
+- Interior lights cast no shadows; only the Honden, Okusha-style halls are enterable (not the Rōmon or Temizuya).
+- Several config blocks are not read by the code (`casters` / `interior` in `shadows.js`, most of `buildings.json`, `overgrowth.js`) and six generated textures are unused (see `src/assets/README.md`).
+- Per-frame cost of a sun-shadow re-render was not cleanly measured (earlier noisy run: about +100 draw calls / +1.2M triangles per shadow frame, which happens in <= ~10% of frames).
+
+## How to run and roll back
+- Run: `npm install`, `npm run dev` (http://localhost:5173), or `npm run build` then `npm run preview`. Quality: `?quality=low|medium|high`, `?dyn=0` disables dynamic resolution; `O` opens settings; `P` / `F3` stats.
+- Check: `npm run typecheck`, `npm run test:textures`, `npm run verify:visual` (add `-- --quick --quality=low --size=640x360` for a fast run).
+- Roll back: `git log --oneline`; `git checkout <commit> -- .` restores a commit's files, or `git revert <commit>`. Commit `c565c60` is the first full checkpoint; later work is in the commits after it.
