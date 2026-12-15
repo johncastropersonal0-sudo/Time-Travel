@@ -1,0 +1,23 @@
+{
+  "_about": "Ruined torii in the Reclaimed Future (2126). Read by src/world/GateRuins.ts. weight = relative chance; [min, max] ranges are randomised per gate from `seed`. Angles are degrees. Edit and reload.",
+  "seed": 2126,
+  "rules": { "maxDamagedInARow": 3, "maxSameLeanInARow": 2, "dominoRun": [3, 6], "dominoMaxSpacing": 2.2 },
+  "animation": { "nearMetres": 60, "startJitter": 0.16, "duration": [0.22, 0.42], "pieceStagger": 0.05, "dust": true },
+  "surface": { "peel": 0.5, "fade": 0.45 },
+  "debris": [2, 6],
+  "variants": {
+    "intact_overgrown":    { "weight": 30 },
+    "lean_backslash":      { "weight": 8, "lean": [8, 25] },
+    "lean_slash":          { "weight": 8, "lean": [8, 25] },
+    "almost_collapsed":    { "weight": 6, "lintel": [30, 60] },
+    "one_pillar_down":     { "weight": 5, "sag": [9, 20] },
+    "snapped_crossbeam":   { "weight": 7, "hang": [55, 82], "dropChance": 0.5 },
+    "lost_lintel":         { "weight": 6, "lean": [1, 5] },
+    "snapped_pillar_stump":{ "weight": 6, "sag": [10, 22] },
+    "full_collapse":       { "weight": 4 },
+    "twisted":             { "weight": 6, "yaw": [6, 14], "lean": [3, 7] },
+    "sunken":              { "weight": 6, "sink": [0.8, 1.25], "roll": [3, 7] },
+    "split_cracked":       { "weight": 6, "bow": [3, 7], "sag": [2, 5] },
+    "domino_lean":         { "weight": 4, "pitch": [9, 16] }
+  }
+}

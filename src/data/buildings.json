@@ -1,0 +1,54 @@
+{
+  "_about": "Enterable buildings and their era-dependent interiors (Parts F-G). Sizes are in metres and local to the building (+z = the door side). World positions come from src/world/Buildings.ts when wired. Only defaults.transition.fadeSeconds is read by the code (src/main.ts); the hall layout and per-era props are built in src/world/Interiors.ts. See src/assets/README.md.",
+  "defaults": {
+    "doorWidth": 1.6, "doorHeight": 2.4, "wallThickness": 0.25, "floorHeight": 0.9,
+    "transition": { "fadeSeconds": 0.6, "lightBlendSeconds": 1.0 },
+    "interiorLights": { "maxShadowCasters": 2 }
+  },
+  "buildings": {
+    "honden": {
+      "label": "Honden", "labelJp": "本殿", "enterable": true,
+      "interior": { "width": 7.5, "depth": 6.0, "height": 4.2, "beams": 5 },
+      "props": ["altar", "offering-table", "lanterns", "shimenawa"],
+      "eras": {
+        "modern": { "lights": [{ "type": "lantern", "count": 4, "color": "#ffd9a0", "intensity": 1.4 }], "floor": "polished-wood", "offerings": ["rice", "sake", "fox-figurines"] },
+        "edo":    { "lights": [{ "type": "paper-lantern", "count": 4, "color": "#ffbf7a", "intensity": 1.1 }], "floor": "polished-wood", "offerings": ["rice", "sake"] },
+        "meiji":  { "lights": [{ "type": "gas-lamp", "count": 2, "color": "#ffd08a", "intensity": 1.2 }], "floor": "polished-wood", "offerings": ["rice", "sake", "coins"] },
+        "future": { "lights": [{ "type": "shaft", "count": 2, "color": "#cfe8c0", "intensity": 1.6 }], "floor": "rotted-wood-mossy", "offerings": [], "roofHoles": 3, "fallenBeams": 4, "fallenLanterns": 2, "vines": "heavy" }
+      }
+    },
+    "romon": {
+      "label": "Rōmon Gate", "labelJp": "楼門", "enterable": true,
+      "interior": { "width": 5.0, "depth": 4.0, "height": 3.6, "beams": 3 },
+      "props": ["lanterns"],
+      "eras": {
+        "modern": { "lights": [{ "type": "lantern", "count": 2, "color": "#ffd9a0", "intensity": 1.2 }], "floor": "stone" },
+        "edo":    { "lights": [{ "type": "paper-lantern", "count": 2, "color": "#ffbf7a", "intensity": 1.0 }], "floor": "stone" },
+        "meiji":  { "lights": [{ "type": "gas-lamp", "count": 2, "color": "#ffd08a", "intensity": 1.1 }], "floor": "stone" },
+        "future": { "lights": [{ "type": "shaft", "count": 1, "color": "#cfe8c0", "intensity": 1.4 }], "floor": "cracked-stone-mossy", "roofHoles": 2, "fallenBeams": 3, "vines": "heavy" }
+      }
+    },
+    "okusha": {
+      "label": "Okusha", "labelJp": "奥社", "enterable": true,
+      "interior": { "width": 4.0, "depth": 3.4, "height": 3.0, "beams": 3 },
+      "props": ["altar", "offering-table", "lanterns"],
+      "eras": {
+        "modern": { "lights": [{ "type": "lantern", "count": 2, "color": "#ffd9a0", "intensity": 1.2 }], "floor": "polished-wood", "offerings": ["rice"] },
+        "edo":    { "lights": [{ "type": "paper-lantern", "count": 2, "color": "#ffbf7a", "intensity": 1.0 }], "floor": "polished-wood", "offerings": ["rice"] },
+        "meiji":  { "lights": [{ "type": "gas-lamp", "count": 1, "color": "#ffd08a", "intensity": 1.1 }], "floor": "polished-wood", "offerings": ["rice"] },
+        "future": { "lights": [{ "type": "shaft", "count": 1, "color": "#cfe8c0", "intensity": 1.5 }], "floor": "rotted-wood-mossy", "offerings": [], "roofHoles": 2, "fallenBeams": 2, "fallenLanterns": 1, "vines": "heavy" }
+      }
+    },
+    "summit": {
+      "label": "Ichinomine summit shrine", "labelJp": "一ノ峰", "enterable": true,
+      "interior": { "width": 3.2, "depth": 2.8, "height": 2.8, "beams": 2 },
+      "props": ["altar", "lanterns"],
+      "eras": {
+        "modern": { "lights": [{ "type": "lantern", "count": 1, "color": "#ffd9a0", "intensity": 1.1 }], "floor": "polished-wood" },
+        "edo":    { "lights": [{ "type": "paper-lantern", "count": 1, "color": "#ffbf7a", "intensity": 1.0 }], "floor": "polished-wood" },
+        "meiji":  { "lights": [{ "type": "gas-lamp", "count": 1, "color": "#ffd08a", "intensity": 1.0 }], "floor": "polished-wood" },
+        "future": { "lights": [{ "type": "shaft", "count": 1, "color": "#cfe8c0", "intensity": 1.4 }], "floor": "rotted-wood-mossy", "roofHoles": 1, "fallenBeams": 2, "vines": "heavy" }
+      }
+    }
+  }
+}

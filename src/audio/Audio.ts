@@ -1,0 +1,148 @@
+/**
+ * Procedural audio (Web Audio API, no sound files): wind through the cedar canopy, flowing pond water, rain and drips,
+ * distant wooden hyoshigi clappers, surface-aware footsteps (stone / packed earth / gravel) and a resonant bell with a
+ * wind shimmer for era travel. Browsers block audio until a user gesture, so the context is only created by `start()`
+ * (called from the first click / key press); `M` mutes everything with a short fade. Every one-shot source is disconnected
+ * when it ends, so nothing accumulates; `dispose()` tears the whole graph down.
+ */
+export type Surface = 'stone' | 'earth' | 'gravel';
+
+export interface AudioState {
+  /** 0..~1.5 wind strength */ wind: number;
+  /** metres to the koi pond */ pondDist: number;
+  /** 0..1 */ rain: number; wet: number;
+  /** 0..1 how enclosed the listener is (inside a hall) */ indoors: number;
+  /** 0..1 fraction of the climb (the forest gets windier higher up) */ altitude: number;
+  /** 0..1 night / twilight darkness (crickets-free: just quieter birds / hyoshigi) */ night: number;
+}
+
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private windGain!: GainNode; private windBand!: BiquadFilterNode; private rumbleGain!: GainNode;
+  private waterGain!: GainNode; private rainGain!: GainNode; private rainLow!: GainNode;
+  private nodes: AudioNode[] = [];
+  private sources: AudioScheduledSourceNode[] = [];
+  private nextClap = 18 + Math.random() * 20; private nextDrip = 0; private stride = 0; private t = 0;
+  muted = false;
+  volume = 0.8;
+  get running(): boolean { return !!this.ctx && this.ctx.state === 'running'; }
+  get started(): boolean { return !!this.ctx; }
+
+  /** create / resume the audio graph; call from a user gesture */
+  start(): void {
+    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = (this.ctx = new AC());
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume; this.master.connect(ctx.destination); this.nodes.push(this.master);
+    // 3 s of white noise, shared by every noise-based layer
+    const len = ctx.sampleRate * 3, buf = (this.noise = ctx.createBuffer(1, len, ctx.sampleRate)), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const loop = (): AudioBufferSourceNode => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = Math.random() * 1.5; s.start(0, Math.random() * 2); this.sources.push(s); return s; };
+    const lfo = (hz: number, depth: number, target: AudioParam): void => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g); g.connect(target); o.start(); this.sources.push(o); this.nodes.push(g); };
+    // wind in the canopy: band-passed noise whose level and centre drift slowly + a low rumble
+    this.windBand = ctx.createBiquadFilter(); this.windBand.type = 'bandpass'; this.windBand.frequency.value = 520; this.windBand.Q.value = 0.55;
+    this.windGain = ctx.createGain(); this.windGain.gain.value = 0;
+    loop().connect(this.windBand); this.windBand.connect(this.windGain); this.windGain.connect(this.master);
+    lfo(0.11, 0.05, this.windGain.gain); lfo(0.07, 160, this.windBand.frequency);
+    const rum = ctx.createBiquadFilter(); rum.type = 'lowpass'; rum.frequency.value = 170; this.rumbleGain = ctx.createGain(); this.rumbleGain.gain.value = 0;
+    loop().connect(rum); rum.connect(this.rumbleGain); this.rumbleGain.connect(this.master); this.nodes.push(rum);
+    // pond water: bright babbling band + slow amplitude wobble
+    const wb = ctx.createBiquadFilter(); wb.type = 'bandpass'; wb.frequency.value = 1700; wb.Q.value = 0.8;
+    const wh = ctx.createBiquadFilter(); wh.type = 'highpass'; wh.frequency.value = 700;
+    this.waterGain = ctx.createGain(); this.waterGain.gain.value = 0;
+    loop().connect(wb); wb.connect(wh); wh.connect(this.waterGain); this.waterGain.connect(this.master); lfo(0.4, 0.02, this.waterGain.gain); lfo(1.9, 300, wb.frequency); this.nodes.push(wb, wh);
+    // rain: broadband hiss + low patter
+    const rh = ctx.createBiquadFilter(); rh.type = 'highpass'; rh.frequency.value = 1400; this.rainGain = ctx.createGain(); this.rainGain.gain.value = 0;
+    loop().connect(rh); rh.connect(this.rainGain); this.rainGain.connect(this.master);
+    const rl = ctx.createBiquadFilter(); rl.type = 'bandpass'; rl.frequency.value = 380; rl.Q.value = 0.7; this.rainLow = ctx.createGain(); this.rainLow.gain.value = 0;
+    loop().connect(rl); rl.connect(this.rainLow); this.rainLow.connect(this.master); this.nodes.push(rh, rl, this.windGain, this.waterGain, this.rainGain, this.rainLow, this.rumbleGain, this.windBand);
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.06);
+  }
+  toggleMute(): boolean { this.setMuted(!this.muted); return this.muted; }
+  setVolume(v: number): void { this.volume = Math.max(0, Math.min(1, v)); if (this.ctx && !this.muted) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.06); }
+
+  /** per-frame: blend the ambient layers and schedule the random one-shots */
+  update(dt: number, s: AudioState): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
+    this.t += dt;
+    const now = ctx.currentTime, set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, now, 0.4); };
+    const open = 1 - 0.7 * s.indoors;
+    set(this.windGain.gain, (0.035 + 0.07 * s.wind + 0.03 * s.altitude) * open * (1 - 0.4 * s.rain));
+    set(this.windBand.frequency, 380 + 260 * s.wind);
+    set(this.rumbleGain.gain, (0.05 + 0.05 * s.wind) * open);
+    const near = Math.max(0, 1 - s.pondDist / 30);
+    set(this.waterGain.gain, near * near * 0.22 * (1 - 0.5 * s.indoors));
+    set(this.rainGain.gain, s.rain * 0.16 * (1 - 0.55 * s.indoors)); set(this.rainLow.gain, s.rain * 0.12 * (1 - 0.4 * s.indoors));
+    // distant hyoshigi: two dry wooden claps, now and then, not in heavy rain or deep night
+    this.nextClap -= dt;
+    if (this.nextClap < 0) { this.nextClap = 28 + Math.random() * 35; if (s.rain < 0.5 && s.night < 0.8) { this.clap(0); this.clap(0.55 + Math.random() * 0.2); if (Math.random() < 0.5) this.clap(1.2); } }
+    // drips when the world is wet
+    if (s.wet > 0.3) { this.nextDrip -= dt; if (this.nextDrip < 0) { this.nextDrip = (0.25 + Math.random() * 1.4) / (0.4 + s.wet); this.drip(); } }
+  }
+
+  /** call once per frame with the distance walked; plays a step each stride while grounded */
+  walk(dist: number, grounded: boolean, speed: number, surface: Surface, wet: number): void {
+    if (!this.ctx || !grounded) { this.stride = 0; return; }
+    this.stride += dist;
+    const len = speed > 4.5 ? 1.9 : speed < 1.6 ? 1.0 : 1.5;
+    if (this.stride >= len) { this.stride = 0; this.step(surface, wet, speed); }
+  }
+
+  private env(g: GainNode, t0: number, peak: number, decay: number): void { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + decay); }
+  private burst(t0: number, freq: number, q: number, type: BiquadFilterType, peak: number, decay: number, pan = 0): void {
+    const ctx = this.ctx!, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    s.buffer = this.noise; f.type = type; f.frequency.value = freq; f.Q.value = q; p.pan.value = pan;
+    s.connect(f); f.connect(g); g.connect(p); p.connect(this.master); this.env(g, t0, peak, decay);
+    s.start(t0, Math.random() * 2); s.stop(t0 + decay + 0.05);
+    s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); p.disconnect(); };
+  }
+  private tone(t0: number, freq: number, peak: number, decay: number, dest: AudioNode = this.master): void {
+    const ctx = this.ctx!, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = freq; o.connect(g); g.connect(dest); this.env(g, t0, peak, decay);
+    o.start(t0); o.stop(t0 + decay + 0.05); o.onended = () => { o.disconnect(); g.disconnect(); };
+  }
+
+  step(surface: Surface, wet: number, speed: number): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.005, v = Math.min(1, 0.55 + speed * 0.08) * (0.9 + Math.random() * 0.2), pan = (Math.random() - 0.5) * 0.2;
+    if (surface === 'stone') { this.burst(t, 1700 + Math.random() * 500 - wet * 500, 1.1, 'bandpass', 0.22 * v, 0.075, pan); this.tone(t, 88 + Math.random() * 14, 0.12 * v, 0.09); }
+    else if (surface === 'earth') { this.burst(t, 520 + Math.random() * 120, 0.5, 'lowpass', 0.3 * v, 0.12, pan); this.tone(t, 70, 0.1 * v, 0.1); }
+    else { for (let i = 0; i < 7; i++) this.burst(t + i * (0.014 + Math.random() * 0.022), 3200 + Math.random() * 1600, 1.4, 'bandpass', 0.09 * v, 0.03, pan); this.burst(t, 900, 0.7, 'lowpass', 0.1 * v, 0.1, pan); }
+    if (wet > 0.5) this.burst(t + 0.01, 2600, 0.8, 'bandpass', 0.05 * wet, 0.06, pan);   // splash
+  }
+
+  private clap(delay: number): void {
+    const ctx = this.ctx!, t = ctx.currentTime + delay, pan = -0.6 + Math.random() * 1.2;
+    this.burst(t, 2300, 7, 'bandpass', 0.05, 0.12, pan); this.tone(t, 1050, 0.03, 0.14); this.tone(t, 1620, 0.015, 0.1);
+    this.burst(t + 0.16, 1800, 3, 'bandpass', 0.018, 0.22, pan);   // distant echo off the hillside
+  }
+  private drip(): void {
+    const ctx = this.ctx!, t = ctx.currentTime, f = 900 + Math.random() * 1300;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.05);
+    o.connect(g); g.connect(this.master); this.env(g, t, 0.025, 0.09); o.start(t); o.stop(t + 0.12); o.onended = () => { o.disconnect(); g.disconnect(); };
+  }
+
+  /** resonant temple bell with a high wind shimmer; played when an era change starts */
+  bell(forward = true): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.02, f0 = forward ? 196 : 164;
+    [[1, 0.2, 7], [2.0, 0.1, 5], [2.76, 0.07, 4.2], [5.4, 0.04, 2.6], [8.93, 0.02, 1.6]].forEach(([r, a, dcy]) => this.tone(t, f0 * r, a, dcy));
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(forward ? 3500 : 7500, t); f.frequency.exponentialRampToValueAtTime(forward ? 7500 : 3500, t + 4.5);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.8);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 5); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+  }
+
+  dispose(): void {
+    for (const s of this.sources) { try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
+    for (const n of this.nodes) n.disconnect();
+    this.sources = []; this.nodes = [];
+    void this.ctx?.close(); this.ctx = null;
+  }
+}

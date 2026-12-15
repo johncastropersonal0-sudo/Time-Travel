@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+import { BOUNDS, type World } from '../world/World';
+
+const EYE_STAND = 1.7, EYE_CROUCH = 0.9;
+const PLAYER_R = 0.28;
+const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
+const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
+
+/** First-person controller: pointer-lock look, WASD, Shift brisk, C crouch; eye = groundY + 1.7 / 0.9 (damped). */
+export class Controller {
+  yaw = 0; pitch = 0;
+  readonly pos = new THREE.Vector3();   // feet position (y = ground surface)
+  eyeY = 0;
+  crouch = false;
+  grounded = true;
+  private vy = 0;
+  locked = false;
+  private keys = new Set<string>();
+  private vel = new THREE.Vector2();
+  private startX = 0; private startZ = 0; private startYaw = 0;
+  onLockChange?: (locked: boolean) => void;
+
+  constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement, private world: World) {
+    camera.rotation.order = 'YXZ';
+    addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (e.code === 'KeyC' && !e.repeat) this.crouch = !this.crouch;
+      if (e.code === 'Space' && !e.repeat && this.locked && this.grounded && !this.crouch) { this.vy = JUMP_V; this.grounded = false; e.preventDefault(); }
+      if (e.code === 'KeyR' && !e.repeat) this.reset();
+    });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('blur', () => this.keys.clear());
+    addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      this.yaw -= e.movementX * 0.0022;
+      this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - e.movementY * 0.0022));
+    });
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.dom;
+      if (!this.locked) this.keys.clear();
+      this.onLockChange?.(this.locked);
+    });
+    dom.addEventListener('click', () => { if (!this.locked) void this.dom.requestPointerLock(); });
+  }
+
+  jump(): void { if (this.grounded && !this.crouch) { this.vy = JUMP_V; this.grounded = false; } }
+
+  setStart(x: number, z: number, yaw: number): void { this.startX = x; this.startZ = z; this.startYaw = yaw; this.reset(); }
+  reset(): void { this.teleport(this.startX, this.startZ, this.startYaw); }
+
+  teleport(x: number, z: number, yaw?: number): void {
+    this.pos.set(x, this.world.walkAt(x, z), z);
+    this.vel.set(0, 0);
+    this.vy = 0; this.grounded = true;
+    if (yaw !== undefined) this.yaw = yaw;
+    this.pitch = 0;
+    this.eyeY = this.pos.y + (this.crouch ? EYE_CROUCH : EYE_STAND);
+    this.apply();
+  }
+
+  update(dt: number): void {
+    const k = this.keys;
+    const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
+    const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const speed = this.crouch ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK;
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    let wx = -sin * f + cos * r, wz = -cos * f - sin * r;
+    const l = Math.hypot(wx, wz);
+    if (l > 0) { wx = (wx / l) * speed; wz = (wz / l) * speed; }
+    const a = 1 - Math.exp(-(this.grounded ? (l > 0 ? 10 : 12) : 2.5) * dt);
+    this.vel.x += (wx - this.vel.x) * a;
+    this.vel.y += (wz - this.vel.y) * a;
+
+    const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
+    const cur = this.pos.y, lim = this.world.maxStep();
+    const stuck = this.world.colliders.hit(this.pos.x, this.pos.z, PLAYER_R, cur);
+    const ok = (x: number, z: number) => {
+      if (x < BOUNDS.x0 + 44 || x > BOUNDS.x1 - 44 || z < BOUNDS.z0 + 44 || z > BOUNDS.z1 - 44) return false;
+      if (!stuck && this.world.colliders.hit(x, z, PLAYER_R, cur)) return false;
+      return this.world.walkAt(x, z) - cur <= lim;
+    };
+    if (ok(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
+    else if (ok(nx, this.pos.z)) { this.pos.x = nx; this.vel.y = 0; }
+    else if (ok(this.pos.x, nz)) { this.pos.z = nz; this.vel.x = 0; }
+    else this.vel.set(0, 0);
+    const g = this.world.walkAt(this.pos.x, this.pos.z);
+    if (this.grounded) {
+      if (g < this.pos.y - 0.45) { this.grounded = false; this.vy = 0; } else this.pos.y = g;
+    }
+    if (!this.grounded) {
+      this.vy -= GRAVITY * dt;
+      this.pos.y += this.vy * dt;
+      if (this.pos.y <= g && this.vy <= 0) { this.pos.y = g; this.grounded = true; this.vy = 0; }
+    }
+
+    const target = this.pos.y + (this.crouch ? EYE_CROUCH : EYE_STAND);
+    this.eyeY += (target - this.eyeY) * (1 - Math.exp(-(this.grounded ? 14 : 40) * dt));
+    this.apply();
+  }
+
+  private apply(): void {
+    this.camera.position.set(this.pos.x, this.eyeY, this.pos.z);
+    this.camera.rotation.set(this.pitch, this.yaw, 0);
+  }
+}

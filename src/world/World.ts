@@ -1,0 +1,422 @@
+import { Garden } from './Garden';
+import * as THREE from 'three';
+import { MountainPath } from './MountainPath';
+import type { AssetManager } from '../core/AssetManager';
+import { applyPBRSet, patchWeathering } from '../materials/Weathering';
+import { createMaterials, type Mats } from '../materials/Materials';
+import { Colliders } from '../core/Colliders';
+import { GeoBuilder } from '../core/Geo';
+import { fbm, mulberry32, smooth, vnoise } from '../core/noise';
+import { ToriiSet, ToriiGroup, buildOtorii, makeInscriptionAtlas, type ToriiInstance } from './Torii';
+import { Interiors } from './Interiors';
+import { ContactBlobs, type BlobSpot } from './ContactBlobs';
+import { TreeGrowth } from './TreeGrowth';
+import { buildOvergrowth } from './Overgrowth';
+import { GateRuins, type GateSlot } from './GateRuins';
+import { ERA_COUNT, eraBits, packAt } from '../packs/registry';
+import { buildRomon, buildHonden, buildTemizuya, type Building } from './Buildings';
+import { buildLanterns, buildKitsune, buildOmokaru, buildBoulders, buildLeafLitter, type LanternSpot, type FoxAttribute } from './Props';
+import { Forest } from './Forest';
+import { buildEraProps, type EraProp } from './EraProps';
+import { buildUndergrowth } from './Undergrowth';
+import { ERA_GROUND } from '../materials/Materials';
+
+export interface Landmark { id: string; en: string; ja: string; x: number; z: number; yaw: number; s: number }
+
+export const BOUNDS = { x0: -340, x1: 150, z0: -760, z1: 90 };
+const STEP_HEIGHT = 0.45; // max climbable ledge for the controller
+const STAIR_DEPTH = 1.1;  // stone block thickness so no gap shows under treads
+
+/** One persistent mountain: heightfield terrain + stair/landing instancing along the shared path. */
+export class World {
+  readonly path = new MountainPath();
+  readonly group = new THREE.Group();
+  readonly landmarks: Landmark[] = [];
+  readonly pond = new THREE.Vector3();
+  readonly colliders = new Colliders();
+  readonly lanterns: THREE.Vector3[] = [];
+  /** per-lantern snuffed flag (1 = unlit), index-aligned with `lanterns` */
+  lanternOff!: THREE.InstancedBufferAttribute;
+  readonly lamps: THREE.Vector3[] = [];
+  eraProps: EraProp[] = [];
+  eraGlow!: { modern: THREE.MeshStandardMaterial; edo: THREE.MeshStandardMaterial; meiji: THREE.MeshStandardMaterial };
+  torii!: ToriiGroup;
+  private pads: { x: number; z: number; r: number; blend: number; y: number }[] = [];
+  private disposables: { dispose(): void }[] = [];
+  mats!: Mats;
+  forest!: Forest;
+  toriiCount = 0;
+  ruins!: GateRuins;
+  interiors!: Interiors;
+  /** world positions of the kitsune statues (debug views and close-up checks) */
+  readonly kitsune: { x: number; y: number; z: number; yaw: number }[] = [];
+
+  constructor(private assets: AssetManager) {
+    this.buildLandmarks();
+  }
+
+  // ---------- height model ----------
+  private baseHeight(x: number, z: number, n = this.path.nearest(x, z), withPond = true): number {
+    const hw = n.hw;
+    let h = n.py - 0.6 + 0.3 * smooth(hw, hw + 2, n.d);
+    // Hillside rises on the inland side and falls away on the south-east side, opening the Kyoto valley vista.
+    const sv = n.d > 1e-3 ? ((x - n.px) * 0.6 + (z - n.pz) * 0.8) / Math.hypot(x - n.px, z - n.pz) : 0;
+    const wall = 1 - 1.95 * smooth(0.15, 0.7, sv);
+    h += wall * 70 * Math.tanh((Math.max(0, n.d - hw - 1.5) * 0.45) / 70);
+    const edge = Math.min(x - BOUNDS.x0, BOUNDS.x1 - x, z - BOUNDS.z0, BOUNDS.z1 - z);
+    h -= 150 * smooth(46, 0, edge);
+    h += fbm(x * 0.018, z * 0.018, 4) * 16 * smooth(hw + 4, hw + 45, n.d);
+    h += fbm(x * 0.13, z * 0.13, 3) * 1.1 * smooth(hw + 3, hw + 16, n.d);
+    if (withPond) {
+      for (const p of this.pads) h += (p.y - h) * (1 - smooth(p.r, p.r + p.blend, Math.hypot(x - p.x, z - p.z)));
+    }
+    return h;
+  }
+
+  /** Walkable surface height: stepped stair/landing tops on the path, terrain elsewhere. */
+  groundAt(x: number, z: number): number {
+    const n = this.path.nearest(x, z);
+    if (n.d < n.hw) return this.path.steppedY(n.s);
+    return this.baseHeight(x, z, n);
+  }
+
+  /** >0 on the valley (south-east) side of the path. */
+  valleySide(x: number, z: number, n = this.path.nearest(x, z)): number {
+    const d = Math.hypot(x - n.px, z - n.pz);
+    return d > 1e-3 ? ((x - n.px) * 0.6 + (z - n.pz) * 0.8) / d : 0;
+  }
+
+  /** Terrain-only height (used for placing props off the path). */
+  terrainAt(x: number, z: number): number { return this.baseHeight(x, z); }
+
+  nearPad(x: number, z: number, margin: number): boolean {
+    return this.pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + margin);
+  }
+
+  /** Point on the shared path at arc length s, offset laterally (+ = right of travel). */
+  frame(s: number, lat = 0): { x: number; z: number; tx: number; tz: number; rx: number; rz: number } {
+    const p = this.path.pointAt(s), t = this.path.tangentAt(s);
+    return { x: p.x - t.z * lat, z: p.z + t.x * lat, tx: t.x, tz: t.z, rx: -t.z, rz: t.x };
+  }
+
+  maxStep(): number { return STEP_HEIGHT; }
+
+  /** raised walkable floors (shrine decks, steps): oriented boxes whose top the player stands on */
+  readonly floors: { cx: number; cz: number; c: number; s: number; hx: number; hz: number; y: number }[] = [];
+  /** interior rooms: used to dim the light smoothly while the player is inside */
+  readonly rooms: { cx: number; cz: number; c: number; s: number; hx: number; hz: number }[] = [];
+  /** extra walkable surfaces that are not terrain or boxes (the garden's arched bridge): world (x, z) -> height, or -Infinity where not applicable */
+  readonly walkers: ((x: number, z: number) => number)[] = [];
+  garden!: Garden;
+  addFloor(cx: number, cz: number, hx: number, hz: number, yaw: number, y: number): void { this.floors.push({ cx, cz, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz, y }); }
+  addRoom(cx: number, cz: number, hx: number, hz: number, yaw: number): void { this.rooms.push({ cx, cz, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz }); }
+  /** height the player stands at: terrain/stairs, or a raised floor when over one */
+  walkAt(x: number, z: number): number {
+    let g = this.groundAt(x, z);
+    for (const w of this.walkers) { const y = w(x, z); if (y > g) g = y; }
+    for (const f of this.floors) { const dx = x - f.cx, dz = z - f.cz; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > g) g = f.y; }
+    return g;
+  }
+  /** 1 while inside a room (with the room's floor under the feet), else 0 */
+  insideRoom(x: number, z: number): boolean {
+    for (const r of this.rooms) { const dx = x - r.cx, dz = z - r.cz; if (Math.abs(dx * r.c - dz * r.s) < r.hx && Math.abs(dx * r.s + dz * r.c) < r.hz) return true; }
+    return false;
+  }
+
+  /** Courtyard-relative layout shared by landmarks and architecture. */
+  private get c0(): number { return this.path.segs.find((x) => x.name === 'courtyard')!.s0; }
+
+  private buildLandmarks(): void {
+    const P = this.path;
+    const seg = (n: string) => P.segs.find((x) => x.name === n)!;
+    const c0 = this.c0;
+    const at = (id: string, en: string, ja: string, s: number, face: 'up' | 'left' | 'right' = 'up') => {
+      const f = this.frame(s);
+      const d = face === 'up' ? [f.tx, f.tz] : face === 'left' ? [-f.rx, -f.rz] : [f.rx, f.rz];
+      this.landmarks.push({ id, en, ja, x: f.x, z: f.z, yaw: Math.atan2(-d[0], -d[1]), s });
+    };
+    at('entrance', 'Entrance & Ōtorii Approach', '入口・大鳥居', seg('plaza').s0 + 8);
+    at('romon', 'Rōmon Gate & Courtyard', '楼門・外拝殿', c0 - 12);
+    at('honden', 'Honden & Worship Hall', '本殿・拝殿', c0 + 26, 'left');
+    at('senbon', 'Senbon Torii', '千本鳥居', seg('senbon').s0 + 12);
+    at('okusha', 'Okusha Inner Shrine', '奥社奉拝所', seg('okusha').s0 + 10, 'right');
+    at('yotsutsuji', 'Yotsutsuji Viewpoint', '四ツ辻', seg('yotsutsuji').s0 + 20);
+    at('summit', 'Ichinomine Summit', '一ノ峰', seg('summit').s0 + 12);
+    // layout pads (levelled shelves cut into the hillside)
+    const pad = (s: number, lat: number, r: number, blend: number) => {
+      const f = this.frame(s, lat);
+      this.pads.push({ x: f.x, z: f.z, r, blend, y: P.smoothY(s) - 0.3 });
+    };
+    pad(c0 + 34, -26, 11, 10);                       // honden shelf
+    pad(seg('okusha').s0 + 10, 13, 8, 9);            // okusha shelf
+    // Zen koi garden shelf (fictional) beside the honden-rise
+    const hr = seg('honden-rise'), sm = (hr.s0 + hr.s1) / 2, f = this.frame(sm, 46);
+    this.pond.set(f.x, 0, f.z);
+    const py = this.baseHeight(f.x, f.z, undefined, false);
+    this.pond.y = py;
+    this.pads.push({ x: f.x, z: f.z, r: 24, blend: 14, y: py });
+    this.landmarks.push({ id: 'koi', en: 'Zen Koi Garden (fictional)', ja: '錦鯉の庭（創作）', x: f.x, z: f.z, yaw: Math.atan2(f.rx, f.rz), s: sm });
+  }
+
+  // ---------- geometry ----------
+  async build(): Promise<void> {
+    const [granite, forest] = await Promise.all([this.assets.getTextureSet('granite'), this.assets.getTextureSet('forest')]);
+    this.mats = await createMaterials(this.assets);
+    this.group.add(this.buildTerrain(forest));
+    this.buildStairs(granite);
+    this.populate();
+  }
+
+  matMap(): Record<string, THREE.Material> {
+    const m = this.mats;
+    return { verm: m.verm, black: m.black, stone: m.stone, granite: m.granite, graniteRuin: m.graniteRuin, clothFox: m.clothFox, wood: m.wood, roof: m.roof, bronze: m.bronze, straw: m.straw, paper: m.paper, cloth: m.cloth, basin: m.basin, glow: m.glow };
+  }
+
+  private place(b: Building | GeoBuilder, s: number, lat: number, faceYaw: 'down' | 'toPath' | { yaw: number }, scale = 1): THREE.Group {
+    const bld = b instanceof GeoBuilder ? null : b;
+    const gb = bld ? bld.b : (b as GeoBuilder);
+    const f = this.frame(s, lat);
+    let yaw: number;
+    if (faceYaw === 'down') yaw = Math.atan2(-f.tx, -f.tz);                          // local +z -> downhill (toward approaching visitor)
+    else if (faceYaw === 'toPath') yaw = Math.atan2(-Math.sign(lat) * f.rx, -Math.sign(lat) * f.rz);
+    else yaw = faceYaw.yaw;
+    const g = gb.toGroup(this.matMap());
+    g.position.set(f.x, this.groundAt(f.x, f.z), f.z);
+    g.rotation.y = yaw; g.scale.setScalar(scale);
+    this.group.add(g);
+    if (bld) {
+      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      const tw = (lx: number, lz: number): [number, number] => [f.x + (lx * c + lz * sn) * scale, f.z + (-lx * sn + lz * c) * scale];
+      for (const ci of bld.colliders.circles) { const [wx, wz] = tw(ci.x, ci.z); this.colliders.addCircle(wx, wz, ci.r * scale); }
+      for (const bx of bld.colliders.boxes) { const [wx, wz] = tw(bx.x, bx.z); this.colliders.addObb(wx, wz, bx.hx * scale, bx.hz * scale, yaw); }
+    }
+    return g;
+  }
+
+  private populate(): void {
+    const P = this.path, seg = (n: string) => P.segs.find((x) => x.name === n)!;
+    const rand = mulberry32(31337), c0 = this.c0, m = this.mats;
+    // --- Ōtorii at the plaza end ---
+    {
+      const u = 3.0, s = seg('plaza').s0 + 26, f = this.frame(s);
+      const g = buildOtorii(u, m);
+      g.position.set(f.x, P.steppedY(s), f.z); g.rotation.y = Math.atan2(f.tx, f.tz);
+      this.group.add(g);
+      for (const sg of [-1, 1]) this.colliders.addCircle(f.x + f.rx * sg * 1.45 * u, f.z + f.rz * sg * 1.45 * u, 0.55 * u);
+    }
+    // --- Rōmon, Honden, Temizuya, Okusha, Ichinomine shrine ---
+    const romon = this.place(buildRomon(), c0 + 8, 0, 'down', 1.1);
+    const halls: { g: THREE.Group; sc: number; seed: number }[] = [];
+    halls.push({ g: this.place(buildHonden(), c0 + 34, -26, 'toPath', 1.3), sc: 1.3, seed: 101 });
+    const temizuya = this.place(buildTemizuya(), c0 + 22, 5.2, 'down', 1.15);
+    halls.push({ g: this.place(buildHonden(), seg('okusha').s0 + 10, 13, 'toPath', 0.9), sc: 0.9, seed: 202 });
+    halls.push({ g: this.place(buildHonden(), seg('summit').s1 - 3.5, 0, 'down', 0.85), sc: 0.85, seed: 303 });
+    // --- Kitsune pairs (guardian foxes on tiered pedestals) ---
+    const fox = (s: number, lat: number, attr: FoxAttribute, facing: 'down' | 'toPath' | { yaw: number }, sc = 1) => {
+      const g = this.place(buildKitsune(attr, Math.floor(this.kitsune.length / 2), lat > 0), s, lat, facing, sc);
+      const f = this.frame(s, lat);
+      this.kitsune.push({ x: f.x, y: g.position.y, z: f.z, yaw: g.rotation.y }); this.colliders.addObb(f.x, f.z, 0.65 * sc, 0.75 * sc, Math.atan2(-f.tx, -f.tz));
+    };
+    fox(c0 + 14, -3.4, 'jewel', 'down'); fox(c0 + 14, 3.4, 'key', 'down');
+    fox(c0 + 31, -20, 'scroll', 'toPath', 1.1); fox(c0 + 37, -20, 'sheaf', 'toPath', 1.1);
+    fox(seg('okusha').s0 + 6, 5.2, 'key', 'down', 0.9); fox(seg('okusha').s0 + 6, -5.2, 'jewel', 'down', 0.9);
+    const om = this.place(buildOmokaru(), seg('okusha').s0 + 22, -4.5, 'down'); void om;
+    { const f = this.frame(seg('okusha').s0 + 22, -4.5); this.colliders.addCircle(f.x - 0.9 * f.rx * -1, f.z, 0.5); this.colliders.addCircle(f.x + 0.9 * f.rx * -1, f.z, 0.5); }
+    // --- Senbon Torii: dense tunnels (hundreds of instanced Myōjin gates) ---
+    const gates: ToriiInstance[] = [], slots: GateSlot[] = [];
+    const packs = [0, 1, 2, 3].map((i) => packAt(i));
+    let gi = 0;
+    const pillars: BlobSpot[] = [];
+    const lay = (name: string, spacing: number, jitter: number) => {
+      const sg = seg(name), n = Math.floor((sg.s1 - sg.s0 - 4) / spacing);
+      for (let i = 0; i < n; i++) {
+        const raw = sg.s0 + 3 + i * spacing + (rand() - 0.5) * jitter;
+        const k = Math.round((raw - sg.s0) / sg.tread - 0.5), s = sg.s0 + (k + 0.5) * sg.tread;
+        if (s < sg.s0 + 1 || s > sg.s1 - 1) continue;
+        const f = this.frame(s), y = P.steppedY(s);
+        const yaw = Math.atan2(f.tx, f.tz);
+        // Per-era gate presence and condition come from each era's Data Pack (gates.keep / gates.states).
+        let mask = 0;
+        for (let e = 0; e < ERA_COUNT; e++) { const kp = packs[e].gates.keep; if (kp === 'all' || (kp === 'every3rd' ? gi % 3 === 0 : gi % 3 !== 1)) mask |= 1 << e; }
+        gi++;
+        if (!mask) continue;
+        if (mask & 8) slots.push({ x: f.x, y, z: f.z, yaw, mask, spacing }); else gates.push({ x: f.x, y, z: f.z, yaw, mask });
+        for (const side of [-1, 1]) if (mask & 7) this.colliders.addCircle(f.x + f.rx * side * 1.45, f.z + f.rz * side * 1.45, 0.2, mask & 7);
+        for (const side of [-1, 1]) if (mask & 7) pillars.push({ x: f.x + f.rx * side * 1.45, z: f.z + f.rz * side * 1.45, y, yaw, mask: mask & 7 });
+      }
+    };
+    lay('senbon', 1.36, 0.3); lay('mid-stairs', 5.5, 1.2); lay('upper-stairs', 7.5, 1.6); lay('honden-rise', 6, 0.5);
+    const atlas = makeInscriptionAtlas();
+    // Reclaimed Future condition of every gate (13 variants, src/data/gates.json); whole ones go back to the plain set
+    const intact: GateSlot[] = [];
+    const ruins = (this.ruins = new GateRuins(slots, (x, z) => this.groundAt(x, z), m, atlas, this.colliders, intact));
+    for (const g of intact) {
+      gates.push({ x: g.x, y: g.y, z: g.z, yaw: g.yaw, mask: g.mask });
+      const c = Math.cos(g.yaw), sn = Math.sin(g.yaw);
+      for (const side of [-1, 1]) this.colliders.addCircle(g.x + c * side * 1.45, g.z - sn * side * 1.45, 0.2, 8);
+      for (const side of [-1, 1]) pillars.push({ x: g.x + c * side * 1.45, z: g.z - sn * side * 1.45, y: g.y, yaw: g.yaw, mask: 8 });
+    }
+    this.group.add(ruins.group); this.disposables.push(ruins);
+    this.toriiCount = gates.length + slots.length - intact.length;
+    const toriiGroup = new ToriiGroup([new ToriiSet(gates, m, atlas, mulberry32(4242))], ruins);
+    this.group.add(toriiGroup.group); this.disposables.push(toriiGroup); this.torii = toriiGroup;
+    // --- Ishidōrō lanterns ---
+    const spots: LanternSpot[] = [];
+    const lant = (s: number, lat: number, sc = 1) => {
+      const f = this.frame(s, lat), y = this.groundAt(f.x, f.z);
+      spots.push({ x: f.x, y, z: f.z, yaw: Math.atan2(-f.tx, -f.tz) + (rand() - 0.5) * 0.2, s: sc });
+      this.lanterns.push(new THREE.Vector3(f.x, y + 1.4 * sc, f.z));
+      this.colliders.addCircle(f.x, f.z, 0.34 * sc);
+    };
+    for (let s = c0 + 16; s < c0 + 50; s += 6) { lant(s, -6.9); if (Math.abs(s - (c0 + 22)) > 5) lant(s, 6.9); }
+    for (const [name, step, lat] of [['okusha', 5, 3.2], ['yotsutsuji', 8, 5], ['summit', 6, 3.2], ['plaza', 10, 5]] as const) {
+      const sg = seg(name); for (let s = sg.s0 + 3; s < sg.s1 - 2; s += step) { lant(s, -lat); lant(s, lat); }
+    }
+    for (let s = seg('senbon').s0 + 6; s < seg('senbon').s1 - 4; s += 15) lant(s, (rand() < 0.5 ? -1 : 1) * 2.55, 0.85);
+    for (const name of ['mid-stairs', 'upper-stairs']) { const sg = seg(name); for (let s = sg.s0 + 8; s < sg.s1 - 4; s += 22) lant(s, (rand() < 0.5 ? -1 : 1) * (sg.width / 2 + 0.7), 0.9); }
+    const lanternGroup = buildLanterns(spots, m, rand);
+    this.lanternOff = lanternGroup.userData.aOff as THREE.InstancedBufferAttribute;
+    this.group.add(lanternGroup);
+    // --- boulders & leaf litter along the climb ---
+    const rocks: { x: number; y: number; z: number; s: number; r: number }[] = [];
+    for (let i = 0; i < 170; i++) {
+      const s = rand() * P.total, sg = P.segAt(s), lat = (rand() < 0.5 ? -1 : 1) * (sg.width / 2 + 1.5 + rand() * 26), f = this.frame(s, lat);
+      if (this.nearPad(f.x, f.z, 1)) continue;
+      rocks.push({ x: f.x, y: this.terrainAt(f.x, f.z), z: f.z, s: 0.5 + Math.pow(rand(), 2.2) * 2.4, r: rand() * 6.28 });
+    }
+    this.group.add(buildBoulders(rocks, m, rand));
+    const leaves: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < 200; i++) { // sparse, intentional scatter
+      const s = rand() * P.total, sg = P.segAt(s), lat = (rand() < 0.5 ? -1 : 1) * (sg.width / 2 + 0.4 + 6 * rand()), f = this.frame(s, lat);
+      leaves.push({ x: f.x, y: this.groundAt(f.x, f.z), z: f.z });
+    }
+    this.group.add(buildLeafLitter(leaves, m, rand));
+    // --- era layers (rails, lamps, signs, skyline) + wind-reactive ferns ---
+    const ep = buildEraProps(this, m, rand);
+    this.group.add(ep.group); this.eraProps = ep.props; this.eraGlow = ep.glow;
+    this.group.add(buildUndergrowth(this, m, rand, spots, rocks));
+    // enterable halls: walls, altar, era-specific furnishing, the 2126 cave-in
+    this.interiors = new Interiors(this, halls, m, this.matMap(), [{ g: romon, sc: 1.1, radius: 2.6, yMin: 3.2 }, { g: temizuya, sc: 1.15, radius: 1.5, yMin: 2.4 }]);
+    for (const p of this.interiors.props) this.eraProps.push(p);
+    // Reclaimed-Future overgrowth layer (weeds, ferns, moss, vines); visible only in eras whose pack enables it
+    const og = packAt(3).overgrowth;
+    if (og.weeds + og.ferns + og.moss + og.vines > 0) {
+      const ogGroup = buildOvergrowth(this, m, mulberry32(9001), og, ruins.stems, [...spots, ...ep.lampSpots.map((l) => ({ x: l.x, y: l.y, z: l.z, s: 1.4 }))]);
+      this.group.add(ogGroup);
+      this.eraProps.push({ obj: ogGroup, mask: eraBits((p) => p.overgrowth.weeds + p.overgrowth.ferns + p.overgrowth.moss + p.overgrowth.vines > 0) });
+    }
+    // --- cedar forest ---
+    this.forest = new Forest(this, m);
+    this.group.add(this.forest.group);
+    // Reclaimed Future vegetation on the EXISTING trees (moss rings, vines, hanging moss, ferns): added around them, no tree is touched
+    const tg = new TreeGrowth(this, m, this.forest.trees, mulberry32(4711));
+    this.group.add(tg.group);
+    // only drawn while an era with overgrowth is showing (the instances are scale 0 elsewhere, so drawing them would be wasted work)
+    this.eraProps.push({ obj: tg.group, mask: eraBits((p) => p.overgrowth.weeds + p.overgrowth.ferns + p.overgrowth.moss + p.overgrowth.vines > 0) });
+    // contact shadows under statues, lanterns, gate pillars and street lights
+    const blobs = new ContactBlobs((x, z) => this.groundAt(x, z));
+    blobs.build(this.kitsune.map((k) => ({ x: k.x, z: k.z, y: k.y })), spots.map((l) => ({ x: l.x, z: l.z, y: l.y })), this.lamps.map((l) => ({ x: l.x, z: l.z, mask: 9 })), pillars);
+    this.group.add(blobs.group); this.disposables.push(blobs);
+    // Zen koi garden (fictional): walled courtyard, yin-yang pond, stone bridge you can cross, raked gravel, maples
+    const koi = this.landmarks.find((l) => l.id === 'koi')!;
+    this.garden = new Garden({ pond: this.pond, yaw: koi.yaw, groundAt: (x, z) => this.groundAt(x, z), colliders: this.colliders, mats: m, addWalker: (f) => this.walkers.push(f) });
+    this.group.add(this.garden.group); this.disposables.push(this.garden);
+    // teleport / landmark: just inside the garden gate, looking across the pond (not in the middle of it)
+    const gp = this.garden.toWorld(0, 8.6); koi.x = gp.x; koi.z = gp.z; koi.yaw = this.garden.rot;
+  }
+
+  /** Debug: triangles submitted per mesh (geometry tris x instance count). */
+  triangleReport(): Record<string, number> {
+    const out: Record<string, number> = {};
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const g = m.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      out[m.name || 'mesh'] = (out[m.name || 'mesh'] ?? 0) + tri * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+    });
+    return out;
+  }
+
+  update(dt: number, cam: THREE.Vector3): void { this.forest?.update(dt, cam); }
+
+  private buildTerrain(forest: import('../materials/ProceduralPBR').PBRSet): THREE.Mesh {
+    const step = 2.5;
+    const nx = Math.round((BOUNDS.x1 - BOUNDS.x0) / step) + 1;
+    const nz = Math.round((BOUNDS.z1 - BOUNDS.z0) / step) + 1;
+    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+    let vi = 0;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++, vi++) {
+        const x = BOUNDS.x0 + i * step, z = BOUNDS.z0 + j * step;
+        const n = this.path.nearest(x, z);
+        pos[vi * 3] = x; pos[vi * 3 + 1] = this.baseHeight(x, z, n); pos[vi * 3 + 2] = z;
+        uv[vi * 2] = x / 6; uv[vi * 2 + 1] = z / 6;
+        const earth = 1 - smooth(n.hw + 0.5, n.hw + 5, n.d);
+        const v = 0.62 + 0.3 * (vnoise(x * 0.07, z * 0.07));
+        col[vi * 3] = v * (0.9 + 0.35 * earth); col[vi * 3 + 1] = v * (1.06 - 0.11 * earth); col[vi * 3 + 2] = v * (0.78 - 0.03 * earth);
+      }
+    }
+    const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+    let k = 0;
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+    applyPBRSet(m, forest, 0.55);
+    patchWeathering(m, { worldUV: 1 / 6, instanced: false, moss: 0.8, weather: 0.2, era: ERA_GROUND });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.receiveShadow = true;
+    mesh.name = 'terrain';
+    this.disposables.push(g, m);
+    return mesh;
+  }
+
+  private buildStairs(granite: import('../materials/ProceduralPBR').PBRSet): void {
+    const P = this.path;
+    const rng = mulberry32(2024);
+    const p = new THREE.Vector3(), t = new THREE.Vector3();
+    void granite;
+    const mat = this.mats.stoneI;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+    for (const seg of P.segs) {
+      const geo = new THREE.BoxGeometry(seg.width, STAIR_DEPTH, seg.tread + 0.03);
+      const mesh = new THREE.InstancedMesh(geo, mat, seg.n);
+      const aW = new Float32Array(seg.n), aM = new Float32Array(seg.n), aS = new Float32Array(seg.n), aT = new Float32Array(seg.n);
+      for (let k = 0; k < seg.n; k++) {
+        const s = seg.s0 + (k + 0.5) * seg.tread;
+        P.pointAt(s, p); P.tangentAt(s, t);
+        const top = seg.grade === 0 ? seg.e0 : seg.e0 + (k + 1) * seg.riser;
+        const scale = 0.99 + rng() * 0.02, tilt = (rng() - 0.5) * 0.012;
+        e.set(0, Math.atan2(t.x, t.z), tilt, 'YXZ');
+        q.setFromEuler(e);
+        sc.set(scale, 1, 1);
+        ps.set(p.x, top - STAIR_DEPTH / 2, p.z);
+        mesh.setMatrixAt(k, m4.compose(ps, q, sc));
+        aW[k] = rng(); aM[k] = 0.45 + rng() * 0.55; aS[k] = scale; aT[k] = tilt;
+      }
+      geo.setAttribute('aWeathering', new THREE.InstancedBufferAttribute(aW, 1));
+      geo.setAttribute('aMossFactor', new THREE.InstancedBufferAttribute(aM, 1));
+      geo.setAttribute('aScale', new THREE.InstancedBufferAttribute(aS, 1));
+      geo.setAttribute('aTilt', new THREE.InstancedBufferAttribute(aT, 1));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      mesh.name = `steps:${seg.name}`;
+      this.group.add(mesh);
+      this.disposables.push(geo);
+    }
+  }
+
+  dispose(): void {
+    this.disposables.forEach((d) => d.dispose());
+    this.disposables.length = 0;
+  }
+}

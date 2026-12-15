@@ -1,0 +1,10 @@
+{
+  "_about": "Kitsune (guardian fox) settings. Used by src/world/Kitsune.ts and the statue materials. Edit and reload.",
+  "voxel": 0.0135,
+  "limbBlend": 0.035,
+  "variation": { "scale": 0.03, "chest": 0.06, "leg": 0.06, "neck": 0.05, "stance": 0.06, "tailLift": 0.07, "headTiltRad": 0.04 },
+  "tail": { "groove": 0.0045 },
+  "bib": { "topY": 0.8, "bottomY": 0.4, "halfAngle": 1.25, "offset": 0.011, "sag": 0.012, "fold": 0.006, "scallops": 9 },
+  "granite": { "color": "#9a9c9a", "roughness": 0.34, "clearcoat": 0.22, "clearcoatRoughness": 0.38, "sheen": 0.35, "normalScale": 0.05 },
+  "ruin": { "crackDensity": 0.9, "crackWidth": 0.035, "chipHeightEar": 1.19, "chipTail": 0.9, "mossBoost": 1.6, "bibFade": [0.5, 0.5, 0.46], "vineCount": 2 }
+}

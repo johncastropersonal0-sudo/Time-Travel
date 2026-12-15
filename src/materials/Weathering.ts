@@ -1,0 +1,447 @@
+import * as THREE from 'three';
+import type { PBRSet } from './ProceduralPBR';
+
+/** 0 = Modern, 1 = Edo, 2 = Meiji, 3 = Reclaimed Future. Era bits in masks: 1, 2, 4, 8. */
+export type EraId = 0 | 1 | 2 | 3;
+export const ERA_BITS = [1, 2, 4, 8] as const;
+export const ALL_ERAS = 15;
+
+/** Uniforms shared by every patched material. */
+export const sharedUniforms = {
+  uWetness: { value: 0 },
+  uTime: { value: 0 },
+  uWind: { value: 0.6 },
+  // --- Era timelapse: 0 = fully the `from` era, 1 = fully the `to` era (switches stagger per ~8 m cell) ---
+  uEraMix: { value: 0 },
+  /** where the timelapse started (player position) and the distance to the farthest world corner */
+  uEraOrigin: { value: new THREE.Vector3() },
+  uEraReach: { value: 1000 },
+  uEraA: { value: 0 },
+  uEraB: { value: 0 },
+  // sun direction (towards the sun, view space) and colour, for leaf translucency
+  uSunView: { value: new THREE.Vector3(0, 1, 0) },
+  uSunColor: { value: new THREE.Color(1, 0.8, 0.55) },
+  // Reclaimed Future light: drifting cloud shadows (large, slow) and canopy dapple (small, on upward surfaces); strengths set per frame from the era blend
+  uCloud: { value: 0 },
+  uDapple: { value: 0 },
+  uCloudTex: { value: null as THREE.Texture | null },
+  uDappleTex: { value: null as THREE.Texture | null },
+  /** overgrowth amount per era (src/data/eras.json `decay`, eased): drives how far grow-materials scale up in each era */
+  uDecay: { value: new THREE.Vector4(0, 0.04, 0.01, 1) },
+};
+{
+  const tl = new THREE.TextureLoader();
+  const mask = (name: string): THREE.Texture => { const t = tl.load(`/textures/${name}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  sharedUniforms.uCloudTex.value = mask('cloud_shadow_mask'); sharedUniforms.uDappleTex.value = mask('canopy_dapple_mask');
+}
+
+/** vertex helpers for lanterns that tip over as the Reclaimed Future arrives: aTop = (axis.x, axis.z, angle, lift) per instance */
+export const WX_TOPPLE_GLSL = `
+attribute vec4 aTop;
+float wxFut() {
+  vec3 b = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float st = clamp(distance(b, uEraOrigin) / uEraReach, 0.0, 1.0) * 0.5;
+  float l = smoothstep(st, st + 0.45, uEraMix);
+  return mix(step(2.5, uEraA), step(2.5, uEraB), l);
+}
+vec3 wxRot(vec3 p, float k) {
+  vec3 ax = normalize(vec3(aTop.x, 0.0001, aTop.y)); float a = aTop.z * k, c = cos(a), sn = sin(a);
+  return p * c + cross(ax, p) * sn + ax * dot(ax, p) * (1.0 - c);
+}`;
+export const WX_TOPPLE_BEGIN = `{ float tk = wxFut(); transformed = wxRot(transformed, tk); transformed.y += aTop.w * sin(abs(aTop.z * tk)); }`;
+export const WX_TOPPLE_NORMAL = `objectNormal = wxRot(objectNormal, wxFut());`;
+
+export interface EraParams {
+  /** multiplicative albedo tint (linear) */
+  tint: [number, number, number];
+  /** multiplier on roughnessFactor */
+  rough: number;
+  /** multiplier on moss coverage */
+  moss: number;
+  /** added to weathering darkening */
+  weather: number;
+}
+export type EraSet = [EraParams, EraParams, EraParams, EraParams];
+
+interface EraUniforms {
+  uTintA: { value: THREE.Vector3 }; uTintB: { value: THREE.Vector3 };
+  uParA: { value: THREE.Vector4 }; uParB: { value: THREE.Vector4 };
+  uMask: { value: number };
+}
+const mkU = (mask = ALL_ERAS): EraUniforms => ({
+  uTintA: { value: new THREE.Vector3(1, 1, 1) }, uTintB: { value: new THREE.Vector3(1, 1, 1) },
+  uParA: { value: new THREE.Vector4(1, 1, 0, 0) }, uParB: { value: new THREE.Vector4(1, 1, 0, 0) },
+  uMask: { value: mask },
+});
+
+/** Every patched material with per-era surface parameters; the EraTransitionManager drives these. */
+export const eraRegistry: { u: EraUniforms; params: EraSet }[] = [];
+const IDENT: EraParams = { tint: [1, 1, 1], rough: 1, moss: 1, weather: 0 };
+
+export function setEraBlend(a: EraId, b: EraId): void {
+  for (const e of eraRegistry) {
+    const A = e.params[a], B = e.params[b];
+    e.u.uTintA.value.set(...A.tint); e.u.uTintB.value.set(...B.tint);
+    e.u.uParA.value.set(A.rough, A.moss, A.weather, 0); e.u.uParB.value.set(B.rough, B.moss, B.weather, 0);
+  }
+  sharedUniforms.uEraA.value = a; sharedUniforms.uEraB.value = b;
+}
+
+export interface WeatheringOpts {
+  worldUV: number;
+  instanced: boolean;
+  moss?: number;
+  weather?: number;
+  contact?: boolean;
+  wind?: boolean;
+  /** wind amplitude coefficient (trees 0.0032, ground ferns ~0.25) */
+  windK?: number;
+  /** per-instance era presence mask attribute `aEraMask` */
+  eraMask?: boolean;
+  /** material-wide era presence mask (bits 1/2/4) */
+  mask?: number;
+  /** per-era surface parameters */
+  era?: EraSet;
+  /** per-leaf flutter driven by the aLeaf (phase, tip) vertex attribute */
+  flutter?: boolean;
+  /** fine needle/leaf noise on albedo */
+  needle?: boolean;
+  /** keep the mesh's own UVs (alpha-card textures) instead of world-space triplanar UVs */
+  ownUV?: boolean;
+  /** subsurface-style back-light: sunlight glowing through leaves */
+  sss?: number;
+  /** shrink instances to nothing between these camera distances (metres) — cheap far-LOD for ground cover */
+  fade?: [number, number];
+  /** overgrowth layer: scale from the instance origin by the local "future" weight (0 outside the Reclaimed Future era). 'climb' grows upward faster than outward (vines). */
+  grow?: 'uniform' | 'climb';
+  /** Reclaimed Future: vermilion paint fades and peels off in flakes, showing grey timber (0..1) */
+  peel?: number;
+  /** Reclaimed Future: cracked paving (voronoi crack lines, dark in the cracks with moss/grass creeping in), 0..1 coverage */
+  crack?: number;
+  /** per-instance attribute aTop tips the object over (stone lanterns) as the Reclaimed Future arrives */
+  topple?: boolean;
+}
+
+const WAVE_UNIFORMS = `
+uniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach;
+uniform float uEraA; uniform float uEraB;
+float wxBit(float m, float i) { return mod(floor(m / exp2(i) + 0.01), 2.0); }
+float wxBlend;`;
+
+/**
+ * Time-space blend: each fragment switches era at a moment set by its distance from where the timelapse began
+ * (near gates, lamps and paths first, the far valley last), with a small per-8 m-cell jitter so the front is
+ * not a clean ring. blend is exactly 0 at uEraMix = 0 and exactly 1 at uEraMix = 1 (start <= 0.53, span 0.45).
+ */
+const WAVE_MAIN = (wp: string) => `
+  float wxNorm = clamp(distance(${wp}, uEraOrigin) / uEraReach, 0.0, 1.0);
+  vec3 wxCell = floor(${wp} / 8.0);
+  float wxJit = (fract(sin(dot(wxCell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5) * 0.06;
+  float wxStart = max(wxNorm * 0.5 + wxJit, 0.0);
+  wxBlend = smoothstep(wxStart, wxStart + 0.45, uEraMix);`;
+
+/**
+ * Patches a MeshStandardMaterial: world-space UVs, moss on upward world normals (y > 0.5), weathering,
+ * wetness, contact darkening, wind sway, and the era wavefront (per-fragment world-space blend + discard + rim).
+ */
+export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOpts): void {
+  const defines: Record<string, string | number> = { WX_UVSCALE: o.worldUV.toFixed(5), WX_WINDK: (o.windK ?? 0.0032).toFixed(5) };
+  if (o.instanced) defines.WX_INSTANCED = 1;
+  else { defines.WX_MOSS = (o.moss ?? 0.5).toFixed(3); defines.WX_WEATHER = (o.weather ?? 0.25).toFixed(3); }
+  if (o.contact) defines.WX_CONTACT = 1;
+  if (o.wind) defines.WX_WIND = 1;
+  if (o.eraMask) defines.WX_ERAMASK = 1;
+  if (o.needle) defines.WX_NEEDLE = 1;
+  if (o.flutter) defines.WX_FLUTTER = 1;
+  if (o.ownUV) defines.WX_OWNUV = 1;
+  if (o.grow) defines[o.grow === 'climb' ? 'WX_GROW_CLIMB' : 'WX_GROW'] = 1;
+  if (o.fade) { defines.WX_FADE0 = o.fade[0].toFixed(1); defines.WX_FADE1 = o.fade[1].toFixed(1); }
+  if (o.peel) defines.WX_PEEL = o.peel.toFixed(3);
+  if (o.sss) defines.WX_SSS = o.sss.toFixed(3);
+  if (o.crack) defines.WX_CRACK = o.crack.toFixed(3);
+  if (o.topple) defines.WX_TOPPLE = 1;
+  mat.defines = { ...(mat.defines ?? {}), ...defines };
+  const u = mkU(o.mask ?? ALL_ERAS);
+  eraRegistry.push({ u, params: o.era ?? [IDENT, IDENT, IDENT, IDENT] });
+  mat.userData.eraU = u;
+  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|cl2`;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uWetness: sharedUniforms.uWetness, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
+      uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
+      uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, ...u,
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWN;
+varying vec3 vWP;
+varying float vMoss;
+varying float vWeather;
+varying float vH;
+#ifdef WX_PEEL
+varying vec3 vLP;
+#endif
+uniform float uTime;
+uniform float uWind;
+uniform vec4 uDecay;
+uniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;
+#ifdef WX_TOPPLE
+${WX_TOPPLE_GLSL}
+#endif
+#ifdef WX_INSTANCED
+attribute float aWeathering;
+attribute float aMossFactor;
+#endif
+#ifdef WX_ERAMASK
+attribute float aEraMask;
+varying float vEraMask;
+#endif
+#ifdef WX_FLUTTER
+attribute vec2 aLeaf;
+#endif`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef WX_TOPPLE
+${WX_TOPPLE_NORMAL}
+#endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vH = transformed.y;
+#ifdef WX_TOPPLE
+${WX_TOPPLE_BEGIN}
+#endif
+#ifdef WX_PEEL
+vLP = transformed;
+#ifdef WX_INSTANCED
+vLP += vec3(aWeathering * 37.0, aWeathering * 11.0, aWeathering * 53.0);
+#endif
+#endif
+#if defined(WX_GROW) || defined(WX_GROW_CLIMB)
+{
+  #ifdef USE_INSTANCING
+  vec3 wxGB = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #else
+  vec3 wxGB = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #endif
+  float wxGs = max(clamp(distance(wxGB, uEraOrigin) / uEraReach, 0.0, 1.0) * 0.5, 0.0);
+  float wxGl = smoothstep(wxGs, wxGs + 0.45, uEraMix);
+  float wxG = mix(smoothstep(0.0, 1.0, uDecay[int(uEraA)]), smoothstep(0.0, 1.0, uDecay[int(uEraB)]), wxGl);   // overgrowth 0 -> 1 as this spot enters the Reclaimed Future (eras.json decay)
+  #ifdef WX_GROW_CLIMB
+  transformed *= vec3(sqrt(wxG), wxG, sqrt(wxG));
+  #else
+  transformed *= wxG;
+  #endif
+}
+#endif
+#ifdef WX_FADE0
+{
+  #ifdef USE_INSTANCING
+  vec3 wxFB = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #else
+  vec3 wxFB = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #endif
+  transformed *= 1.0 - smoothstep(WX_FADE0, WX_FADE1, distance(wxFB, cameraPosition));
+}
+#endif
+#ifdef WX_WIND
+{
+  float wxh = max(transformed.y, 0.0);
+  #ifdef USE_INSTANCING
+  vec3 wxB = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #else
+  vec3 wxB = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  #endif
+  float ph = uTime * 1.35 + wxB.x * 0.31 + wxB.z * 0.23;
+  float amp = uWind * wxh * wxh * WX_WINDK;
+  transformed.x += sin(ph + wxh * 0.12) * amp * (1.0 + 0.5 * sin(uTime * 0.37 + wxB.x));
+  transformed.z += cos(ph * 0.83 + wxh * 0.09) * amp * 0.6;
+  #ifdef WX_FLUTTER
+  {
+    float tt = uTime * 2.2 + aLeaf.x * 6.2831 + wxB.x * 0.21 + wxB.z * 0.17;
+    float gust = 0.6 + 0.4 * sin(uTime * 0.31 + wxB.x * 0.05);
+    transformed += aLeaf.y * uWind * gust * vec3(sin(tt) * 0.26, cos(tt * 1.37) * 0.14, cos(tt * 0.91) * 0.26);
+  }
+  #endif
+}
+#endif`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+mat4 wxM = modelMatrix;
+#ifdef USE_INSTANCING
+wxM = modelMatrix * instanceMatrix;
+#endif
+vWN = normalize(mat3(wxM) * objectNormal);
+vWP = (wxM * vec4(transformed, 1.0)).xyz;
+#ifdef WX_ERAMASK
+vEraMask = aEraMask;
+#endif
+#ifdef WX_INSTANCED
+vMoss = aMossFactor;
+vWeather = aWeathering;
+#else
+vMoss = WX_MOSS;
+vWeather = WX_WEATHER;
+#endif
+#ifndef WX_OWNUV
+vec2 wuv = (abs(vWN.y) > 0.7 ? vWP.xz : (abs(vWN.x) > 0.7 ? vWP.zy : vWP.xy)) * WX_UVSCALE;
+#ifdef USE_MAP
+vMapUv = wuv;
+#endif
+#ifdef USE_NORMALMAP
+vNormalMapUv = wuv;
+#endif
+#ifdef USE_ROUGHNESSMAP
+vRoughnessMapUv = wuv;
+#endif
+#ifdef USE_AOMAP
+vAoMapUv = wuv;
+#endif
+#endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWN;
+varying vec3 vWP;
+varying float vMoss;
+varying float vWeather;
+varying float vH;
+#ifdef WX_PEEL
+varying vec3 vLP;
+#endif
+uniform float uWetness; uniform float uTime;
+uniform float uCloud; uniform float uDapple; uniform sampler2D uCloudTex; uniform sampler2D uDappleTex;
+uniform vec3 uSunView; uniform vec3 uSunColor;
+uniform vec3 uTintA; uniform vec3 uTintB; uniform vec4 uParA; uniform vec4 uParB; uniform float uMask;
+#ifdef WX_ERAMASK
+varying float vEraMask;
+#endif
+${WAVE_UNIFORMS}
+float wxMoss;
+float wxH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wxN(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wxH(i), wxH(i + vec2(1.0, 0.0)), f.x), mix(wxH(i + vec2(0.0, 1.0)), wxH(i + vec2(1.0, 1.0)), f.x), f.y);
+}`)
+      .replace('void main() {', `void main() {${WAVE_MAIN('vWP')}
+  #ifdef WX_ERAMASK
+  float wxMask = vEraMask;
+  #else
+  float wxMask = uMask;
+  #endif
+  if (mix(wxBit(wxMask, uEraA), wxBit(wxMask, uEraB), wxBlend) < 0.5) discard;
+  vec4 wxPar = mix(uParA, uParB, wxBlend);`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float wxNoise = wxN(vWP.xz * 2.3) * 0.65 + wxN(vWP.xz * 9.0) * 0.35;
+wxMoss = clamp(vMoss * wxPar.y * smoothstep(0.5, 0.9, vWN.y) * (0.35 + 1.1 * wxNoise), 0.0, 1.0);
+#ifdef WX_CONTACT
+float wxCg = 1.0 - smoothstep(0.0, 0.4, vH);
+wxMoss = clamp(wxMoss + wxCg * 0.55 * wxNoise, 0.0, 1.0);
+diffuseColor.rgb *= 1.0 - 0.5 * wxCg;
+#endif
+#ifdef WX_NEEDLE
+diffuseColor.rgb *= 0.55 + 0.9 * wxN(vWP.xz * 5.0 + vWP.y * 4.0) * wxN(vWP.xy * 11.0 + vWP.z * 3.0);
+#endif
+diffuseColor.rgb *= mix(uTintA, uTintB, wxBlend);
+#ifdef WX_PEEL
+float wxPeel = 0.0;
+{ // flakes are in part space so they stay glued on while a gate falls
+  float f3 = mix(step(2.5, uEraA), step(2.5, uEraB), wxBlend);
+  if (f3 > 0.0 && diffuseColor.r > 0.08) {
+    vec2 pq = vec2(vLP.x + vLP.z, vLP.y);
+    float n = wxN(pq * vec2(5.0, 1.7)) * 0.55 + wxN(pq * vec2(17.0, 5.0)) * 0.3 + wxN(pq * vec2(43.0, 21.0)) * 0.15;
+    float th = 1.0 - WX_PEEL * (0.75 + 0.5 * wxN(vLP.yx * 0.45));
+    wxPeel = smoothstep(th, th + 0.035, n) * f3;
+    float rim = (smoothstep(th - 0.05, th, n) - smoothstep(th, th + 0.035, n)) * f3;
+    float grain = 0.7 + 0.5 * wxN(vec2(pq.x * 46.0, pq.y * 2.2));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.5))), vec3(0.42, 0.2, 0.14), 0.6), 0.3 * f3 * wxN(pq * 1.3));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.02, rim);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.135, 0.1) * grain, wxPeel);
+  }
+}
+#endif
+diffuseColor.rgb *= 1.0 - clamp(0.3 * (vWeather + wxPar.z), 0.0, 0.6) * wxN(vWP.xz * 1.7 + vWP.y);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.2, 0.04) * (0.65 + 0.75 * wxNoise), wxMoss);
+diffuseColor.rgb *= mix(1.0, 0.62, uWetness);
+#ifdef WX_CRACK
+{ // Reclaimed Future paving: patchy voronoi cracks, dark in the crack and green where plants have crept in
+  float cf = mix(step(2.5, uEraA), step(2.5, uEraB), wxBlend) * smoothstep(0.55, 0.9, vWN.y) * WX_CRACK;
+  if (cf > 0.0) {
+    vec2 cp = vWP.xz * 1.1 + vec2(vWP.y * 0.7, 0.0), ip = floor(cp), fp = fract(cp); float d1 = 9.0, d2 = 9.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)); vec2 o = vec2(wxH(ip + g), wxH(ip + g + 17.3)); float d = length(g + o - fp); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    float ed = d2 - d1, pch = smoothstep(0.32, 0.62, wxN(vWP.xz * 0.45));
+    float line = (1.0 - smoothstep(0.0, 0.05 + 0.04 * pch, ed)) * mix(0.35, 1.0, pch);
+    float green = (1.0 - smoothstep(0.02, 0.2, ed)) * smoothstep(0.4, 0.75, wxNoise) * pch;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.2, 0.05) * (0.6 + 0.8 * wxNoise), green * cf * 0.65);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.18, line * cf);
+  }
+}
+#endif
+{ // Reclaimed Future light: slow cloud shadows over the whole mountain and a dappled canopy pattern on upward surfaces
+  float cl = texture2D(uCloudTex, vWP.xz * 0.0045 + vec2(uTime * 0.012, uTime * 0.005)).r;
+  float dp = texture2D(uDappleTex, vWP.xz * 0.11 + vec2(uTime * 0.02, -uTime * 0.015)).r;
+  diffuseColor.rgb *= 1.0 - uCloud * 0.42 * (1.0 - cl) - uDapple * 0.34 * (1.0 - dp) * smoothstep(0.35, 0.8, vWN.y);
+}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor *= wxPar.x;
+roughnessFactor = mix(roughnessFactor, 0.92, wxMoss);
+roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0.04, 1.0);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef WX_SSS
+{
+  vec3 wxV = normalize(vViewPosition);
+  float wxS = pow(clamp(dot(-wxV, uSunView), 0.0, 1.0), 2.5);
+  float wxE = 0.35 + 0.65 * pow(1.0 - abs(dot(normalize(vNormal), wxV)), 1.2); // thin-edge transmission
+  totalEmissiveRadiance += diffuseColor.rgb * uSunColor * wxS * wxE * WX_SSS;
+}
+#endif
+`);
+  };
+  mat.needsUpdate = true;
+}
+
+/**
+ * Light-weight wave patch for any built-in material (props, skyline): world-space blend, era presence
+ * discard (material mask, or per-instance `aEraMask` when mask === 'attr') and the luminous rim.
+ */
+export function patchEraOnly(mat: THREE.Material, mask: number | 'attr'): void {
+  const u = { uMask: { value: mask === 'attr' ? ALL_ERAS : mask } };
+  const attr = mask === 'attr';
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + `|era${attr}`;
+  mat.onBeforeCompile = (shader, r) => {
+    prev?.call(mat, shader, r);
+    Object.assign(shader.uniforms, {
+      uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB, ...u,
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vEWP;
+${attr ? 'attribute float aEraMask; varying float vEMask;' : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{
+  mat4 ewM = modelMatrix;
+  #ifdef USE_INSTANCING
+  ewM = modelMatrix * instanceMatrix;
+  #endif
+  vEWP = (ewM * vec4(transformed, 1.0)).xyz;
+  ${attr ? 'vEMask = aEraMask;' : ''}
+}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vEWP;
+uniform float uMask;
+${attr ? 'varying float vEMask;' : ''}
+${WAVE_UNIFORMS}`)
+      .replace('void main() {', `void main() {${WAVE_MAIN('vEWP')}
+  if (mix(wxBit(${attr ? 'vEMask' : 'uMask'}, uEraA), wxBit(${attr ? 'vEMask' : 'uMask'}, uEraB), wxBlend) < 0.5) discard;`)
+;
+  };
+  mat.needsUpdate = true;
+}
+
+export function applyPBRSet(mat: THREE.MeshStandardMaterial, set: PBRSet, normalScale = 1): void {
+  mat.map = set.map;
+  mat.roughnessMap = set.roughnessMap;
+  mat.normalMap = set.normalMap;
+  mat.normalScale.set(normalScale, normalScale);
+  mat.aoMap = set.aoMap;
+  mat.aoMapIntensity = 1;
+  mat.needsUpdate = true;
+}
