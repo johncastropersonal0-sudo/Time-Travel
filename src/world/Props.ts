@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { GeoBuilder, hexLathe, lathe, taperedTube, type V3 } from '../core/Geo';
 import type { Mats } from '../materials/Materials';
 import { buildKitsuneMeshes } from './Kitsune';
-import { sharedUniforms, WX_TOPPLE_BEGIN, WX_TOPPLE_GLSL, WX_TOPPLE_NORMAL } from '../materials/Weathering';
+import { sharedUniforms, patchWeathering, WX_TOPPLE_BEGIN, WX_TOPPLE_GLSL, WX_TOPPLE_NORMAL } from '../materials/Weathering';
+import { ERA_WOOD } from '../materials/Materials';
+import type { LanternModel } from './LanternModel';
 import { overgrowth as OG } from '../config/overgrowth.js';
 
 // ---------- Ishidōrō (stone lantern) ----------
@@ -26,17 +28,28 @@ export function lanternGeometries(): { stone: THREE.BufferGeometry; glow: THREE.
 
 export interface LanternSpot { x: number; y: number; z: number; yaw: number; s?: number }
 
-export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => number): THREE.Group {
+/** the baked shrine-lantern model's two materials: PBR lacquer (era/weather/topple patched like every other prop) and the paper windows */
+function lanternModelMaterials(model: LanternModel): { body: THREE.MeshStandardMaterial; glow: THREE.MeshStandardMaterial } {
+  const M = model.maps;
+  const body = new THREE.MeshStandardMaterial({ map: M.base, normalMap: M.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: M.rough, roughness: 1, metalnessMap: M.metal, metalness: 1, aoMap: M.ao, aoMapIntensity: 0.9 });
+  patchWeathering(body, { worldUV: 1, ownUV: true, instanced: true, contact: true, topple: true, era: ERA_WOOD });
+  const glow = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, map: M.faceDiffuse, normalMap: M.faceNormal, emissive: 0xffb15a, emissiveMap: M.faceDiffuse, emissiveIntensity: 1.25, roughness: 0.7, side: THREE.DoubleSide });
+  return { body, glow };
+}
+
+export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => number, model?: LanternModel | null): THREE.Group {
   const grp = new THREE.Group(), n = spots.length;
-  const { stone, glow } = lanternGeometries();
+  const { stone, glow } = model ? { stone: model.stone, glow: model.glow } : lanternGeometries();
+  const mm = model ? lanternModelMaterials(model) : null;
+  const bodyMat: THREE.Material = mm ? mm.body : mats.lanternStone, gm: THREE.MeshStandardMaterial = mm ? mm.glow : mats.glow;
   // per-lantern flame state: aOff = 1 means snuffed. Meshes without the attribute read 0 (lit), so the shared glow material is safe elsewhere.
   const aOff = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
   aOff.setUsage(THREE.DynamicDrawUsage);
   glow.setAttribute('aOff', aOff);
-  if (!mats.glow.userData.flame) {
-    mats.glow.userData.flame = true;
-    mats.glow.customProgramCacheKey = () => 'glow-flame';
-    mats.glow.onBeforeCompile = (sh) => {
+  if (!gm.userData.flame) {
+    gm.userData.flame = true;
+    gm.customProgramCacheKey = () => 'glow-flame';
+    gm.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB });
       // lit windows tip over together with their lantern in the Reclaimed Future
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float aOff; varying float vOff;\nuniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;\n${WX_TOPPLE_GLSL}`)
@@ -44,14 +57,14 @@ export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => numb
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOff = max(aOff, wxFut());   // windows go dark as the Reclaimed Future arrives\n${WX_TOPPLE_BEGIN}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOff;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - 0.93 * vOff;');
     };
-    mats.glow.needsUpdate = true;
+    gm.needsUpdate = true;
   }
   const aW = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), aM = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
   const aS = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), aT = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
   // Reclaimed Future: some lanterns lean, some have toppled onto their side (shader-driven, so they tip over with the timelapse)
   const aTop = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
   const dmg = OG.damage.lanterns as { toppled: number; cracked: number };
-  const a = new THREE.InstancedMesh(stone, mats.lanternStone, n), b = new THREE.InstancedMesh(glow, mats.glow, n);
+  const a = new THREE.InstancedMesh(stone, bodyMat, n), b = new THREE.InstancedMesh(glow, gm, n);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   spots.forEach((l, i) => {
     const s = (l.s ?? 1) * (0.92 + rand() * 0.16), tilt = (rand() - 0.5) * 0.03;

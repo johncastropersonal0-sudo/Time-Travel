@@ -1,0 +1,17 @@
+{
+ "height": 2,
+ "parts": {
+  "stone": {
+   "verts": 1482,
+   "position": 0,
+   "normal": 17784,
+   "uv": 35568
+  },
+  "glow": {
+   "verts": 24,
+   "position": 47424,
+   "normal": 47712,
+   "uv": 48000
+  }
+ }
+}

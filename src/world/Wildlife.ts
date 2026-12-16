@@ -23,6 +23,12 @@ function instanced(base: THREE.BufferGeometry, n: number, attrs: Record<string, 
 export class Wildlife {
   readonly group = new THREE.Group();
   private bird: THREE.Mesh; private fly: THREE.Mesh;
+  /** the butterfly meshes currently drawn: the simple built-in butterfly until the baked model is loaded, then the model's parts */
+  private flyMeshes: THREE.Mesh[] = [];
+  private flyAttrs: { ph: Float32Array; ctr: Float32Array; beh: Float32Array } | null = null;
+  private flyShown = 1; private flyCount = 0;
+  /** debug: xyz, w > 0.5 lines the butterflies up in a row at that point (all kept animating) so they can be inspected close up */
+  private uPin = { value: new THREE.Vector4(0, 0, 0, 0) };
   private uBird = { value: 1 }; private uFly = { value: 1 };
   private nBird: number; private nFly: number; private birdGeo: THREE.InstancedBufferGeometry; private flyGeo: THREE.InstancedBufferGeometry;
 
@@ -90,6 +96,7 @@ export class Wildlife {
         const [f0, f1, a0, a1] = [[15, 24, 2.8, 4.2], [8, 12, 3.4, 4.6], [20, 28, 2.2, 3.4], [6, 9.5, 3.8, 5.0]][style];
         beh[i * 4] = f0 + rnd() * (f1 - f0); beh[i * 4 + 1] = a0 + rnd() * (a1 - a0); beh[i * 4 + 2] = rnd(); beh[i * 4 + 3] = style;
       }
+      this.flyAttrs = { ph, ctr, beh };
       this.flyGeo = instanced(P, n, { aB: [ph, 2], aCtr: [ctr, 3], color: [col, 3], aS: [beh, 4] });
       const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
       m.customProgramCacheKey = () => 'wild-butterflies';
@@ -124,6 +131,7 @@ vec3 bfPath(float t, float s){ return vec3(sin(t * 0.9 + s) * 4.5 + sin(t * 2.3 
 }`);
       };
       this.fly = new THREE.Mesh(this.flyGeo, m); this.fly.frustumCulled = false; this.fly.name = 'butterflies';
+      this.flyMeshes = [this.fly]; this.flyCount = n;
     }
     this.group.add(this.bird, this.fly); this.group.name = 'wildlife';
   }
@@ -131,9 +139,112 @@ vec3 bfPath(float t, float s){ return vec3(sin(t * 0.9 + s) * 4.5 + sin(t * 2.3 
   /** 0..1 visibility of each kind (weather, time of day, quality tier) */
   setAmounts(birds: number, butterflies: number): void {
     this.uBird.value = birds; this.uFly.value = butterflies;
-    this.bird.visible = birds > 0.01; this.fly.visible = butterflies > 0.01;
+    this.bird.visible = birds > 0.01; this.flyShown = butterflies;
+    for (const m of this.flyMeshes) m.visible = butterflies > 0.01;
   }
   /** quality tier: how many of the instances are drawn */
-  setCounts(birds: number, flies: number): void { this.birdGeo.instanceCount = Math.min(this.nBird, Math.max(0, Math.round(birds))); this.flyGeo.instanceCount = Math.min(this.nFly, Math.max(0, Math.round(flies))); }
-  dispose(): void { this.birdGeo.dispose(); this.flyGeo.dispose(); (this.bird.material as THREE.Material).dispose(); (this.fly.material as THREE.Material).dispose(); }
+  setCounts(birds: number, flies: number): void {
+    this.birdGeo.instanceCount = Math.min(this.nBird, Math.max(0, Math.round(birds)));
+    this.flyCount = Math.min(this.nFly, Math.max(0, Math.round(flies)));
+    for (const m of this.flyMeshes) (m.geometry as THREE.InstancedBufferGeometry).instanceCount = this.flyCount;
+  }
+  /** debug: butterfly mesh names and where the first few butterflies are right now (a CPU copy of the shader's path) */
+  probe(): { meshes: string[]; centers: number[][]; now: number[][]; amt: number } {
+    const c: number[][] = [], now: number[][] = [];
+    const A = this.flyAttrs, T = sharedUniforms.uTime.value as number;
+    const path = (t: number, s: number): number[] => [Math.sin(t * 0.9 + s) * 4.5 + Math.sin(t * 2.3 + s * 2) * 1.2, 1.5 + Math.sin(t * 0.7 + s * 3) * 0.8 + Math.sin(t * 3.1 + s) * 0.22, Math.cos(t * 0.8 + s * 2) * 4.5 + Math.cos(t * 2.1 + s) * 1.0];
+    for (let i = 0; i < 6 && A; i++) {
+      c.push([A.ctr[i * 3], A.ctr[i * 3 + 1], A.ctr[i * 3 + 2]]);
+      const st = A.beh[i * 4 + 3], spd = st < 0.5 ? 1.05 : st < 1.5 ? 0.78 : st < 2.5 ? 0.5 : 0.42, rad = st < 0.5 ? 0.85 : st < 1.5 ? 1.45 : st < 2.5 ? 0.3 : 1.8;
+      const tt = T * (0.55 + A.ph[i * 2 + 1] * 0.5) * spd + A.ph[i * 2] * 10, sd = A.ph[i * 2], q = path(tt, sd);
+      const dx = st < 0.5 ? Math.sin(tt * 5.3 + sd) * 0.45 : 0, dy = (st > 1.5 && st < 2.5 ? Math.sin(T * 3.1 + sd * 6) * 0.14 : 0) + (st > 2.5 ? Math.sin(tt * 0.4 + sd) * 0.7 : 0);
+      now.push([A.ctr[i * 3] + q[0] * rad + dx, A.ctr[i * 3 + 1] + q[1] + dy, A.ctr[i * 3 + 2] + q[2] * rad, st]);
+    }
+    return { meshes: this.flyMeshes.map((m) => m.name), centers: c, now, amt: this.uFly.value };
+  }
+  pin(x: number, y: number, z: number, on: boolean): void { this.uPin.value.set(x, y, z, on ? 1 : 0); }
+  /** how many butterflies are drawn right now (debug) */
+  butterflyCount(): number { return this.flyCount; }
+  birdCount(): number { return this.birdGeo.instanceCount; }
+
+  /**
+   * Replaces the built-in butterfly with the rigged, animated monarch (assets-src/butterfly, baked by scripts/bake-butterfly.mjs into a
+   * half-float vertex-animation texture per part). Every butterfly keeps the same flight-style system as before but plays the baked
+   * wing clips at its own rate, clip and phase, so no two flap alike; all of them draw in six instanced calls with no skeletons.
+   * If anything fails to load the built-in butterfly stays.
+   */
+  async loadModel(base: string): Promise<void> {
+    if (!this.flyAttrs) return;
+    const meta = await (await fetch(`${base}butterfly.json`)).json() as BakedMeta;
+    const bin = await (await fetch(`${base}butterfly.bin`)).arrayBuffer();
+    const loader = new THREE.TextureLoader();
+    const tex = (name: string): Promise<THREE.Texture> => new Promise((res, rej) => loader.load(`${base}${name}.jpeg`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
+    const maps: Record<string, THREE.Texture> = {};
+    await Promise.all(meta.parts.filter((p) => p.textured).map(async (p) => { maps[p.material] = await tex(p.material === 'EYES' ? 'EYES' : p.material); }));
+    const { ph, ctr, beh } = this.flyAttrs;
+    const meshes: THREE.Mesh[] = [];
+    for (const part of meta.parts) {
+      const V = part.verts;
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, part.rest, V * 3), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bin, part.uv, V * 2), 2));
+      const vid = new Float32Array(V); for (let i = 0; i < V; i++) vid[i] = i;
+      geo.setAttribute('aVid', new THREE.BufferAttribute(vid, 1));
+      geo.setAttribute('aB', new THREE.InstancedBufferAttribute(ph, 2)); geo.setAttribute('aCtr', new THREE.InstancedBufferAttribute(ctr, 3)); geo.setAttribute('aS', new THREE.InstancedBufferAttribute(beh, 4));
+      geo.instanceCount = this.flyCount;
+      const vat = new THREE.DataTexture(new Uint16Array(bin, part.vat, part.texW * part.vatHeight * 4), part.texW, part.vatHeight, THREE.RGBAFormat, THREE.HalfFloatType);
+      vat.minFilter = vat.magFilter = THREE.NearestFilter; vat.generateMipmaps = false; vat.needsUpdate = true;
+      const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: true, map: part.textured ? maps[part.material] : null, color: part.textured ? 0xffffff : 0x1a1410 });
+      m.customProgramCacheKey = () => `wild-monarch|${part.textured}`;
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, { uTime: sharedUniforms.uTime, uAmt: this.uFly, uFarDim: sharedUniforms.uFarDim, uPin: this.uPin, uVat: { value: vat }, uVW: { value: part.texW }, uVR: { value: part.rowsPerFrame }, uFrames: { value: meta.frames } });
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform float uTime; uniform float uAmt; uniform vec4 uPin; uniform sampler2D uVat; uniform float uVW; uniform float uVR; uniform float uFrames;
+attribute vec2 aB; attribute vec3 aCtr; attribute vec4 aS; attribute float aVid;
+vec3 bfPath(float t, float s){ return vec3(sin(t * 0.9 + s) * 4.5 + sin(t * 2.3 + s * 2.0) * 1.2, 1.5 + sin(t * 0.7 + s * 3.0) * 0.8 + sin(t * 3.1 + s) * 0.22, cos(t * 0.8 + s * 2.0) * 4.5 + cos(t * 2.1 + s) * 1.0); }
+vec3 bfVat(float row){ float x = mod(aVid, uVW); float y = row * uVR + floor(aVid / uVW); return texelFetch(uVat, ivec2(int(x), int(y)), 0).xyz; }`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+{
+  // style 0 flutterer, 1 glider, 2 hoverer, 3 wanderer (aS.w); aS.x wing-beat rate in rad/s, aS.z a random number
+  float st = aS.w, hz = aS.x * 0.159;
+  float spd = st < 0.5 ? 1.05 : (st < 1.5 ? 0.78 : (st < 2.5 ? 0.5 : 0.42));
+  float rad = st < 0.5 ? 0.85 : (st < 1.5 ? 1.45 : (st < 2.5 ? 0.3 : 1.8));
+  float t = uTime * (0.55 + aB.y * 0.5) * spd + aB.x * 10.0;
+  vec3 q0 = bfPath(t, aB.x), q1 = bfPath(t + 0.15, aB.x);
+  vec3 p0 = vec3(q0.x * rad, q0.y, q0.z * rad), p1 = vec3(q1.x * rad, q1.y, q1.z * rad);
+  p0.x += (st < 0.5 ? sin(t * 5.3 + aB.x) * 0.45 : 0.0); p1.x += (st < 0.5 ? sin((t + 0.15) * 5.3 + aB.x) * 0.45 : 0.0);
+  p0.y += (st > 1.5 && st < 2.5 ? sin(uTime * 3.1 + aB.x * 6.0) * 0.14 : 0.0) + (st > 2.5 ? sin(t * 0.4 + aB.x) * 0.7 : 0.0);
+  vec3 f = normalize(vec3(p1.x - p0.x, 0.0, p1.z - p0.z) + vec3(1e-4, 0.0, 0.0)), r = vec3(f.z, 0.0, -f.x);
+  float cyc = fract(uTime * hz + aB.x * 5.0);
+  if (st > 0.5 && st < 1.5) {                                                   // glider: a few beats, then the wings held open
+    float c2 = fract(uTime * (0.1 + aS.z * 0.07) + aB.x), burst = smoothstep(0.0, 0.08, c2) * (1.0 - smoothstep(0.42, 0.55, c2));
+    cyc = mix(0.2, cyc, burst);
+  } else if (st > 2.5) {                                                        // wanderer: slow beats, now and then rests with the wings up
+    float rest = smoothstep(0.78, 0.95, sin(uTime * (0.25 + aS.z * 0.2) + aB.x * 3.0));
+    cyc = mix(cyc, 0.0, rest);
+  } else if (st > 1.5) cyc = fract(cyc + 0.08 * sin(uTime * 2.3 + aB.x * 4.0));  // hoverer: rapid, slightly uneven beat
+  float clipBase = fract(aB.x * 7.31) > 0.5 ? uFrames : 0.0;                    // each butterfly plays one of the two baked wing clips
+  float fu = cyc * uFrames, f0 = floor(fu), fr = fu - f0;
+  vec3 lp = mix(bfVat(clipBase + mod(f0, uFrames)), bfVat(clipBase + mod(f0 + 1.0, uFrames)), fr) * (0.85 + aB.y * 0.45);
+  vec3 base = aCtr + p0;
+  if (uPin.w > 0.5) { float id = float(gl_InstanceID); base = uPin.xyz + vec3((mod(id, 6.0) - 2.5) * 0.5, floor(id / 6.0) * 0.4, 0.0); f = vec3(0.0, 0.0, 1.0); r = vec3(1.0, 0.0, 0.0); }
+  transformed = base + (r * lp.x + vec3(0.0, lp.y, 0.0) + f * lp.z) * uAmt;
+}`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFarDim;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+  if (diffuseColor.g - max(diffuseColor.r, diffuseColor.b) > 0.16) discard;      // the wing photos were shot on a green screen
+#endif
+  diffuseColor.rgb *= 0.38 + 0.62 * uFarDim;`);
+      };
+      const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.name = `monarch-${part.name}`; mesh.visible = this.flyShown > 0.01;
+      meshes.push(mesh);
+    }
+    this.group.remove(this.fly); this.fly.geometry.dispose(); (this.fly.material as THREE.Material).dispose();
+    this.flyMeshes = meshes; for (const m of meshes) this.group.add(m);
+  }
+
+  dispose(): void { this.birdGeo.dispose(); for (const m of this.flyMeshes) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } (this.bird.material as THREE.Material).dispose(); }
 }
+
+interface BakedMeta { frames: number; clips: { name: string; duration: number }[]; parts: { name: string; material: string; verts: number; texW: number; rowsPerFrame: number; textured: boolean; uv: number; rest: number; vat: number; vatHeight: number }[] }

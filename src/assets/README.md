@@ -77,3 +77,14 @@ The skylines are dark silhouettes meant to be tinted and fogged in the game:
 | `contact_blob*.png` | `ContactBlobs.ts` | |
 | `wood`, `cloth_red`, `rust`, `moss_color` | `Interiors.ts`, `EraProps.ts` (street lights) | |
 | `stone`, `paint_peel`, `roof_tiles`, `cracked_ground`, `vine_leaf_atlas`, `grass_fern_atlas` and the six `not used yet` files above | nothing yet | the game still builds its own stone, paint, roof, vine and grass surfaces at startup |
+
+## Third-party models (supplied by the project owner)
+
+| Model | Where it came from | Files | Used for |
+|---|---|---|---|
+| Rigged, animated monarch butterfly | Sketchfab, "Butterfly (rigged, animated, PBR)" — https://sketchfab.com/3d-models/butterfly-rigged-animated-pbr-5a6bc297064b43bba3c73ca96109e1d8 | source `assets-src/butterfly/BUTTERFLY.fbx`; baked `public/models/butterfly/` (`butterfly.bin`, `butterfly.json`, 5 JPEG textures) | the butterflies (`src/world/Wildlife.ts`) |
+| Japanese shrine lantern (red lacquered, with paper windows) | downloaded archive "japanese-shrine-lantern" (`JLantern.fbx`); original author and licence not recorded in the archive | source `assets-src/lantern/JLantern.fbx`; baked `public/models/lantern/` (`lantern.bin`, `lantern.json`, PBR textures) | the standing lanterns (`src/world/LanternModel.ts`, `Props.ts`) |
+
+**Licences are not confirmed.** Neither download included a licence file. Check the licence of each (for Sketchfab models it is on the model page; CC-BY needs a credit) before publishing the project, and add the author credit here.
+
+Regenerate the baked files after changing a source model: `node scripts/bake-butterfly.mjs` and `node scripts/bake-lantern.mjs`. The butterfly is baked to a half-float vertex-animation texture (two wing clips, 24 frames each) so every butterfly plays its own clip, speed and phase on the GPU in six instanced draws.

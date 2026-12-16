@@ -45,6 +45,8 @@ declare global {
       gateCounts: () => Record<string, number>;
       gateVariants: () => number;
       foxes: () => { x: number; y: number; z: number; yaw: number }[];
+      pinFlies: (x: number, y: number, z: number, on?: boolean) => void;
+      flyProbe: () => { meshes: string[]; centers: number[][]; now: number[][]; amt: number };
       nearTrees: (x: number, z: number, n?: number) => { x: number; y: number; z: number; d: number }[];
       show: (name: string, on: boolean) => number;
       shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
@@ -330,6 +332,8 @@ async function main(): Promise<void> {
     gateCounts: () => ({ ...world.ruins.counts }),
     gateVariants: () => VARIANTS.length,
     foxes: () => world.kitsune.map((k) => ({ ...k })),
+    flyProbe: () => wildlife.probe(),
+    pinFlies: (x, y, z, on = true) => wildlife.pin(x, y, z, on),
     nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
     show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { o.visible = on; n++; } }); return n; },
     shadowPreset: (name) => applyShadowPreset(name),
@@ -338,7 +342,7 @@ async function main(): Promise<void> {
     reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); reflAuto = true; } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },
     audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted }),
-    wildlife: () => ({ birds: (wildlife.group.children[0] as THREE.Mesh).geometry instanceof THREE.InstancedBufferGeometry ? ((wildlife.group.children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount : 0, butterflies: ((wildlife.group.children[1] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount, koi: koi.mesh.count }),
+    wildlife: () => ({ birds: wildlife.birdCount(), butterflies: wildlife.butterflyCount(), koi: koi.mesh.count }),
     settings: (open) => { if (open === true) settings.open(); else if (open === false) settings.close(); return { ...settings.state, open: settings.isOpen }; },
     shadowStats: () => ({ renders: shadowRenders, frames: shadowFrames }),
     halls: () => world.interiors.halls.map((h) => ({ x: h.ox, y: h.oy, z: h.oz, yaw: h.yaw, sc: h.sc, amt: h.amt })),
@@ -601,6 +605,8 @@ async function main(): Promise<void> {
   });
   document.addEventListener('visibilitychange', () => { adaptive.cool = 3; adaptive.over = adaptive.under = 0; shadowDirty = true; });   // a hidden tab pauses rAF; do not mistake the gap for slowness
   // pre-compile every shader variant (all four eras, rain, wildlife) into the composer's target format, so the first time travel or first rain does not hitch
+  // the rigged monarch replaces the built-in butterfly (kept if the files are missing)
+  try { await wildlife.loadModel(import.meta.env.BASE_URL + 'models/butterfly/'); } catch (err) { console.info('butterfly model not loaded, using the built-in one:', err); }
   setLoad(92, 'Compiling shaders…');
   try {
     weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });

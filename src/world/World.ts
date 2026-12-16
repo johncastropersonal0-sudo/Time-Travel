@@ -19,6 +19,7 @@ import { buildRomon, buildHonden, buildTemizuya, type Building } from './Buildin
 import { buildLanterns, buildKitsune, buildOmokaru, buildBoulders, buildLeafLitter, type LanternSpot, type FoxAttribute } from './Props';
 import { Forest } from './Forest';
 import { FutureEdge } from './FutureEdge';
+import { loadLanternModel, type LanternModel } from './LanternModel';
 import { buildEraProps, type EraProp } from './EraProps';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
@@ -57,6 +58,7 @@ export class World {
   /** world positions of the kitsune statues (debug views and close-up checks) */
   readonly kitsune: { x: number; y: number; z: number; yaw: number }[] = [];
   private edge?: FutureEdge;
+  private lanternModel: LanternModel | null = null;
   private kitsuneLod: { fine: THREE.Mesh; coarse: THREE.Mesh; x: number; y: number; z: number }[] = [];
 
   constructor(private assets: AssetManager) {
@@ -198,6 +200,7 @@ export class World {
     this.mats = await createMaterials(this.assets);
     this.group.add(this.buildTerrain(forest));
     this.group.add(this.buildFutureTerrain(forest));
+    try { this.lanternModel = await loadLanternModel(import.meta.env.BASE_URL + 'models/lantern/'); } catch (err) { console.info('lantern model not loaded, using the built-in lantern:', err); }
     this.buildStairs(granite);
     this.populate();
   }
@@ -316,7 +319,7 @@ export class World {
     const lant = (s: number, lat: number, sc = 1) => {
       const f = this.frame(s, lat), y = this.groundAt(f.x, f.z);
       spots.push({ x: f.x, y, z: f.z, yaw: Math.atan2(-f.tx, -f.tz) + (rand() - 0.5) * 0.2, s: sc });
-      this.lanterns.push(new THREE.Vector3(f.x, y + 1.4 * sc, f.z));
+      this.lanterns.push(new THREE.Vector3(f.x, y + (this.lanternModel ? 1.62 : 1.4) * sc, f.z));
       this.colliders.addCircle(f.x, f.z, 0.34 * sc);
     };
     for (let s = c0 + 16; s < c0 + 50; s += 6) { lant(s, -6.9); if (Math.abs(s - (c0 + 22)) > 5) lant(s, 6.9); }
@@ -325,7 +328,7 @@ export class World {
     }
     for (let s = seg('senbon').s0 + 6; s < seg('senbon').s1 - 4; s += 15) lant(s, (rand() < 0.5 ? -1 : 1) * 2.55, 0.85);
     for (const name of ['mid-stairs', 'upper-stairs']) { const sg = seg(name); for (let s = sg.s0 + 8; s < sg.s1 - 4; s += 22) lant(s, (rand() < 0.5 ? -1 : 1) * (sg.width / 2 + 0.7), 0.9); }
-    const lanternGroup = buildLanterns(spots, m, rand);
+    const lanternGroup = buildLanterns(spots, m, rand, this.lanternModel);
     this.lanternOff = lanternGroup.userData.aOff as THREE.InstancedBufferAttribute;
     this.group.add(lanternGroup);
     // --- boulders & leaf litter along the climb ---

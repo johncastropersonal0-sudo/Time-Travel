@@ -1,0 +1,106 @@
+{
+ "frames": 24,
+ "clips": [
+  {
+   "name": "metarig|2",
+   "duration": 2.4583332538604736
+  },
+  {
+   "name": "metarig|3",
+   "duration": 2.4166667461395264
+  }
+ ],
+ "parts": [
+  {
+   "name": "Butterfly001",
+   "material": "BUTTFACE",
+   "verts": 408,
+   "texW": 408,
+   "rowsPerFrame": 1,
+   "hasUV": true,
+   "textured": true,
+   "uv": 0,
+   "rest": 3264,
+   "index": -1,
+   "indexCount": 0,
+   "vat": 8160,
+   "vatHeight": 48
+  },
+  {
+   "name": "Butterfly006",
+   "material": "BUTTPIEZ",
+   "verts": 8316,
+   "texW": 2772,
+   "rowsPerFrame": 3,
+   "hasUV": true,
+   "textured": false,
+   "uv": 164832,
+   "rest": 231360,
+   "index": -1,
+   "indexCount": 0,
+   "vat": 331152,
+   "vatHeight": 144
+  },
+  {
+   "name": "Butterfly005",
+   "material": "EYES",
+   "verts": 552,
+   "texW": 552,
+   "rowsPerFrame": 1,
+   "hasUV": true,
+   "textured": true,
+   "uv": 3524496,
+   "rest": 3528912,
+   "index": -1,
+   "indexCount": 0,
+   "vat": 3535536,
+   "vatHeight": 48
+  },
+  {
+   "name": "Butterfly002",
+   "material": "BUTTWIBA",
+   "verts": 468,
+   "texW": 468,
+   "rowsPerFrame": 1,
+   "hasUV": true,
+   "textured": true,
+   "uv": 3747504,
+   "rest": 3751248,
+   "index": -1,
+   "indexCount": 0,
+   "vat": 3756864,
+   "vatHeight": 48
+  },
+  {
+   "name": "Butterfly003",
+   "material": "BUTTWIFR",
+   "verts": 408,
+   "texW": 408,
+   "rowsPerFrame": 1,
+   "hasUV": true,
+   "textured": true,
+   "uv": 3936576,
+   "rest": 3939840,
+   "index": -1,
+   "indexCount": 0,
+   "vat": 3944736,
+   "vatHeight": 48
+  },
+  {
+   "name": "Butterfly004",
+   "material": "BUTTBODY",
+   "verts": 1653,
+   "texW": 1653,
+   "rowsPerFrame": 1,
+   "hasUV": true,
+   "textured": true,
+   "uv": 4101408,
+   "rest": 4114632,
+   "index": -1,
+   "indexCount": 0,
+   "vat": 4134468,
+   "vatHeight": 48
+  }
+ ],
+ "note": "half-float RGBA vertex animation texture per part; positions already in game axes (x right, y up, z forward), metres"
+}
