@@ -53,7 +53,7 @@
 - [x] G3 Gradual change while standing inside (checked forward and backward)
 
 ### Part H — Polish
-- [~] H1 Performance: draw calls dropped by hiding future-only growth in other eras and bigger cells; still over the 350 target in some views (see Log). Not measured on a real GPU.
+- [~] H1 Performance: draw calls dropped by hiding future-only growth in other eras and bigger cells; still over the 350 target in some views (see Log). Real-GPU numbers: see "Performance: 70+ FPS" at the end.
 - [x] H2 Tree count 1900 in every era checked; README, WORLD_NOTES and this file updated
 
 ## State of the project before Part A
@@ -130,7 +130,7 @@ The "before" numbers had a shadow pass in every frame (and it ran once per scene
 - Smoke test (scratch script, headless): `M` starts the audio context and toggles mute both ways; `V` cycles sunset > twilight > rain > overcast > morning > golden; `F` toggles environment / planar; `O` opens the settings dialog, changing the quality select applies a tier, `Esc` closes it; `T` starts a transition, ends `idle` on Edo; koi 18, tiers reduce birds / butterflies (6 / 8 at Low); 0 errors; ready after 9 s including shader pre-compile.
 
 ## Not verified / unfinished (honest list)
-- **No real-GPU frame rate.** Everything was measured on software rendering, so FPS targets (60 / 30) are unproven; only draw calls and triangles are comparable. Run `P` / `F3` on your machine; the adaptive quality should settle on its own.
+- Real-GPU frame rate: measured later, see "Performance: 70+ FPS" at the end.
 - **Audio has not been heard** (only that it runs without errors).
 - **SSR** covers the pond water only (see Decisions); wet stone / lacquer have no SSR, and its GPU cost is unmeasured.
 - **Touch controls not built.**
@@ -164,6 +164,32 @@ Senbon spacing 1.36 -> 0.95 m, mid-stairs 5.5 -> 1.3 m, upper-stairs 7.5 -> 2.8 
 - The city starts ~70 m past the walkable rim, so only the first rows get real geometry detail; the rest use a reduced shader.
 - The painted 2126 skyline rings are switched off (`opacity: 0` in `eras.json`); real hills and buildings replace them.
 
-**Not verified:** real-GPU frame rate (only software rendering is available here).
+**Next:** (1) walking east from the koi garden stops at the garden wall (x ~ 82); (2) foliage density by device.
 
-**Next:** (1) walking east from the koi garden stops at the garden wall (x ~ 82); (2) foliage density by device; (3) before / after FPS on a real GPU, including 4x CPU throttle.
+# Performance: 70+ FPS — done (2026-12-16)
+**Main problem:** the GPU did 3-4x more work than the picture needed. Measured on the real GPU (MacBook, Apple A18 Pro, Medium, 1408 x 750 window, frame cap off).
+
+| View | before | after |
+|---|---|---|
+| Entrance, Modern | 22 ms (45 FPS) | 5 ms (200) |
+| Main hall, Modern | 37 ms (27) | 10-12 ms (84-98) |
+| Senbon, Modern | 33 ms (30) | 9-11 ms (93-112) |
+| Main hall, 2126 (heaviest) | 40 ms (25) | 12-16 ms (64-82) |
+
+**Done**
+- Vertices: identical corners are shared (4.87M -> 1.39M, `GeometryIndexer.ts`); fewer values passed per vertex (`Weathering.ts`, `HeightFog.ts`).
+- Render size: the scene was drawn at 1408 x 750 but every screen effect ran at 1760 x 937 on a stretched copy, and dynamic resolution never made the scene cheaper. Both now use one size.
+- Screen effects: god rays, bloom, tone mapping, grade and SMAA are one pass (`FinishPass.ts`, replaces `GodRays.ts`); no unused MSAA buffers; AO no longer re-renders the scene.
+- `StaticDetail.ts`: coarser copies of dense parts at distances where the change is under a pixel, objects fully behind the hill are skipped, map-wide meshes are cut into tiles.
+- Trees: off-screen trees are not sent to the GPU. Nothing was removed: 1900 in every era.
+- Pond mirror now sees the lights (it reflected an unlit world and swapped every shader twice a frame). Everything is drawn once behind the loading screen, so first visits and first time travel no longer stall (was up to 2.7 s).
+- Sun shadows were redrawn on every frame while walking (one axis was never snapped); now only when you have moved about 0.9 m.
+- Quality controller aims for 70 FPS or the screen's own rate, whichever is lower.
+
+**Decisions made**
+- Medium's pixel ratio cap is 1.0 instead of 1.25: the scene itself was always drawn at 1.0, so no detail is lost.
+- A 60 Hz screen cannot show more than 60 FPS; 70+ is judged by frame time (14.3 ms or less).
+
+**Not verified:** High tier frame rate, other machines. The 2126 main hall can dip to ~64 FPS when this fanless Mac is hot.
+
+**Next:** (1) walking east from the koi garden stops at the garden wall (x ~ 82); (2) foliage density by device.

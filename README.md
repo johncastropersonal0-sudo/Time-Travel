@@ -29,7 +29,7 @@ npm run verify:visual -- --quick --quality=low --size=640x360   # screenshots to
 | P or F3 | performance stats; H JP / EN labels; Q ambient occlusion; E light a lantern / read a note; G gate-variant overlay |
 
 ## Quality tiers
-`High / Medium / Low` are chosen at start-up from GPU / device hints (`src/core/Quality.ts`), can be forced with `?quality=low|medium|high` or the settings panel, and are stepped down automatically when the frame time stays over budget. `?dyn=0` turns off dynamic resolution. A tier controls pixel ratio, MSAA samples, sun-shadow map size, ambient occlusion, god rays, bloom, planar water, tree LOD distances, ground-cover draw distance and particle / wildlife counts.
+`High / Medium / Low` are chosen at start-up from GPU / device hints (`src/core/Quality.ts`), can be forced with `?quality=low|medium|high` or the settings panel, and lower their render size (then the tier) automatically when the game falls below 70 FPS or the screen's own refresh rate, whichever is lower. `?dyn=0` turns off dynamic resolution. A tier controls pixel ratio, MSAA samples, sun-shadow map size, ambient occlusion, god rays, bloom, planar water, tree LOD distances, ground-cover draw distance and particle / wildlife counts.
 
 ## Rolling back
 The work is committed in git (`git log`). `git checkout <commit> -- .` restores an earlier state; nothing outside this folder was changed.

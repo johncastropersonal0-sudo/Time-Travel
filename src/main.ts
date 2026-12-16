@@ -489,10 +489,10 @@ async function main(): Promise<void> {
     // sun shadow frustum follows the player, snapped to shadow-map texels so shadow edges do not shimmer while walking
     {
       lr.crossVectors(UPV, sunDir).normalize(); lu.crossVectors(sunDir, lr);
-      const px = controller.pos.dot(lr), py = controller.pos.dot(lu);
+      const px = controller.pos.dot(lr), py = controller.pos.dot(lu), pz = controller.pos.dot(sunDir);
       // the map is only re-rendered when the frustum centre moves one coarse step (16 texels), so walking costs ~5 shadow passes a second, not 60
       const step = shadowTexel * 16;
-      snapT.copy(controller.pos).addScaledVector(lr, Math.round(px / step) * step - px).addScaledVector(lu, Math.round(py / step) * step - py);
+      snapT.copy(controller.pos).addScaledVector(lr, Math.round(px / step) * step - px).addScaledVector(lu, Math.round(py / step) * step - py).addScaledVector(sunDir, Math.round(pz / step) * step - pz);   // all three axes: any movement along the sun used to redraw the map every frame
       if (snapT.distanceToSquared(sun.target.position) > 1e-6) shadowDirty = true;
       sun.target.position.copy(snapT);
       sun.position.copy(snapT).add(offset);
