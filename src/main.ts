@@ -20,6 +20,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { makeGodRaysPass, makeGradePass } from './post/GodRays';
+import { makeWaterSSR } from './post/WaterSSR';
 import { AssetManager } from './core/AssetManager';
 import { World, BOUNDS, type Landmark } from './world/World';
 import { Controller } from './player/Controller';
@@ -49,7 +50,7 @@ declare global {
       quality: (name?: TierName | 'auto') => { tier: TierName; scale: number; why: string };
       shadowStats: () => { renders: number; frames: number };
       weather: (id?: WeatherId) => { id: WeatherId; wet: number; rain: number };
-      reflection: (mode?: 'planar' | 'env') => { mode: 'planar' | 'env'; active: boolean };
+      reflection: (mode?: 'planar' | 'ssr' | 'env') => { mode: 'planar' | 'ssr' | 'env'; active: boolean; ssr: boolean };
       garden: () => { x: number; y: number; z: number; r: number; rot: number; koi: number; walkY: number };
       audio: () => { started: boolean; running: boolean; muted: boolean };
       wildlife: () => { birds: number; butterflies: number; koi: number };
@@ -231,7 +232,7 @@ async function main(): Promise<void> {
     if (e.code === 'KeyT' && !e.repeat) era.travel(1, camera.position);   // forward timelapse; ignored while one is running
     if (e.code === 'KeyB' && !e.repeat) era.travel(-1, camera.position);  // backward timelapse
     if (e.code === 'KeyV' && !e.repeat) { weather.next(); setWeather(weather.id); settings.setWeather(weather.id); }   // weather / light cycle (G is the gate overlay)
-    if (e.code === 'KeyF' && !e.repeat) { const m = settings.state.reflection === 'planar' ? 'env' : 'planar'; settings.sync({ reflection: m }); reflAuto = true; toast(`Water reflections: ${m === 'planar' ? 'Planar (real-time mirror)' : 'Environment map'}`); }
+    if (e.code === 'KeyF' && !e.repeat) { const cur = settings.state.reflection, m = cur === 'planar' ? 'ssr' : cur === 'ssr' ? 'env' : 'planar'; settings.sync({ reflection: m }); reflAuto = true; toast(`Water reflections: ${m === 'planar' ? 'Planar (real-time mirror)' : m === 'ssr' ? (aoOn ? 'Screen-space (SSR)' : 'Screen-space (SSR) — needs AO (Q), using the environment map for now') : 'Environment map'}`); }
     if (e.code === 'KeyM' && !e.repeat) { audio.start(); const m = audio.toggleMute(); settings.sync({ muted: m }); toast(m ? 'Audio muted' : 'Audio on'); }
     if (e.code === 'KeyO' && !e.repeat) settings.toggle();
     if (e.code === 'KeyE' && !e.repeat) interact.activate();
@@ -256,6 +257,8 @@ async function main(): Promise<void> {
   ao.configuration.halfRes = true; ao.configuration.gammaCorrection = false;
   ao.setQualityMode('Medium');
   composer.addPass(ao);
+  const ssr = makeWaterSSR();                  // screen-space water reflections (enabled only near the pond, only with AO's depth)
+  composer.addPass(ssr.pass);
   const rays = makeGodRaysPass();
   composer.addPass(rays);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 2.0);
@@ -326,7 +329,7 @@ async function main(): Promise<void> {
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: tierName, scale: adaptive.scale, why: tierWhy }; },
     weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },
-    reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); reflAuto = true; } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 }; },
+    reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); reflAuto = true; } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },
     audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted }),
     wildlife: () => ({ birds: (wildlife.group.children[0] as THREE.Mesh).geometry instanceof THREE.InstancedBufferGeometry ? ((wildlife.group.children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount : 0, butterflies: ((wildlife.group.children[1] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount, koi: koi.mesh.count }),
@@ -499,17 +502,24 @@ async function main(): Promise<void> {
         if (far !== (cm.m.layers.mask === 1 << CULL_LAYER)) cm.m.layers.set(far ? CULL_LAYER : 0);
       }
     }
-    hud.tierText = `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : 'env'}`;
+    hud.tierText = `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
     const tFrame1 = performance.now();
     renderer.info.reset();
     // pond water: rain ripples every frame; the planar mirror pass only while the pond is on screen and close
     water.u.uRainRipple.value = weather.rain;
     {
-      let planar = settings.state.reflection === 'planar' && reflAuto && tier.planar && pondD < 55;
-      if (planar) { camera.updateMatrixWorld(); frustumM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(frustumM); planar = frustum.intersectsSphere(pondSphere); }
+      const rmode = settings.state.reflection;
+      let near = rmode !== 'env' && reflAuto && tier.planar && pondD < 55;
+      if (near) { camera.updateMatrixWorld(); frustumM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(frustumM); near = frustum.intersectsSphere(pondSphere); }
+      const planar = near && rmode === 'planar';
+      // SSR reads the scene depth the AO pass renders; without AO (Q off / tier) the pond keeps its environment-map reflection
+      const aoDepth = (ao as unknown as { beautyRenderTarget?: THREE.WebGLRenderTarget }).beautyRenderTarget?.depthTexture ?? null;
+      const ssrOn = near && rmode === 'ssr' && aoOn && !!aoDepth;
+      ssr.pass.enabled = ssrOn;
+      if (ssrOn) ssr.update(camera, garden.pondCenter, water.u.uRadius.value, sharedUniforms.uTime.value, rig.wind, aoDepth);
       water.u.uPlanar.value = planar ? 1 : 0;
-      if (planar) {
-        refl.render(renderer, scene, camera, garden.pondCenter.y, water.u.uTexMat.value);
+      if (planar) refl.render(renderer, scene, camera, garden.pondCenter.y, water.u.uTexMat.value);
+      if (planar || ssrOn) {
         // automatic fallback to the environment map when frames run long while the mirror is on
         reflSlow = hud.avgMs > 20 ? reflSlow + dt : 0;
         if (reflSlow > 3) { reflAuto = false; reflSlow = 0; toast('Water reflections: environment map (frame time over 20 ms)'); }

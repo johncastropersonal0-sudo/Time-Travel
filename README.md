@@ -23,7 +23,7 @@ npm run verify:visual -- --quick --quality=low --size=640x360   # screenshots to
 | R | reset position |
 | T / B (or click the year at the top after Esc) | time travel forward / backward |
 | V | weather and light: Overcast → Morning → Golden hour → Sunset → Twilight → Rain → … (independent of the era) |
-| F | water reflection: planar mirror ↔ environment map |
+| F | water reflection: planar mirror → screen-space (SSR) → environment map |
 | M | mute audio (audio starts on the first click / key press) |
 | O | settings: quality tier, dynamic resolution, reflections, weather, volume, reduce motion |
 | P or F3 | performance stats; H JP / EN labels; Q ambient occlusion; E light a lantern / read a note; G gate-variant overlay |

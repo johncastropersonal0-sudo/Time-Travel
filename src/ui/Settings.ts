@@ -8,7 +8,7 @@ import type { TierName } from '../core/Quality';
  * presses never reach the game's movement handlers.
  */
 export interface SettingsState {
-  quality: TierName | 'auto'; dynRes: boolean; reflection: 'planar' | 'env'; volume: number; muted: boolean; reducedMotion: boolean;
+  quality: TierName | 'auto'; dynRes: boolean; reflection: 'planar' | 'ssr' | 'env'; volume: number; muted: boolean; reducedMotion: boolean;
 }
 export interface SettingsHooks {
   onChange: (s: SettingsState, key: keyof SettingsState) => void;
@@ -54,7 +54,7 @@ export class SettingsPanel {
     this.root.innerHTML = `<div class="card"><h2>Settings · 設定</h2>
 ${sel('s-quality', 'Graphics quality', [['auto', 'Auto (from this device)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], this.state.quality, 'Auto steps down by itself if the frame rate stays low.')}
 ${chk('s-dyn', 'Dynamic resolution', this.state.dynRes, 'Lowers the render scale when frames run long, raises it again when there is headroom.')}
-${sel('s-refl', 'Water reflections (F)', [['planar', 'Planar (real-time mirror)'], ['env', 'Environment map (cheaper)']], this.state.reflection)}
+${sel('s-refl', 'Water reflections (F)', [['planar', 'Planar (real-time mirror)'], ['ssr', 'Screen-space (SSR, needs AO)'], ['env', 'Environment map (cheaper)']], this.state.reflection)}
 ${sel('s-weather', 'Weather and light (V)', WEATHER_ORDER.map((w) => [w, `${WEATHER[w].en} · ${WEATHER[w].ja}`] as [string, string]), 'golden')}
 <label class="row" for="s-vol"><span>Volume</span><input type="range" id="s-vol" min="0" max="1" step="0.05" value="${this.state.volume}"></label>
 ${chk('s-mute', 'Mute audio (M)', this.state.muted)}
