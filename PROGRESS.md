@@ -149,3 +149,21 @@ Rōmon x1.4 (was 1.1; about 22.7 m wide, 19.9 m tall), Honden x1.7 (was 1.3; 16.
 
 ## Torii count (later request)
 Senbon spacing 1.36 -> 0.95 m, mid-stairs 5.5 -> 1.3 m, upper-stairs 7.5 -> 2.8 m, honden-rise 6 -> 1.7 m: 271 -> 532 gates (per-era thinning from the data packs unchanged; 2126 ruin variants now: intact_overgrown 160, lean_backslash 29, lean_slash 31, almost_collapsed 26, one_pillar_down 28, snapped_crossbeam 40, lost_lintel 25, snapped_pillar_stump 36, full_collapse 18, twisted 36, sunken 25, split_cracked 17, domino_lean 61). The real total ("over 10,000", estimates vary) cannot fit a ~930 m route without the unbuilt parallel lane and a longer path, so I matched real spacing instead; this is recorded in WORLD_NOTES.md. Headless triangle counts rose by roughly 0.1-0.5M in the Senbon views (noisy: shadow-render frames mixed in); instanced gates are not yet chunked for culling, so a chunked / distance-culled gate set is the next step if frame time suffers on real hardware.
+
+# 2126 distant city and height fog — done (2026-12-16)
+**Done**
+- `src/world/RuinedCity.ts` + `RuinedCityTextures.ts`: about 1,800 ruined buildings on a street grid, all instances of one box, with one shader for everything (facade atlas with 8 states of wear x 4 facade types, glass that reflects the sky, stains, rust, moss, ivy, carved-open corners with bare floors and columns). Also a broken elevated railway, Kyoto Tower, station hall, pagoda, street and rooftop trees, and wooded hills all around. 2126 only, no shadows.
+- `src/materials/HeightFog.ts`: aerial haze plus valley mist that thins with height, on every fogged material. Switched by `heightFog` in the era packs (2126 = 1, the rest 0, which keeps three.js' original fog maths).
+- Root cause of the beige "void": the old flat valley plane showed through hollows in the 2126 terrain, and the distance fog was solid past ~300 m. The plane is now hidden in 2126.
+- The far treeline cards were redrawn bough by bough and are now lit (they follow dusk and rain); about 5,000 broadleaf shrubs and trees were added on the bank behind the rim. Nothing was removed; tree count is still 1900.
+
+**Measured** (High, software GL, visible scene before -> after): entrance 1.25M -> 1.30M triangles, 93 -> 111 draws; Yotsutsuji 2.81M -> 2.93M, 477 -> 507; Honden 3.11M -> 3.12M, 604 -> 604; summit 2.94M -> 3.06M, 565 -> 595; koi garden 1.61M -> 1.66M, 141 -> 149. Painting the textures takes ~0.1 s at load. No per-frame JavaScript was added.
+
+**Decisions made**
+- Generated textures instead of KTX2: there is no encoder in the project and no new dependencies are allowed.
+- The city starts ~70 m past the walkable rim, so only the first rows get real geometry detail; the rest use a reduced shader.
+- The painted 2126 skyline rings are switched off (`opacity: 0` in `eras.json`); real hills and buildings replace them.
+
+**Not verified:** real-GPU frame rate (only software rendering is available here).
+
+**Next:** (1) walking east from the koi garden stops at the garden wall (x ~ 82); (2) foliage density by device; (3) before / after FPS on a real GPU, including 4x CPU throttle.

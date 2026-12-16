@@ -15,6 +15,7 @@ export interface Atmosphere {
   sunColor: number; sunIntensity: number; sunElevation: number;          // degrees above the horizon
   hemiSky: number; hemiGround: number; hemiIntensity: number;
   fogColor: number; fogDensity: number; mist: number;                    // effective density = fogDensity * (1 + mist)
+  heightFog: number;                                                     // 0 = plain distance fog, 1 = aerial haze + valley mist that thins with height
   skyTurbidity: number; skyRayleigh: number;
   exposure: number; envIntensity: number;
   windSway: number;                                                      // global wind strength (vegetation sway)
@@ -71,7 +72,7 @@ export const SAFE_DEFAULTS: EraDataPack = {
   atmosphere: {
     sunColor: 0xffd6a6, sunIntensity: 1.3, sunElevation: 17,
     hemiSky: 0xa4c0a0, hemiGround: 0x4e3e28, hemiIntensity: 0.62,
-    fogColor: 0xc2b89c, fogDensity: 0.0034, mist: 0,
+    fogColor: 0xc2b89c, fogDensity: 0.0034, mist: 0, heightFog: 0,
     skyTurbidity: 8, skyRayleigh: 1.7,
     exposure: 0.72, envIntensity: 0.6,
     windSway: 0.6, aoDefault: true,

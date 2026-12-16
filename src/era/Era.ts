@@ -1,3 +1,4 @@
+import { packFogDensity } from '../materials/HeightFog';
 import { neutralMod, type WeatherMod } from '../world/Weather';
 import * as THREE from 'three';
 import { ERA_BITS, setEraBlend, sharedUniforms, type EraId } from '../materials/Weathering';
@@ -53,7 +54,7 @@ export class LightingRig {
     this.hemi.intensity = L(A.hemiIntensity, B.hemiIntensity, t) * W.hemiMul * (1 - this.inside * (0.55 - 0.25 * this.ruin));
     const fog = this.scene.fog as THREE.FogExp2;
     this.col(fog.color, A.fogColor, B.fogColor, t); fog.color.lerp(W.fogTint, W.fogTintK);
-    fog.density = L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside);
+    fog.density = packFogDensity(L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside), L(A.heightFog, B.heightFog, t));
     this.renderer.toneMappingExposure = L(A.exposure, B.exposure, t) * W.exposureMul * (1 + 0.3 * this.inside);
     this.scene.environmentIntensity = L(A.envIntensity, B.envIntensity, t) * W.envMul * (1 - this.inside * (0.78 - 0.45 * this.ruin));
     this.skyU.turbidity.value = L(A.skyTurbidity, B.skyTurbidity, t) + W.turbAdd;

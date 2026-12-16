@@ -56,24 +56,23 @@ function bambooTexture(): THREE.CanvasTexture {
   });
 }
 
-/** A conifer silhouette: tiered, drooping boughs on a straight stem; used on the far treeline cards. */
+/** A cedar painted bough by bough (drooping branches fringed with needles, lit from above) for the far treeline cards; tinted per instance. */
 function cedarCardTexture(): THREE.CanvasTexture {
-  return canvasTex(128, 256, (c) => {
+  return canvasTex(256, 512, (c) => {
     const rand = mulberry32(512);
-    c.clearRect(0, 0, 128, 256);
-    c.fillStyle = '#ffffff';
-    c.fillRect(61, 150, 6, 106);
-    const tiers = 19;
-    for (let i = 0; i < tiers; i++) {
-      const t = i / (tiers - 1), y = 22 + t * 188, half = 8 + Math.pow(t, 0.85) * 52 * (0.85 + rand() * 0.3);
-      c.beginPath();
-      c.moveTo(64, y - 14 - rand() * 4);
-      c.quadraticCurveTo(64 - half * 0.7, y + 2, 64 - half, y + 12 + rand() * 6);
-      c.quadraticCurveTo(64 - half * 0.4, y + 7, 64, y + 9);
-      c.quadraticCurveTo(64 + half * 0.4, y + 7, 64 + half, y + 12 + rand() * 6);
-      c.quadraticCurveTo(64 + half * 0.7, y + 2, 64, y - 14 - rand() * 4);
-      c.fill();
+    c.clearRect(0, 0, 256, 512); c.lineCap = 'round';
+    c.fillStyle = '#4a4640'; c.beginPath(); c.moveTo(127, 16); c.lineTo(122, 512); c.lineTo(134, 512); c.lineTo(129, 16); c.fill();
+    const N = 300;
+    for (let i = 0; i < N; i++) {
+      const t = 1 - i / N, y = 18 + Math.pow(t, 0.92) * 440, reach = (7 + Math.pow(t, 0.8) * 98) * (0.55 + rand() * 0.55), f = (rand() * 2 - 1);      // f: how far the bough points sideways
+      const len = reach * f, y1 = y + Math.abs(len) * 0.28 + 8 + rand() * 12, front = 1 - Math.abs(f);
+      for (let k = 0; k < 13; k++) {
+        const u = (k + rand()) / 13, x = 128 + len * u, yy = y + (y1 - y) * u * u - Math.abs(len) * 0.1 * u * (1 - u), l = (5 + rand() * 11) * (1 - 0.45 * u), sh = 78 + 95 * u + 45 * front + rand() * 40;
+        c.strokeStyle = `rgb(${sh | 0},${sh | 0},${(sh * 0.94) | 0})`; c.lineWidth = 2.6 + rand() * 2.4;
+        c.beginPath(); c.moveTo(x, yy); c.lineTo(x + Math.sign(len) * (1 + rand() * 6), yy + l); c.stroke();
+      }
     }
+    for (let k = 0; k < 9; k++) { c.strokeStyle = '#b8b8ae'; c.lineWidth = 2; c.beginPath(); c.moveTo(128, 6 + k * 4); c.lineTo(128 + (rand() - 0.5) * (4 + k * 2), 12 + k * 4.5); c.stroke(); }
   });
 }
 
@@ -145,6 +144,8 @@ interface Cull { obj: THREE.Object3D; x: number; z: number; r: number; max: numb
 export class FutureEdge {
   readonly group = new THREE.Group();
   readonly counts = { bamboo: 0, rocks: 0, logs: 0, walls: 0, colliders: 0, treeline: 0 };
+  /** where the slope behind the rim needs undergrowth between the conifers (planted by RuinedCity, which owns the broadleaf crowns) */
+  readonly woodland: { x: number; z: number; h: number }[] = [];
   private culls: Cull[] = [];
   private t = 0;
   private disposables: { dispose(): void }[] = [];
@@ -198,7 +199,7 @@ export class FutureEdge {
     const Y = new THREE.Vector3(0, 1, 0);
 
     // ---- materials: era-masked (mask 8) so the wave never shows them in other eras ----
-    const bamboo = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: bambooTexture(), roughness: 0.7, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true, envMapIntensity: 0.5 });
+    const bamboo = new THREE.MeshPhysicalMaterial({ color: 0x7f8c6c, map: bambooTexture(), roughness: 0.7, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true, envMapIntensity: 0.5 });
     bamboo.sheen = 0.5; bamboo.sheenRoughness = 0.6; bamboo.sheenColor.set(0xb6d58a);
     patchWeathering(bamboo, { worldUV: 1, ownUV: true, instanced: false, moss: 0, weather: 0.05, wind: true, windK: 0.05, flutter: true, sss: 1.4, mask: ERA_MASK, era: ERA_TREE });
     const rockM = new THREE.MeshStandardMaterial({ color: 0xe4e0d2, roughness: 0.92, map: mats.stoneI.map, normalMap: mats.stoneI.normalMap, roughnessMap: mats.stoneI.roughnessMap });
@@ -264,13 +265,16 @@ export class FutureEdge {
     const { w } = this;
     const card = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     const geo = mergeGeometries([card.clone(), card.clone().rotateY(Math.PI / 2)], false)!;
-    const m = new THREE.MeshBasicMaterial({ color: 0xffffff, map: cedarCardTexture(), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, fog: true });
+    const m = new THREE.MeshLambertMaterial({ map: cedarCardTexture(), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide });
+    // lit as one upward-facing canopy, so the treeline follows dusk, rain and sunset
+    m.customProgramCacheKey = () => 'edge-treeline';
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); };
     patchEraOnly(m, ERA_MASK);
     this.disposables.push(m);
     // rows: [outward lateral from the barrier, spacing along the contour, tree height, cell size, base tone]
     const rows: [number, number, number, number, [number, number, number]][] = [
-      [20, 5.5, 24, 60, [0.15, 0.21, 0.12]], [46, 6.5, 30, 80, [0.17, 0.24, 0.15]], [88, 8, 36, 110, [0.22, 0.3, 0.21]],
-      [150, 11, 44, 160, [0.3, 0.38, 0.3]], [250, 16, 54, 220, [0.4, 0.48, 0.4]], [380, 22, 64, 300, [0.5, 0.57, 0.5]],
+      [20, 5.5, 24, 60, [0.13, 0.175, 0.085]], [46, 6.5, 30, 80, [0.135, 0.18, 0.09]], [88, 8, 36, 110, [0.14, 0.185, 0.095]],   // the height fog adds the distance
+      [150, 11, 44, 160, [0.145, 0.19, 0.1]], [250, 16, 54, 220, [0.15, 0.195, 0.105]], [380, 22, 64, 300, [0.155, 0.2, 0.11]],
     ];
     let total = 0;
     rows.forEach(([lat, gap, hgt, cell, base], ri) => {
@@ -286,6 +290,12 @@ export class FutureEdge {
       this.place(items, geo, m, `edge-treeline-${ri}`, cell, 99999);
     });
     this.counts.treeline = total;
+    for (const [lat, gap, h, jit] of [[6, 7, 6, 3], [10, 7, 9, 3], [14, 7, 10, 3], [18, 7, 11, 3], [22, 7, 11, 3], [26, 7, 11, 3], [30, 8, 12, 3], [35, 8, 12, 4], [48, 10, 10, 9], [64, 11, 12, 9], [84, 13, 13, 9], [110, 15, 15, 9]])   // closest rows on the steep bank, where bare soil would show
+      for (let s = 0; s < L; s += gap) {
+      const p = at(s + rand() * gap, lat + (rand() - 0.5) * jit);
+      if (p.south > 0.25 && (lat > 40 || rand() < 0.5)) continue;                                              // the view to the city stays open
+      this.woodland.push({ x: p.x, z: p.z, h: h * (0.65 + rand() * 0.7) });
+    }
     card.dispose();
   }
 

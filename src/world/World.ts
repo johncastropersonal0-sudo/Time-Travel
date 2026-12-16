@@ -20,6 +20,7 @@ import { buildLanterns, buildKitsune, buildOmokaru, buildBoulders, buildLeafLitt
 import { Forest } from './Forest';
 import { FutureEdge } from './FutureEdge';
 import { loadLanternModel, type LanternModel } from './LanternModel';
+import { RuinedCity } from './RuinedCity';
 import { buildEraProps, type EraProp } from './EraProps';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
@@ -371,6 +372,9 @@ export class World {
     this.edge = new FutureEdge({ futureHeight: (x, z) => this.futureHeight(x, z), colliders: this.colliders, mats: m, bounds: BOUNDS, far: FAR });
     this.group.add(this.edge.group); this.disposables.push(this.edge);
     this.eraProps.push({ obj: this.edge.group, mask: 8 });
+    const city = new RuinedCity({ futureHeight: (x, z) => this.futureHeight(x, z), bounds: BOUNDS, woodland: this.edge.woodland });
+    this.group.add(city.group); this.disposables.push(city);
+    this.eraProps.push({ obj: city.group, mask: eraBits((p) => p.props.valley === 'ruins') });
     // contact shadows under statues, lanterns, gate pillars and street lights
     const blobs = new ContactBlobs((x, z) => this.groundAt(x, z));
     blobs.build(this.kitsune.map((k) => ({ x: k.x, z: k.z, y: k.y })), spots.map((l) => ({ x: l.x, z: l.z, y: l.y })), this.lamps.map((l) => ({ x: l.x, z: l.z, mask: 9 })), pillars);

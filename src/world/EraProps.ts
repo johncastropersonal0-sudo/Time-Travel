@@ -18,9 +18,9 @@ const LAMP_M = eraBits((p) => p.props.family === 'modern' && p.props.lamps === '
 const SIGN_M = eraBits((p) => p.props.family === 'modern' && p.props.signs);             // bilingual trail markers
 const SIGN_ED = eraBits((p) => p.props.family === 'edo' && p.props.signs);               // kōsatsu boards
 const RAIL_STEEL = eraBits((p) => p.props.rails === 'steel'), RAIL_WOOD = eraBits((p) => p.props.rails === 'wood'), RAIL_IRON = eraBits((p) => p.props.rails === 'iron');
-const VAL_CITY = eraBits((p) => p.props.valley === 'city' || p.props.valley === 'ruins'), VAL_RURAL = eraBits((p) => p.props.valley === 'rural'), VAL_RAIL = eraBits((p) => p.props.valley === 'rail');
+const VAL_CITY = eraBits((p) => p.props.valley === 'city'), VAL_OLD = eraBits((p) => p.props.valley !== 'ruins'),   // the ruined city is RuinedCity.ts
+  VAL_RURAL = eraBits((p) => p.props.valley === 'rural'), VAL_RAIL = eraBits((p) => p.props.valley === 'rail');
 const KEEP_STONE = ED | ME | (1 << 3);   // Edo stone monuments stand through Meiji and into the ruined future
-const ALL = 15;
 
 const std = (p: THREE.MeshPhysicalMaterialParameters, mask: number): THREE.MeshPhysicalMaterial => {
   const m = new THREE.MeshPhysicalMaterial(p);
@@ -252,7 +252,8 @@ const HAZE = new THREE.Color(0xb6c1cb);
 function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void, rand: () => number): void {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6c7656, roughness: 1 }));
   ground.position.set(0, -14, -300); ground.receiveShadow = false; ground.name = 'valley-floor';
-  add(ground, ALL);
+  patchEraOnly(ground.material, VAL_OLD);                          // the 2126 terrain has its own ground out to the hills; this plane used to show through its hollows
+  add(ground, VAL_OLD);
 
   const part = (parts: THREE.BufferGeometry[], g: THREE.BufferGeometry, x: number, y: number, z: number, col: number, rotY = 0, sx = 1, sy = 1, sz = 1, shade = 1): void => {
     const geo = (g.index ? g.toNonIndexed() : g.clone());
@@ -281,7 +282,7 @@ function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void,
   const hip = (r: number, h: number) => new THREE.ConeGeometry(r, h, 4).rotateY(Math.PI / 4).translate(0, h / 2, 0);
   const Y0 = -13.8;
 
-  // --- common: Higashiyama-like ridge + Tō-ji style five-storey pagoda (present in all eras) ---
+  // --- common: Higashiyama-like ridge + Tō-ji style five-storey pagoda (every era but the ruined future) ---
   const common: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 90; i++) {
     const x = -3400 + i * 78, h = 170 + 140 * Math.sin(i * 0.31) * Math.sin(i * 0.13 + 1) + rand() * 70;
@@ -294,7 +295,7 @@ function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void,
     part(common, hip(w * 1.05, 3.2), px, Y0 + t * 9.4 + 7.2, pz, 0x3a3532, 0, 1, 1, 1, 1);
   }
   part(common, new THREE.CylinderGeometry(0.4, 0.7, 12, 6).translate(0, 6, 0), px, Y0 + 48, pz, 0xb89a4a, 0, 1, 1, 1, 1);
-  finish(common, ALL, 'sky-common');
+  finish(common, VAL_OLD, 'sky-common');
 
   // --- Modern Kyoto: mid-rise grid, hotels, station block, Kyoto Tower ---
   const mod: THREE.BufferGeometry[] = [];

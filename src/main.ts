@@ -625,7 +625,7 @@ async function main(): Promise<void> {
   scene.traverse((o) => {
     const m = o as THREE.InstancedMesh;
     if (m.name === 'moss-lawn' || m.name === 'pond-pebbles' || m.name === 'karesansui') return;   // flat on the ground behind the curb: never visible in the water
-    if (!m.isMesh || m === water.mesh || o.parent === koi.group || m === leafFall.mesh || o.parent === wildlife.group) return;
+    if (!m.isMesh || m === water.mesh || o.parent === koi.group || m === leafFall.mesh || o.parent === wildlife.group || o.parent?.name === 'ruined-city') return;
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });

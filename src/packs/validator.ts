@@ -44,7 +44,7 @@ export function validatePack(raw: unknown, base: EraDataPack = SAFE_DEFAULTS): V
     hemiSky: hex('atmosphere.hemiSky', a.hemiSky, ab.hemiSky), hemiGround: hex('atmosphere.hemiGround', a.hemiGround, ab.hemiGround),
     hemiIntensity: num('atmosphere.hemiIntensity', a.hemiIntensity, ab.hemiIntensity, 0, 3),
     fogColor: hex('atmosphere.fogColor', a.fogColor, ab.fogColor), fogDensity: num('atmosphere.fogDensity', a.fogDensity, ab.fogDensity, 0, 0.05),
-    mist: num('atmosphere.mist', a.mist, ab.mist, 0, 4),
+    mist: num('atmosphere.mist', a.mist, ab.mist, 0, 4), heightFog: num('atmosphere.heightFog', a.heightFog, ab.heightFog, 0, 1),
     skyTurbidity: num('atmosphere.skyTurbidity', a.skyTurbidity, ab.skyTurbidity, 1, 20), skyRayleigh: num('atmosphere.skyRayleigh', a.skyRayleigh, ab.skyRayleigh, 0, 6),
     exposure: num('atmosphere.exposure', a.exposure, ab.exposure, 0.2, 2), envIntensity: num('atmosphere.envIntensity', a.envIntensity, ab.envIntensity, 0, 3),
     windSway: num('atmosphere.windSway', a.windSway, ab.windSway, 0, 3), aoDefault: bool('atmosphere.aoDefault', a.aoDefault, ab.aoDefault),

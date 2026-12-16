@@ -43,8 +43,8 @@
       "decay": 1.0,
       "shadowStyle": "soft-dappled",
       "background": {
-        "far":  { "texture": "skyline_future_far.png",  "distance": 900, "height": 170, "parallax": 0.02, "tint": "#7f9a88", "opacity": 0.85 },
-        "near": { "texture": "skyline_future_near.png", "distance": 780, "height": 190, "parallax": 0.04, "tint": "#4e6e58", "opacity": 0.95 },
+        "far":  { "texture": "skyline_future_far.png",  "distance": 900, "height": 170, "parallax": 0.02, "tint": "#7f9a88", "opacity": 0 },
+        "near": { "texture": "skyline_future_near.png", "distance": 780, "height": 190, "parallax": 0.04, "tint": "#4e6e58", "opacity": 0 },
         "extras": ["green-haze", "mist"],
         "haze": { "color": "#a7bda8", "amount": 0.7 }
       },

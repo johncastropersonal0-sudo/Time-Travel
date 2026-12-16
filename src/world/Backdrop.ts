@@ -6,7 +6,8 @@ import erasData from '../data/eras.json';
  * `skyline_<era>_<far|near>.png` strips, with their distance, height, tint, opacity, haze and parallax read from
  * src/data/eras.json. The rings follow the camera (nearly, so there is a hint of parallax), are tinted toward the fog
  * colour, depth-tested against the mountain and cross-fade with the era timelapse: looking back down the valley shows
- * Edo machiya roofs, Meiji brick and chimneys, the modern Kyoto skyline or vine-covered ruined towers.
+ * Edo machiya roofs, Meiji brick and chimneys or the modern Kyoto skyline. An opacity of 0 switches a ring off: the Reclaimed Future
+ * has real geometry instead (RuinedCity.ts).
  */
 interface LayerCfg { texture: string; distance: number; height: number; parallax: number; tint: string; opacity: number }
 interface Ring { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; era: number; parallax: number; base: number; haze: THREE.Color; hazeAmt: number; tint: THREE.Color }
@@ -24,7 +25,7 @@ export class Backdrop {
     const order = erasData.order as string[];
     order.forEach((id, era) => {
       const bg = (erasData.eras as Record<string, { background: { far: LayerCfg; near: LayerCfg; haze: { color: string; amount: number } } }>)[id].background;
-      for (const cfg of [bg.far, bg.near]) this.addRing(era, cfg, bg.haze);
+      for (const cfg of [bg.far, bg.near]) if (cfg.opacity > 0) this.addRing(era, cfg, bg.haze);
     });
   }
 

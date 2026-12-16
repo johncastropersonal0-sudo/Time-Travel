@@ -8,7 +8,7 @@ export const edoPack: EraDataPack = {
   enNote: 'A pre-industrial mountain: weathered mineral-pigment gates, wooden rails, paper lanterns. (Artistic reconstruction.)', jpNote: '産業化以前の山。色褪せた朱の鳥居、木の手すり、提灯。（想像復元）',
   atmosphere: {
     sunColor: 0xffcc90, sunIntensity: 1.2, sunElevation: 15, hemiSky: 0xa2bc98, hemiGround: 0x4a3822, hemiIntensity: 0.6,
-    fogColor: 0xc6b898, fogDensity: 0.0036, mist: 0.1, skyTurbidity: 7, skyRayleigh: 1.7, exposure: 0.7, envIntensity: 0.55,
+    fogColor: 0xc6b898, fogDensity: 0.0036, mist: 0.1, heightFog: 0, skyTurbidity: 7, skyRayleigh: 1.7, exposure: 0.7, envIntensity: 0.55,
     windSway: 0.7, aoDefault: true, lampColor: 0xffa855, lampIntensity: 5, glowColor: 0xffa24a,
   },
   gates: { keep: 'every3rd', states: { intact: 0, weathered: 1, fractured: 0, tilted: 0, fallen: 0 }, tiltMaxDeg: 0, sagMeters: 0, offsetMeters: 0, clearance: 1 },
