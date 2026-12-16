@@ -147,8 +147,8 @@ export class World {
       const f = this.frame(s, lat);
       this.pads.push({ x: f.x, z: f.z, r, blend, y: P.smoothY(s) - 0.3 });
     };
-    pad(c0 + 34, -26, 11, 10);                       // honden shelf
-    pad(seg('okusha').s0 + 10, 13, 8, 9);            // okusha shelf
+    pad(c0 + 34, -26, 14, 10);                       // honden shelf
+    pad(seg('okusha').s0 + 10, 13, 10, 9);            // okusha shelf
     // Zen koi garden shelf (fictional) beside the honden-rise
     const hr = seg('honden-rise'), sm = (hr.s0 + hr.s1) / 2, f = this.frame(sm, 46);
     this.pond.set(f.x, 0, f.z);
@@ -205,12 +205,12 @@ export class World {
       for (const sg of [-1, 1]) this.colliders.addCircle(f.x + f.rx * sg * 1.45 * u, f.z + f.rz * sg * 1.45 * u, 0.55 * u);
     }
     // --- Rōmon, Honden, Temizuya, Okusha, Ichinomine shrine ---
-    const romon = this.place(buildRomon(), c0 + 8, 0, 'down', 1.1);
+    const romon = this.place(buildRomon(), c0 + 8, 0, 'down', 1.4);
     const halls: { g: THREE.Group; sc: number; seed: number }[] = [];
-    halls.push({ g: this.place(buildHonden(), c0 + 34, -26, 'toPath', 1.3), sc: 1.3, seed: 101 });
-    const temizuya = this.place(buildTemizuya(), c0 + 22, 5.2, 'down', 1.15);
-    halls.push({ g: this.place(buildHonden(), seg('okusha').s0 + 10, 13, 'toPath', 0.9), sc: 0.9, seed: 202 });
-    halls.push({ g: this.place(buildHonden(), seg('summit').s1 - 3.5, 0, 'down', 0.85), sc: 0.85, seed: 303 });
+    halls.push({ g: this.place(buildHonden(), c0 + 34, -26, 'toPath', 1.7), sc: 1.7, seed: 101 });
+    const temizuya = this.place(buildTemizuya(), c0 + 22, 5.2, 'down', 1.5);
+    halls.push({ g: this.place(buildHonden(), seg('okusha').s0 + 10, 13, 'toPath', 1.2), sc: 1.2, seed: 202 });
+    halls.push({ g: this.place(buildHonden(), seg('summit').s1 - 3.5, 0, 'down', 1.1), sc: 1.1, seed: 303 });
     // --- Kitsune pairs (guardian foxes on tiered pedestals) ---
     const fox = (s: number, lat: number, attr: FoxAttribute, facing: 'down' | 'toPath' | { yaw: number }, sc = 1) => {
       const g = this.place(buildKitsune(attr, Math.floor(this.kitsune.length / 2), lat > 0), s, lat, facing, sc);
@@ -296,7 +296,7 @@ export class World {
     this.group.add(ep.group); this.eraProps = ep.props; this.eraGlow = ep.glow;
     this.group.add(buildUndergrowth(this, m, rand, spots, rocks));
     // enterable halls: walls, altar, era-specific furnishing, the 2126 cave-in
-    this.interiors = new Interiors(this, halls, m, this.matMap(), [{ g: romon, sc: 1.1, radius: 2.6, yMin: 3.2 }, { g: temizuya, sc: 1.15, radius: 1.5, yMin: 2.4 }]);
+    this.interiors = new Interiors(this, halls, m, this.matMap(), [{ g: romon, sc: 1.4, radius: 2.6, yMin: 3.2 }, { g: temizuya, sc: 1.5, radius: 1.5, yMin: 2.4 }]);
     for (const p of this.interiors.props) this.eraProps.push(p);
     // Reclaimed-Future overgrowth layer (weeds, ferns, moss, vines); visible only in eras whose pack enables it
     const og = packAt(3).overgrowth;

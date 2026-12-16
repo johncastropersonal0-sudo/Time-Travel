@@ -143,3 +143,6 @@ The "before" numbers had a shadow pass in every frame (and it ran once per scene
 - Run: `npm install`, `npm run dev` (http://localhost:5173), or `npm run build` then `npm run preview`. Quality: `?quality=low|medium|high`, `?dyn=0` disables dynamic resolution; `O` opens settings; `P` / `F3` stats.
 - Check: `npm run typecheck`, `npm run test:textures`, `npm run verify:visual` (add `-- --quick --quality=low --size=640x360` for a fast run).
 - Roll back: `git log --oneline`; `git checkout <commit> -- .` restores a commit's files, or `git revert <commit>`. Commit `c565c60` is the first full checkpoint; later work is in the commits after it.
+
+## Building scale (later request: true-to-life size)
+Rōmon x1.4 (was 1.1; about 22.7 m wide, 19.9 m tall), Honden x1.7 (was 1.3; 16.5 m wide, 13.9 m tall), Temizuya x1.5, Okusha hall x1.2 (was 0.9), summit shrine x1.1 (was 0.85). Colliders, interiors (floors, rooms, doors, props, roof holes) scale with them; the Honden and Okusha terrace pads were widened (r 11 -> 14, 8 -> 10). Re-shot at the Rōmon, Honden, Okusha and summit and walked up the Honden steps; verify:visual passes (tree count 1900). The sizes are my estimate of true-to-life proportions, not measured from drawings.
