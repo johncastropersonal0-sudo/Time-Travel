@@ -23,13 +23,13 @@ export interface Tier {
   cover: number;
   /** particle / leaf budget multiplier */
   particles: number;
-  /** frame-time budget (ms) used for dynamic resolution */
+  /** frame time (ms) above which, with the render scale already at its lowest, the next lower tier takes over */
   budgetMs: number;
 }
 
 export const TIERS: Record<TierName, Tier> = {
   high:   { pixelRatioCap: 1.5, minScale: 0.7,  msaa: 4, shadow: 'medium',   ao: true,  rays: true,  bloom: true,  planar: true,  lod: 1.0,  cover: 1.0,  particles: 1.0,  budgetMs: 16.6 },
-  medium: { pixelRatioCap: 1.25, minScale: 0.6, msaa: 2, shadow: 'low', ao: true,  rays: true,  bloom: true,  planar: true,  lod: 0.8,  cover: 0.9,  particles: 0.7,  budgetMs: 20 },
+  medium: { pixelRatioCap: 1.0, minScale: 0.6, msaa: 2, shadow: 'low', ao: true,  rays: true,  bloom: true,  planar: true,  lod: 0.8,  cover: 0.9,  particles: 0.7,  budgetMs: 20 },
   low:    { pixelRatioCap: 1.0, minScale: 0.5,  msaa: 0, shadow: 'minimal',    ao: false, rays: false, bloom: false, planar: false, lod: 0.6,  cover: 0.75, particles: 0.4,  budgetMs: 30 },
 };
 export const ORDER: TierName[] = ['high', 'medium', 'low'];
@@ -55,29 +55,36 @@ export function detectTier(gl: WebGLRenderingContext | WebGL2RenderingContext): 
 
 /**
  * Dynamic-resolution + auto-downgrade controller. Feed it the rolling frame time once per frame.
- *  - frame time above budget for `holdS`   -> render scale one step down (if at the floor, tier one step down)
- *  - well below budget for `calmS`         -> render scale one step up
+ *  - aims for 70 FPS, or for the display's own rate when that is lower (a 60 Hz screen never shows more than 60)
+ *  - slower than that for 2.5 s  -> render scale one step down (at the floor and over the tier's budget: next lower tier)
+ *  - on target for a while       -> try one step up; each failed try doubles the wait, so it does not swing back and forth
  * Scale moves in discrete steps with a cool-down, because every change re-allocates the render targets.
  */
 export class AdaptiveQuality {
   static readonly STEPS = [1, 0.85, 0.72, 0.6, 0.5];
+  static readonly TARGET_MS = 1000 / 70;
   stepIdx = 0; over = 0; under = 0; cool = 2;
+  /** frame interval of the display (ms), measured while loading */
+  refreshMs = 1000 / 60;
+  private wait = 12; private tried = false;
   constructor(public enabled = true) {}
   get scale(): number { return AdaptiveQuality.STEPS[this.stepIdx]; }
   /** returns 'scale' | 'tier' when something should change */
   update(dt: number, avgMs: number, budgetMs: number, minScale: number): 'scale' | 'tier' | null {
     if (!this.enabled) return null;
     this.cool = Math.max(0, this.cool - dt);
-    if (avgMs > budgetMs * 1.15) { this.over += dt; this.under = 0; } else if (avgMs < budgetMs * 0.7) { this.under += dt; this.over = 0; } else { this.over = 0; this.under = 0; }
+    const goal = Math.max(AdaptiveQuality.TARGET_MS, this.refreshMs * 1.02);
+    if (avgMs > goal * 1.08) { this.over += dt; this.under = 0; } else { this.over = 0; this.under = avgMs < goal * 1.03 ? this.under + dt : 0; }
     if (this.cool > 0) return null;
     if (this.over > 2.5) {
       this.over = 0; this.cool = 3;
+      if (this.tried) { this.wait = Math.min(this.wait * 2, 300); this.tried = false; }
       const next = AdaptiveQuality.STEPS[this.stepIdx + 1];
       if (next !== undefined && next >= minScale - 1e-6) { this.stepIdx++; return 'scale'; }
-      return 'tier';
+      return avgMs > budgetMs * 1.15 ? 'tier' : null;
     }
-    if (this.under > 8 && this.stepIdx > 0) { this.under = 0; this.cool = 3; this.stepIdx--; return 'scale'; }
+    if (this.under > this.wait && this.stepIdx > 0) { this.under = 0; this.cool = 3; this.stepIdx--; this.tried = true; return 'scale'; }
     return null;
   }
-  reset(): void { this.stepIdx = 0; this.over = this.under = 0; this.cool = 3; }
+  reset(): void { this.stepIdx = 0; this.wait = 12; this.tried = false; this.over = this.under = 0; this.cool = 3; }
 }

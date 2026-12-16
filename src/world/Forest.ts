@@ -190,8 +190,10 @@ export class Forest {
   private dirty = false;
   /** re-bucket the trees into LOD levels on the next update (after a tier change) */
   markDirty(): void { this.dirty = true; }
-  private tmpM = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler();
-  private p = new THREE.Vector3(); private s = new THREE.Vector3(); private c = new THREE.Color();
+  private tmpM = new THREE.Matrix4(); private p = new THREE.Vector3(); private s = new THREE.Vector3();
+  private level: Uint8Array; private perLevel = [0, 0, 0];
+  private base: Float32Array; private sphere: Float32Array;        // per tree: matrix, bounding sphere
+  private frustum = new THREE.Frustum(); private viewDir = new THREE.Vector3(); private viewPos = new THREE.Vector3(); private mirror: number | null = null; private stale = true;
 
   constructor(private world: World, mats: Mats) {
     this.scatter();
@@ -204,9 +206,18 @@ export class Forest {
         m.count = 0; m.frustumCulled = false; m.receiveShadow = true;
         m.castShadow = lv === 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.name = `cedar-lod${lv}-${m === tm ? 'trunk' : 'foliage'}`;
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
         this.group.add(m);
       }
       this.meshes.push({ trunk: tm, foliage: fm });
+    });
+    this.level = new Uint8Array(cap); this.base = new Float32Array(cap * 16); this.sphere = new Float32Array(cap * 4);
+    const box = new THREE.Box3(); for (const g of this.geos) { g.computeBoundingBox(); box.union(g.boundingBox!); }
+    const bs = box.getBoundingSphere(new THREE.Sphere()), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    this.trees.forEach((t, i) => {
+      const sc = t.s * (TREE_H / 28);
+      this.tmpM.compose(this.p.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.yaw), this.s.setScalar(sc)).toArray(this.base, i * 16);
+      this.p.copy(bs.center).applyMatrix4(this.tmpM).toArray(this.sphere, i * 4); this.sphere[i * 4 + 3] = bs.radius * sc;
     });
   }
 
@@ -233,31 +244,43 @@ export class Forest {
     }
   }
 
+  /** choose each tree's detail level from its distance, at most 4 times a second */
   update(dt: number, cam: THREE.Vector3): void {
     this.acc += dt;
     if (this.acc < 0.25 || (cam.distanceToSquared(this.last) < 4 && !this.dirty)) return;
-    this.dirty = false;
-    this.acc = 0; this.last.copy(cam);
-    const cnt = [0, 0, 0], d0 = LOD_DIST[0] ** 2, d1 = LOD_DIST[1] ** 2;
-    for (const t of this.trees) {
-      const dx = t.x - cam.x, dz = t.z - cam.z, d2 = dx * dx + dz * dz;
-      const lv = d2 < d0 ? 0 : d2 < d1 ? 1 : 2, m = this.meshes[lv], i = cnt[lv]++;
-      this.e.set(0, t.yaw, 0); this.q.setFromEuler(this.e);
-      const sc = t.s * (TREE_H / 28);
-      this.tmpM.compose(this.p.set(t.x, t.y, t.z), this.q, this.s.set(sc, sc, sc));
-      m.trunk.setMatrixAt(i, this.tmpM); m.foliage.setMatrixAt(i, this.tmpM);
-      this.c.setScalar(t.tone);
-      m.trunk.setColorAt(i, this.c); m.foliage.setColorAt(i, this.c);
-    }
-    this.meshes.forEach((m, lv) => {
-      for (const o of [m.trunk, m.foliage]) {
-        o.count = cnt[lv];
-        o.instanceMatrix.needsUpdate = true;
-        if (o.instanceColor) o.instanceColor.needsUpdate = true;
-      }
-    });
+    this.dirty = false; this.acc = 0; this.last.copy(cam); this.stale = true;
+    const d0 = LOD_DIST[0] ** 2, d1 = LOD_DIST[1] ** 2; this.perLevel.fill(0);
+    this.trees.forEach((t, i) => { const d2 = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2, lv = d2 < d0 ? 0 : d2 < d1 ? 1 : 2; this.level[i] = lv; this.perLevel[lv]++; });
   }
 
-  stats(): number[] { return this.meshes.map((m) => m.trunk.count); }
+  /**
+   * Send only the trees the camera can see to the GPU (all near ones stay: they cast shadows into view). Runs when the view turned about
+   * 4 degrees or moved a metre, with a margin that covers both, so a tree is always there before it enters the picture.
+   * `mirrorY`: height of the water while the pond mirrors the scene; trees seen in the reflection are then kept too.
+   */
+  cull(cam: THREE.Camera, mirrorY: number | null): void {
+    const e = cam.matrixWorld.elements, fwd = this.s.set(-e[8], -e[9], -e[10]), pos = this.p.set(e[12], e[13], e[14]);
+    if (!this.stale && mirrorY === this.mirror && fwd.dot(this.viewDir) > 0.9975 && pos.distanceToSquared(this.viewPos) < 1) return;
+    this.stale = false; this.mirror = mirrorY; this.viewDir.copy(fwd); this.viewPos.copy(pos);
+    const f = this.frustum.setFromProjectionMatrix(this.tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes, cnt = [0, 0, 0], B = this.base, sp = this.sphere;
+    const sees = (x: number, y: number, z: number, r: number): boolean => { for (let k = 0; k < 4; k++) { const n = f[k].normal; if (n.x * x + n.y * y + n.z * z + f[k].constant < -r) return false; } return true; };   // the four side planes
+    for (let i = 0, n = this.trees.length; i < n; i++) {
+      const lv = this.level[i], x = sp[i * 4], y = sp[i * 4 + 1], z = sp[i * 4 + 2], r = sp[i * 4 + 3] + 1.5 + 0.08 * Math.hypot(x - pos.x, z - pos.z);
+      if (lv > 0 && !sees(x, y, z, r) && !(mirrorY !== null && sees(x, 2 * mirrorY - y, z, r))) continue;
+      const j = cnt[lv]++, m = this.meshes[lv], tone = this.trees[i].tone;
+      for (const o of [m.trunk, m.foliage]) {
+        const M = o.instanceMatrix.array, C = o.instanceColor!.array;
+        for (let k = 0; k < 16; k++) M[j * 16 + k] = B[i * 16 + k];
+        C[j * 3] = C[j * 3 + 1] = C[j * 3 + 2] = tone;
+      }
+    }
+    for (let lv = 0; lv < 3; lv++) for (const o of [this.meshes[lv].trunk, this.meshes[lv].foliage]) {
+      o.count = cnt[lv];
+      for (const a of [o.instanceMatrix, o.instanceColor!]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, cnt[lv]) * a.itemSize); a.needsUpdate = true; }
+    }
+  }
+
+  /** trees per detail level (every tree is counted, whether or not it is on screen) */
+  stats(): number[] { return [...this.perLevel]; }
   dispose(): void { this.geos.forEach((g) => g.dispose()); }
 }

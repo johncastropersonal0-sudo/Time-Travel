@@ -39,7 +39,6 @@ attribute vec3 aTint;
 attribute vec2 aMuv;
 #endif
 varying vec3 vMuv;               // metres along the wall, metres above the base, metres below this volume's top
-varying vec3 vCW;
 varying vec3 vCT;
 flat varying vec4 vInfo;
 flat varying vec4 vBite;
@@ -59,13 +58,12 @@ const VERT_MAIN = /* glsl */`
     vMuv = vec3(aMuv, aInfo.z - aMuv.y);
     mat4 cm = modelMatrix;
   #endif
-  vCT = mat3(cm) * ct; vCW = (cm * vec4(position, 1.0)).xyz;
+  vCT = mat3(cm) * ct;
 }`;
 
 const FRAG_PARS = /* glsl */`
 uniform sampler2D uAtlas, uAux, uNoise, uIvy;
 varying vec3 vMuv;
-varying vec3 vCW;
 varying vec3 vCT;
 flat varying vec4 vInfo;
 flat varying vec4 vBite;
@@ -74,6 +72,7 @@ flat varying float vUp;
 float cHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }`;
 
 const FRAG_SURFACE = /* glsl */`
+vec3 vCW = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
 float cRough = 0.93, cMetal = 0.0; vec3 cN = vec3(0.0, 0.0, 1.0);
 {
   float kind = floor(vInfo.x + 0.5), seed = vInfo.y, u = vMuv.x, v = vMuv.y;

@@ -1,3 +1,4 @@
+import './materials/LightCulling';
 import { shadows as SH, shadowPresets } from './config/shadows.js';
 import { Pollen } from './world/Pollen';
 import { TIERS, ORDER, requestedTier, detectTier, AdaptiveQuality, type TierName } from './core/Quality';
@@ -15,11 +16,10 @@ import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
-import { makeGodRaysPass, makeGradePass } from './post/GodRays';
+import { shareSceneVertices } from './core/GeometryIndexer';
+import { StaticDetail } from './core/StaticDetail';
+import { FinishPass } from './post/FinishPass';
 import { makeWaterSSR } from './post/WaterSSR';
 import { AssetManager } from './core/AssetManager';
 import { World, BOUNDS, type Landmark } from './world/World';
@@ -100,6 +100,11 @@ async function main(): Promise<void> {
   let pr = Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap);
   const dynAllowed = new URLSearchParams(location.search).get('dyn') !== '0';
   const adaptive = new AdaptiveQuality(dynAllowed && settings.state.dynRes);
+  {                                            // the display's frame interval, for the quality controller: the third shortest of 60 (frames that loading held up are longer)
+    const gaps: number[] = []; let last = 0;
+    const probe = (t: number): void => { if (last) gaps.push(t - last); last = t; if (gaps.length < 60) requestAnimationFrame(probe); else adaptive.refreshMs = Math.min(1000 / 30, Math.max(4, gaps.sort((x, y) => x - y)[2])); };
+    requestAnimationFrame(probe);
+  }
   renderer.info.autoReset = false; // count draw calls across all composer passes
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight);
@@ -255,7 +260,7 @@ async function main(): Promise<void> {
   addEventListener('mousedown', () => { if (document.pointerLockElement) interact.activate(); });
 
   // ---- post: MSAA HDR target -> subtle bloom -> ACES output ----
-  const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: tier.msaa });
+  const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType });
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pr);
   const plain = new RenderPass(scene, camera);
@@ -266,19 +271,14 @@ async function main(): Promise<void> {
   ao.configuration.aoRadius = 2.6; ao.configuration.distanceFalloff = 1.2; ao.configuration.intensity = 2.0;
   ao.configuration.halfRes = true; ao.configuration.gammaCorrection = false;
   ao.setQualityMode('Medium');
+  (ao as unknown as { autoDetectTransparency: boolean }).autoDetectTransparency = false; ao.configuration.transparencyAware = false;   // it re-rendered the scene twice more per frame, only to keep AO off dust motes and contact decals
   composer.addPass(ao);
   const ssr = makeWaterSSR();                  // screen-space water reflections (enabled only near the pond, only with AO's depth)
   composer.addPass(ssr.pass);
-  const rays = makeGodRaysPass();
-  composer.addPass(rays);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 2.0);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  const grade = makeGradePass();
-  composer.addPass(grade);
-  composer.addPass(new SMAAPass());
+  const finish = new FinishPass();             // god rays + bloom + tone mapping + grade + SMAA
+  composer.addPass(finish);
   let aoOn = true;
-  const setAO = (on: boolean) => { aoOn = on; ao.enabled = on; plain.enabled = !on; };
+  const setAO = (on: boolean) => { aoOn = on; ao.enabled = on; plain.enabled = !on; setMsaa(); };
 
   // ---- quality tiers + dynamic resolution ----
   const coverMeshes: { m: THREE.InstancedMesh; c: THREE.Vector3; r: number; end: number }[] = [];
@@ -289,23 +289,26 @@ async function main(): Promise<void> {
     renderer.setSize(innerWidth, innerHeight);
     composer.setPixelRatio(eff);
     composer.setSize(innerWidth, innerHeight);
-    ao.setSize(innerWidth, innerHeight);
+    ao.setSize(innerWidth * eff, innerHeight * eff);             // the scene is drawn into this pass' own buffer: it has to match the screen buffers
     refl.resize(innerWidth * eff, innerHeight * eff);
   };
-  const setMsaa = (n: number): void => {
+  /** only the plain scene pass draws geometry into these buffers; the AO pass has its own, so with AO on multi-sampling only made every full-screen pass slower */
+  const setMsaa = (): void => {
+    const n = aoOn ? 0 : tier.msaa;
     for (const t of [composer.renderTarget1, composer.renderTarget2]) { if (t.samples !== n) { t.samples = n; t.dispose(); } }
   };
   // reduced motion (settings panel / prefers-reduced-motion): far fewer falling leaves and pollen specks
   const applyMotion = (): void => { const k = tier.particles * (settings.state.reducedMotion ? 0.3 : 1); leafFall.setScale(k); pollen.setScale(k); };
+  let detail: StaticDetail | null = null;      // built once the world is complete
+  let warmed = false;                          // nothing is skipped until everything has been drawn once
   let reflAuto = true;      // false after the auto-fallback to the environment map (frame time over 20 ms near the pond)
   const applyTier = (name: TierName, why: string): void => {
     tierName = name; tier = TIERS[name]; tierWhy = why;
     pr = Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap);
     adaptive.reset();
-    setMsaa(tier.msaa);
     applyRes();
     applyShadowPreset(tier.shadow);
-    setAO(tier.ao); rays.enabled = tier.rays; bloom.enabled = tier.bloom;
+    setAO(tier.ao); finish.rays = tier.rays; finish.bloom = tier.bloom;
     setLodScale(tier.lod); world.forest.markDirty();
     applyMotion();
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
@@ -403,7 +406,7 @@ async function main(): Promise<void> {
     eraState: () => ({ era: era.era, target: era.target, active: era.active, state: era.state, packState: era.packState, progress: era.progress, mix: sharedUniforms.uEraMix.value }),
     jump: () => controller.jump(),
     advance: (sec) => { for (let t = 0; t < sec; t += 1 / 60) { controller.update(1 / 60); era.update(1 / 60); world.update(1 / 60, camera.position); sharedUniforms.uTime.value += 1 / 60; } },
-    fx: (n, on) => { if (n === 'shadow') sun.castShadow = on; else if (n === 'rays') rays.enabled = on; else if (n === 'bloom') bloom.enabled = on; else if (n === 'grade') grade.enabled = on; else setAO(on); },
+    fx: (n, on) => { if (n === 'shadow') sun.castShadow = on; else if (n === 'ao') setAO(on); else finish[n] = on; },
     report: () => world.triangleReport(),
     texHistogram: () => {
       const seen = new Set<THREE.Texture>(), h: Record<string, number> = {};
@@ -421,7 +424,6 @@ async function main(): Promise<void> {
 
   addEventListener('resize', () => {
     applyRes();
-    grade.uniforms.uAspect.value = innerWidth / innerHeight;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   });
@@ -474,7 +476,7 @@ async function main(): Promise<void> {
       }
       for (let i = 0; i < 4; i++) {
         const l = lights[i];
-        if (bestI[i] >= 0 && bestD[i] < 45 * 45) { l.position.copy(lightSources[bestI[i]]); l.visible = true; } else l.visible = false;
+        if (bestI[i] >= 0 && bestD[i] < 45 * 45) l.position.copy(lightSources[bestI[i]]); else l.position.set(0, -1e4, 0);   // parked out of range: hiding it would change the light count and recompile every material mid-walk
       }
     }
     if (Math.abs(rig.sunElev - curElev) > 0.01 || Math.abs(rig.skyElev - curSky) > 0.01) { // era pack + weather set the sun / sky elevation
@@ -529,19 +531,19 @@ async function main(): Promise<void> {
     { const k = Math.min(1, Math.max(0, (sunDir.y - 0.04) / 0.36)); sharedUniforms.uFarDim.value = 0.32 + 0.68 * k * k * (3 - 2 * k); }
     sunNdc.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
     const fwd = camera.getWorldDirection(sunFwd).dot(sunDir);
-    rays.uniforms.uSunUV.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
-    rays.uniforms.uVis.value = THREE.MathUtils.smoothstep(fwd, -0.15, 0.45);
-    rays.uniforms.uStrength.value = 0.24 + 0.5 * weather.mod.rayAdd;
+    finish.sun.uv.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
+    finish.sun.visible = THREE.MathUtils.smoothstep(fwd, -0.15, 0.45);
+    finish.sun.strength = 0.24 + 0.5 * weather.mod.rayAdd;
     skyDusk.value = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.12, 0.35);   // indigo dusk floor so the dome never goes black
     skyOvercast.value = weather.mod.cloud; su.cloudCoverage.value = 0.4 + 0.6 * weather.mod.cloud; su.cloudDensity.value = 0.4 + 0.45 * weather.mod.cloud; su.mieDirectionalG.value = 0.8 - 0.45 * weather.mod.cloud;
-    rays.uniforms.uTime.value = clock.getElapsed() % 1;
-    rays.uniforms.uTint.value.copy(sun.color).lerp(goldTint, 0.5);
+    finish.time = clock.getElapsed() % 1;
+    finish.sun.tint.copy(sun.color).lerp(goldTint, 0.5);
     // static-shadow policy: re-render the sun's shadow map only when it can have changed (see shadowDirty), while a transition or a hall is animating, or every 0.6 s as a safety net
     shadowFrames++; shadowAge += dt;
     if (shadowDirty || era.active || inside !== inNow || shadowAge > 0.6) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowAge = 0; shadowRenders++; }
     // ground cover that is already faded out is moved off the camera's layer so it costs no draw call (and no vertex work)
     coverAcc += dt;
-    if (coverAcc > 0.3) {
+    if (coverAcc > 0.3 && warmed) {
       coverAcc = 0;
       if (coverMeshes.length === 0 && !coverBuilt) {
         coverBuilt = true;
@@ -576,6 +578,8 @@ async function main(): Promise<void> {
       ssr.pass.enabled = ssrOn;
       if (ssrOn) ssr.update(camera, garden.pondCenter, water.u.uRadius.value, sharedUniforms.uTime.value, rig.wind, aoDepth);
       water.u.uPlanar.value = planar ? 1 : 0;
+      world.forest.cull(camera, planar ? garden.pondCenter.y : null);
+      if (warmed) detail?.update(camera.position, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
       if (planar) refl.render(renderer, scene, camera, garden.pondCenter.y, water.u.uTexMat.value);
       if (planar || ssrOn) {
         // automatic fallback to the environment map when frames run long while the mirror is on
@@ -613,14 +617,9 @@ async function main(): Promise<void> {
   try { await wildlife.loadModel(import.meta.env.BASE_URL + 'models/butterfly/'); } catch (err) { console.info('butterfly model not loaded, using the built-in one:', err); }
   // the sculpted koi replace the built-in fish (kept if the files are missing)
   try { await koi.loadModel(import.meta.env.BASE_URL + 'models/koi/'); } catch (err) { console.info('koi model not loaded, using the built-in fish:', err); }
-  setLoad(92, 'Compiling shaders…');
-  try {
-    weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
-    renderer.setRenderTarget(composer.renderTarget1);
-    for (const e of [3, 1, 2, 0] as const) { era.setImmediate(e); if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); }
-  } catch (err) { console.warn('shader pre-compile skipped:', err); }
-  renderer.setRenderTarget(null);
-  applyTier(tierName, tierWhy);
+  shareSceneVertices(scene);
+  const still = (o: THREE.Object3D | null): boolean => { for (; o; o = o.parent) if (o === koi.group || o === wildlife.group || o === leafFall.mesh || o === water.mesh || o.name === 'ruined-city') return false; return true; };
+  detail = new StaticDetail([world.group, garden.group], (x, z) => world.terrainAt(x, z), BOUNDS, (m) => !still(m) || !!(m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1);
   // objects that appear in the pond's planar reflection (reflection layer 1): everything solid except ground cover, the water itself, fish and wildlife
   scene.traverse((o) => {
     const m = o as THREE.InstancedMesh;
@@ -630,6 +629,23 @@ async function main(): Promise<void> {
     m.layers.enable(PlanarReflection.LAYER);
   });
   sky.layers.enable(PlanarReflection.LAYER);
+  scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
+  setLoad(92, 'Compiling shaders…');
+  try {
+    weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
+    renderer.setRenderTarget(composer.renderTarget1);
+    for (const e of [3, 1, 2, 0] as const) { era.setImmediate(e); if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); }
+    // draw everything that exists once, shadows and pond mirror included, so no first visit, time travel or first rain has to stop for uploads
+    setLoad(96, 'Warming up…');
+    const was: [THREE.Object3D, boolean, boolean][] = [];
+    scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    renderer.shadowMap.needsUpdate = true;
+    refl.render(renderer, scene, camera, garden.pondCenter.y, water.u.uTexMat.value); composer.render();
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+  } catch (err) { console.warn('shader pre-compile skipped:', err); }
+  warmed = true;
+  renderer.setRenderTarget(null);
+  applyTier(tierName, tierWhy);
   setLoad(100, 'Ready');
   if (loadEl) { loadEl.style.opacity = '0'; setTimeout(() => loadEl.remove(), 600); }
   window.__READY__ = true;

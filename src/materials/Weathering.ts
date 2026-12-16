@@ -26,6 +26,7 @@ export const sharedUniforms = {
   uDapple: { value: 0 },
   uCloudTex: { value: null as THREE.Texture | null },
   uDappleTex: { value: null as THREE.Texture | null },
+  uLattice: { value: null as THREE.Texture | null },
   /** 1 with the sun high, falling toward ~0.3 as it sets: dims far-LOD trees (see WeatheringOpts.farDim) */
   uFarDim: { value: 1 },
   /** overgrowth amount per era (src/data/eras.json `decay`, eased): drives how far grow-materials scale up in each era */
@@ -35,6 +36,18 @@ export const sharedUniforms = {
   const tl = new THREE.TextureLoader();
   const mask = (name: string): THREE.Texture => { const t = tl.load(`/textures/${name}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
   sharedUniforms.uCloudTex.value = mask('cloud_shadow_mask'); sharedUniforms.uDappleTex.value = mask('canopy_dapple_mask');
+}
+
+/**
+ * 256 x 256 lattice of random values. `wxN` reads smoothed value noise from it with a single bilinear fetch; computing the same
+ * noise from sin() hashes cost four sin() per call and up to ~50 per pixel, one of the largest items in the frame.
+ */
+{
+  const N = 256, d = new Uint8Array(N * N * 2); let s = 0x2545f491;
+  for (let i = 0; i < d.length; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; d[i] = s >>> 24; }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  sharedUniforms.uLattice.value = t;
 }
 
 /** vertex helpers for lanterns that tip over as the Reclaimed Future arrives: aTop = (axis.x, axis.z, angle, lift) per instance */
@@ -138,11 +151,14 @@ float wxBlend;`;
  * not a clean ring. blend is exactly 0 at uEraMix = 0 and exactly 1 at uEraMix = 1 (start <= 0.53, span 0.45).
  */
 const WAVE_MAIN = (wp: string) => `
+  wxBlend = 0.0;
+  if (uEraMix > 0.0) {                       // only while a timelapse is running
   float wxNorm = clamp(distance(${wp}, uEraOrigin) / uEraReach, 0.0, 1.0);
   vec3 wxCell = floor(${wp} / 8.0);
   float wxJit = (fract(sin(dot(wxCell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5) * 0.06;
   float wxStart = max(wxNorm * 0.5 + wxJit, 0.0);
-  wxBlend = smoothstep(wxStart, wxStart + 0.45, uEraMix);`;
+  wxBlend = smoothstep(wxStart, wxStart + 0.45, uEraMix);
+  }`;
 
 /**
  * Patches a MeshStandardMaterial: world-space UVs, moss on upward world normals (y > 0.5), weathering,
@@ -168,21 +184,26 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   mat.defines = { ...(mat.defines ?? {}), ...defines };
   const u = mkU(o.mask ?? ALL_ERAS);
   eraRegistry.push({ u, params: o.era ?? [IDENT, IDENT, IDENT, IDENT] });
-  mat.userData.eraU = u;
+  mat.userData.eraU = u; mat.userData.worldUV = !o.ownUV;
   mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|cl3`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uWetness: sharedUniforms.uWetness, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
-      uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, ...u,
+      uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, ...u,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWN;
-varying vec3 vWP;
-varying float vMoss;
-varying float vWeather;
+vec3 vWN; vec3 vWP;
+#ifdef WX_INSTANCED
+varying vec2 vWear;                    // per-instance moss, weathering
+#endif
+#ifdef WX_CONTACT
 varying float vH;
+#endif
+#ifndef WX_OWNUV
+varying vec2 vWxUv;
+#endif
 #ifdef WX_PEEL
 varying vec3 vLP;
 #endif
@@ -209,7 +230,9 @@ attribute vec2 aLeaf;
 ${WX_TOPPLE_NORMAL}
 #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef WX_CONTACT
 vH = transformed.y;
+#endif
 #ifdef WX_TOPPLE
 ${WX_TOPPLE_BEGIN}
 #endif
@@ -278,34 +301,32 @@ vWP = (wxM * vec4(transformed, 1.0)).xyz;
 vEraMask = aEraMask;
 #endif
 #ifdef WX_INSTANCED
-vMoss = aMossFactor;
-vWeather = aWeathering;
-#else
-vMoss = WX_MOSS;
-vWeather = WX_WEATHER;
+vWear = vec2(aMossFactor, aWeathering);
 #endif
 #ifndef WX_OWNUV
-vec2 wuv = (abs(vWN.y) > 0.7 ? vWP.xz : (abs(vWN.x) > 0.7 ? vWP.zy : vWP.xy)) * WX_UVSCALE;
-#ifdef USE_MAP
-vMapUv = wuv;
-#endif
-#ifdef USE_NORMALMAP
-vNormalMapUv = wuv;
-#endif
-#ifdef USE_ROUGHNESSMAP
-vRoughnessMapUv = wuv;
-#endif
-#ifdef USE_AOMAP
-vAoMapUv = wuv;
-#endif
+vWxUv = (abs(vWN.y) > 0.7 ? vWP.xz : (abs(vWN.x) > 0.7 ? vWP.zy : vWP.xy)) * WX_UVSCALE;
 #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWN;
-varying vec3 vWP;
-varying float vMoss;
-varying float vWeather;
+vec3 vWN; vec3 vWP;                    // rebuilt from the view-space position and normal in main(): every value passed per vertex costs memory bandwidth on all ~2M vertices
+#ifdef WX_INSTANCED
+varying vec2 vWear;
+#define vMoss vWear.x
+#define vWeather vWear.y
+#else
+#define vMoss WX_MOSS
+#define vWeather WX_WEATHER
+#endif
+#ifdef WX_CONTACT
 varying float vH;
+#endif
+#ifndef WX_OWNUV
+varying vec2 vWxUv;
+#define vMapUv vWxUv
+#define vNormalMapUv vWxUv
+#define vRoughnessMapUv vWxUv
+#define vAoMapUv vWxUv
+#endif
 #ifdef WX_PEEL
 varying vec3 vLP;
 #endif
@@ -318,13 +339,15 @@ varying float vEraMask;
 #endif
 ${WAVE_UNIFORMS}
 float wxMoss;
-float wxH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+uniform sampler2D uLattice;
 float wxN(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wxH(i), wxH(i + vec2(1.0, 0.0)), f.x), mix(wxH(i + vec2(0.0, 1.0)), wxH(i + vec2(1.0, 1.0)), f.x), f.y);
+  return textureLod(uLattice, (i + f + 0.5) / 256.0, 0.0).r;
 }`)
-      .replace('void main() {', `void main() {${WAVE_MAIN('vWP')}
+      .replace('void main() {', `void main() {
+  vWP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+  vWN = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);${WAVE_MAIN('vWP')}
   #ifdef WX_ERAMASK
   float wxMask = vEraMask;
   #else
@@ -369,7 +392,7 @@ diffuseColor.rgb *= mix(1.0, 0.62, uWetness);
   float cf = mix(step(2.5, uEraA), step(2.5, uEraB), wxBlend) * smoothstep(0.55, 0.9, vWN.y) * WX_CRACK;
   if (cf > 0.0) {
     vec2 cp = vWP.xz * 1.1 + vec2(vWP.y * 0.7, 0.0), ip = floor(cp), fp = fract(cp); float d1 = 9.0, d2 = 9.0;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)); vec2 o = vec2(wxH(ip + g), wxH(ip + g + 17.3)); float d = length(g + o - fp); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)); vec2 o = texelFetch(uLattice, ivec2(ip + g) & 255, 0).rg; float d = length(g + o - fp); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
     float ed = d2 - d1, pch = smoothstep(0.32, 0.62, wxN(vWP.xz * 0.45));
     float line = (1.0 - smoothstep(0.0, 0.05 + 0.04 * pch, ed)) * mix(0.35, 1.0, pch);
     float green = (1.0 - smoothstep(0.02, 0.2, ed)) * smoothstep(0.4, 0.75, wxNoise) * pch;
@@ -378,7 +401,7 @@ diffuseColor.rgb *= mix(1.0, 0.62, uWetness);
   }
 }
 #endif
-{ // Reclaimed Future light: slow cloud shadows over the whole mountain and a dappled canopy pattern on upward surfaces
+if (uCloud + uDapple > 0.0) { // Reclaimed Future light: slow cloud shadows over the whole mountain and a dappled canopy pattern on upward surfaces
   float cl = texture2D(uCloudTex, vWP.xz * 0.0045 + vec2(uTime * 0.012, uTime * 0.005)).r;
   float dp = texture2D(uDappleTex, vWP.xz * 0.11 + vec2(uTime * 0.02, -uTime * 0.015)).r;
   diffuseColor.rgb *= 1.0 - uCloud * 0.42 * (1.0 - cl) - uDapple * 0.34 * (1.0 - dp) * smoothstep(0.35, 0.8, vWN.y);
@@ -401,6 +424,10 @@ roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0
   outgoingLight *= uFarDim;
 #endif
 #include <opaque_fragment>`);
+    if (!o.ownUV) {
+      shader.vertexShader = shader.vertexShader.replace('#include <uv_pars_vertex>', '').replace('#include <uv_vertex>', '');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <uv_pars_fragment>', '');
+    }
   };
   mat.needsUpdate = true;
 }
@@ -411,7 +438,7 @@ roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0
  */
 export function patchEraOnly(mat: THREE.Material, mask: number | 'attr'): void {
   const u = { uMask: { value: mask === 'attr' ? ALL_ERAS : mask } };
-  const attr = mask === 'attr';
+  const attr = mask === 'attr', lit = (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial || (mat as unknown as THREE.MeshLambertMaterial).isMeshLambertMaterial;
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey?.bind(mat);
   mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + `|era${attr}`;
   mat.onBeforeCompile = (shader, r) => {
@@ -421,24 +448,24 @@ export function patchEraOnly(mat: THREE.Material, mask: number | 'attr'): void {
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-varying vec3 vEWP;
+${lit ? '' : 'varying vec3 vEWP;'}
 ${attr ? 'attribute float aEraMask; varying float vEMask;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 {
-  mat4 ewM = modelMatrix;
+  ${lit ? '' : `mat4 ewM = modelMatrix;
   #ifdef USE_INSTANCING
   ewM = modelMatrix * instanceMatrix;
   #endif
-  vEWP = (ewM * vec4(transformed, 1.0)).xyz;
+  vEWP = (ewM * vec4(transformed, 1.0)).xyz;`}
   ${attr ? 'vEMask = aEraMask;' : ''}
 }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vEWP;
+${lit ? 'vec3 vEWP;' : 'varying vec3 vEWP;'}
 uniform float uMask;
 ${attr ? 'varying float vEMask;' : ''}
 ${WAVE_UNIFORMS}`)
-      .replace('void main() {', `void main() {${WAVE_MAIN('vEWP')}
+      .replace('void main() {', `void main() {${lit ? '\n  vEWP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;' : ''}${WAVE_MAIN('vEWP')}
   if (mix(wxBit(${attr ? 'vEMask' : 'uMask'}, uEraA), wxBit(${attr ? 'vEMask' : 'uMask'}, uEraB), wxBlend) < 0.5) discard;`)
 ;
   };

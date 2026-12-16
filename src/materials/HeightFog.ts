@@ -16,29 +16,36 @@ const STEPS = 64;
 export const packFogDensity = (density: number, heightAmount: number): number =>
   heightAmount > 0 ? Math.round(heightAmount * STEPS) + Math.min(density, 0.99) : density;
 
-// the view ray (world axes) and the view depth share one varying, so no material needs an extra slot
+// lit materials rebuild the view ray (world axes) and view depth from the view position they already pass; the rest share one varying
 ShaderChunk.fog_pars_vertex = /* glsl */`
-#ifdef USE_FOG
+#if defined(STANDARD) || defined(LAMBERT) || defined(PHONG) || defined(TOON)
+  #define FOG_FROM_VIEW
+#endif
+#if defined(USE_FOG) && !defined(FOG_FROM_VIEW)
   varying vec4 vFogRay;
 #endif`;
 ShaderChunk.fog_vertex = /* glsl */`
-#ifdef USE_FOG
+#if defined(USE_FOG) && !defined(FOG_FROM_VIEW)
   vFogRay = vec4(transpose(mat3(viewMatrix)) * mvPosition.xyz, -mvPosition.z);
 #endif`;
 ShaderChunk.fog_pars_fragment = /* glsl */`
 #ifdef USE_FOG
   uniform vec3 fogColor;
-  varying vec4 vFogRay;
+  #if defined(STANDARD) || defined(LAMBERT) || defined(PHONG) || defined(TOON)
+    #define vFogRay vec4(-(vec4(vViewPosition, 0.0) * viewMatrix).xyz, vViewPosition.z)
+  #else
+    varying vec4 vFogRay;
+  #endif
   #ifdef FOG_EXP2
     uniform float fogDensity;
     const float HF_FLOOR = -14.0, HF_SCALE = 1.0 / 17.0;
-    void heightFog(inout vec3 col) {
+    void heightFog(inout vec3 col, vec4 ray) {
       float amt = floor(fogDensity) / ${STEPS}.0, dens = fract(fogDensity);
-      float flatFog = 1.0 - exp(-dens * dens * vFogRay.w * vFogRay.w);
-      float dist = length(vFogRay.xyz), dy = clamp(vFogRay.y * HF_SCALE, -40.0, 40.0);
+      float flatFog = 1.0 - exp(-dens * dens * ray.w * ray.w);
+      float dist = length(ray.xyz), dy = clamp(ray.y * HF_SCALE, -40.0, 40.0);
       float along = abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy;
       float mist = exp(-max(cameraPosition.y - HF_FLOOR, 0.0) * HF_SCALE) * along;
-      vec2 wp = cameraPosition.xz + vFogRay.xz;
+      vec2 wp = cameraPosition.xz + ray.xz;
       mist *= 1.0 + 0.45 * sin(wp.x * 0.013 + 1.3) * sin(wp.y * 0.011) + 0.25 * sin(wp.x * 0.031 - wp.y * 0.024);   // banks of mist, not an even sheet
       float f = 1.0 - exp(-dens * (dist * (0.095 + 0.38 * mist) + 20.0 * (1.0 - exp(-dist / 90.0))));                   // the last term keeps the soft air inside the forest
       vec3 air = fogColor * mix(vec3(0.90, 0.93, 0.93), vec3(0.90, 0.88, 1.02), smoothstep(150.0, 1500.0, dist));
@@ -53,7 +60,7 @@ ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG
   #ifdef FOG_EXP2
     if (fogDensity < 1.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1.0 - exp(-fogDensity * fogDensity * vFogRay.w * vFogRay.w));
-    else heightFog(gl_FragColor.rgb);
+    else heightFog(gl_FragColor.rgb, vFogRay);
   #else
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogRay.w));
   #endif

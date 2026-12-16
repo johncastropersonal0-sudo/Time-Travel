@@ -110,7 +110,7 @@ export class KoiSchool {
 
   /** advance the school; `dist` = distance from the player to the pond */
   update(dt: number, dist: number): void {
-    this.group.visible = dist < 140;
+    this.group.visible = dist < 75;                    // a fish is under two pixels long in the water beyond that
     if (!this.group.visible) return;
     this.frame++;
     const full = dist < 30;
