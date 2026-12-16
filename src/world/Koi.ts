@@ -39,7 +39,7 @@ export class KoiSchool {
       const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (radius - 1.0);
       this.px[i] = Math.cos(a) * r; this.pz[i] = Math.sin(a) * r;
       const h = rnd() * 6.28; this.spd[i] = 0.35 + rnd() * 0.4; this.vx[i] = Math.sin(h) * this.spd[i]; this.vz[i] = Math.cos(h) * this.spd[i];
-      this.ph[i] = rnd() * 6.28; this.depth[i] = 0.14 + rnd() * 0.22;
+      this.ph[i] = rnd() * 6.28; this.depth[i] = 0.12 + rnd() * 0.10;   // between the surface and the basin floor
     }
     const geo = koiGeometry();
     const rate = new Float32Array(n * 2);
