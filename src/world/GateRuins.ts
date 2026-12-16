@@ -130,7 +130,7 @@ interface Part {
   geo: GeoKey; gate: number; motion: Motion; delay: number;
   rest: THREE.Matrix4; a: THREE.Vector3; b: THREE.Vector3; r: number;         // assembled pose + part axis, gate-local
   pivot: THREE.Vector3; axis: THREE.Vector3; angle: number; move: THREE.Vector3; // final pose about the pivot
-  slot: number; hit: boolean;
+  slot: number; hit: boolean; mesh?: THREE.InstancedMesh;
 }
 interface Gate extends GateSlot { variant: Variant; world: THREE.Matrix4; jitter: number; dur: number; seed: number }
 
@@ -149,7 +149,7 @@ export class GateRuins {
   readonly counts = {} as Record<Variant, number>;
   onImpact?: (x: number, y: number, z: number, size: number) => void;
   private parts: Part[] = [];
-  private meshes = {} as Record<GeoKey, { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh }>;
+  private allMeshes: { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh }[] = [];
   private geos: THREE.BufferGeometry[] = [];
   private fallen = -1;
   private m = new THREE.Matrix4(); private t = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1); private zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -333,31 +333,43 @@ export class GateRuins {
     }
   }
 
+  /** One InstancedMesh per part type and per CHUNK of consecutive gates (gates are numbered along the path), each with a fixed bounding sphere so it is frustum-culled on its own. */
   private makeMeshes(mats: Mats, atlas: THREE.Texture): void {
-    const insMat = inscriptionMaterial(atlas);
+    const insMat = inscriptionMaterial(atlas), CHUNK = 48;
     for (const key of Object.keys(GEO) as GeoKey[]) {
-      const list = this.parts.filter((p) => p.geo === key); if (!list.length) continue;
-      const n = list.length, attr = (f: (g: Gate) => number): THREE.InstancedBufferAttribute => { const a = new Float32Array(n); list.forEach((p, i) => { a[i] = f(this.gates[p.gate]); }); return new THREE.InstancedBufferAttribute(a, 1); };
-      const geo = GEO[key](), mesh = new THREE.InstancedMesh(geo, mats.vermRuin, n); this.geos.push(geo);
-      const set = (g: THREE.BufferGeometry): void => {
-        g.setAttribute('aWeathering', attr((x) => x.seed)); g.setAttribute('aMossFactor', attr((x) => 0.2 + 0.5 * ((x.seed * 7.3) % 1)));
-        g.setAttribute('aEraMask', attr((x) => x.mask | 8)); g.setAttribute('aInscr', attr((x) => Math.floor(((x.seed * 91.7) % 1) * ATLAS_CELLS)));
-      };
-      set(geo); list.forEach((p, i) => { p.slot = i; });
-      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = `gate-${key}`; this.group.add(mesh);
-      const e = (this.meshes[key] = { mesh } as { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh });
-      const ir = INSCR[key], ig = ir && inscr(ir[0], ir[1]);
-      if (ig) { set(ig); this.geos.push(ig); e.ins = new THREE.InstancedMesh(ig, insMat, n); e.ins.frustumCulled = false; e.ins.receiveShadow = true; e.ins.instanceMatrix = mesh.instanceMatrix; this.group.add(e.ins); }
+      const all = this.parts.filter((p) => p.geo === key); if (!all.length) continue;
+      const byChunk = new Map<number, Part[]>();
+      for (const p of all) { const c = Math.floor(p.gate / CHUNK), a = byChunk.get(c); if (a) a.push(p); else byChunk.set(c, [p]); }
+      for (const [ci, list] of byChunk) {
+        const n = list.length, attr = (f: (g: Gate) => number): THREE.InstancedBufferAttribute => { const a = new Float32Array(n); list.forEach((p, i) => { a[i] = f(this.gates[p.gate]); }); return new THREE.InstancedBufferAttribute(a, 1); };
+        const geo = GEO[key](), mesh = new THREE.InstancedMesh(geo, mats.vermRuin, n); this.geos.push(geo);
+        const set = (g: THREE.BufferGeometry): void => {
+          g.setAttribute('aWeathering', attr((x) => x.seed)); g.setAttribute('aMossFactor', attr((x) => 0.2 + 0.5 * ((x.seed * 7.3) % 1)));
+          g.setAttribute('aEraMask', attr((x) => x.mask | 8)); g.setAttribute('aInscr', attr((x) => Math.floor(((x.seed * 91.7) % 1) * ATLAS_CELLS)));
+        };
+        set(geo);
+        // fixed sphere around the chunk's gates, padded for pieces that swing / fall during the timelapse
+        const c = new THREE.Vector3(); for (const p of list) { const g = this.gates[p.gate]; c.x += g.x; c.y += g.y; c.z += g.z; } c.multiplyScalar(1 / n);
+        let r = 0; for (const p of list) { const g = this.gates[p.gate]; r = Math.max(r, Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z)); }
+        mesh.boundingSphere = new THREE.Sphere(c, r + 14);
+        mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = true; mesh.name = `gate-${key}`; this.group.add(mesh);
+        const e = { mesh } as { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh };
+        this.allMeshes.push(e);
+        const ir = INSCR[key], ig = ir && inscr(ir[0], ir[1]);
+        if (ig) { set(ig); this.geos.push(ig); e.ins = new THREE.InstancedMesh(ig, insMat, n); e.ins.boundingSphere = mesh.boundingSphere; e.ins.frustumCulled = true; e.ins.receiveShadow = true; e.ins.instanceMatrix = mesh.instanceMatrix; this.group.add(e.ins); }
+        list.forEach((p, i) => { p.slot = i; p.mesh = mesh; });
+        void ci;
+      }
     }
   }
 
   private write(p: Part, t: number, near: boolean, visible: boolean): void {
-    const e = this.meshes[p.geo];
-    if (!visible) { e.mesh.setMatrixAt(p.slot, this.zero); return; }
+    const mesh = p.mesh!;
+    if (!visible) { mesh.setMatrixAt(p.slot, this.zero); return; }
     this.local(p, t, near, this.m).premultiply(this.gates[p.gate].world).multiply(p.rest);
-    e.mesh.setMatrixAt(p.slot, this.m);
+    mesh.setMatrixAt(p.slot, this.m);
   }
-  private flush(): void { for (const k of Object.keys(this.meshes) as GeoKey[]) this.meshes[k].mesh.instanceMatrix.needsUpdate = true; }
+  private flush(): void { for (const e of this.allMeshes) e.mesh.instanceMatrix.needsUpdate = true; }
 
   /** static pose of an era: assembled (0-2) or ruined (3) */
   settle(era: number): void {

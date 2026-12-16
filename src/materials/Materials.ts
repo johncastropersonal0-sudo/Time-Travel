@@ -34,7 +34,7 @@ export interface Mats {
   wood: THREE.MeshStandardMaterial; roof: THREE.MeshStandardMaterial;
   bronze: THREE.MeshStandardMaterial; straw: THREE.MeshStandardMaterial;
   paper: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
-  trunk: THREE.MeshStandardMaterial; foliage: THREE.MeshStandardMaterial; foliageFar: THREE.MeshStandardMaterial;
+  trunk: THREE.MeshStandardMaterial; trunkFar: THREE.MeshStandardMaterial; foliage: THREE.MeshStandardMaterial; foliageFar: THREE.MeshStandardMaterial;
   fern: THREE.MeshStandardMaterial; shrub: THREE.MeshStandardMaterial;
   grass: THREE.MeshStandardMaterial; moss: THREE.MeshStandardMaterial;
   /** Reclaimed-Future overgrowth layer: same looks, but scaled in/out by the era timelapse (WX_GROW) */
@@ -109,7 +109,8 @@ export async function createMaterials(assets: AssetManager): Promise<Mats> {
   const clothFox = mk({ color: 0xc02a1a, roughness: 0.92, side: THREE.DoubleSide }, null, {}, { worldUV: 1, ownUV: true, instanced: false, moss: 0.3, weather: 0.1, era: E([[1, 1, 1], 1, 0.3, 0], [[0.95, 0.92, 0.9], 1, 0.4, 0.1], [[1, 1, 1], 1, 0.2, 0], [[fade[0], fade[1], fade[2]], 1.1, 2.2, 0.5]) });
   clothFox.normalMap = weaveNormal(); clothFox.normalScale.set(0.8, 0.8); clothFox.sheen = 0.5; clothFox.sheenRoughness = 0.8; clothFox.sheenColor.set(0xff8a70);
   const trunk = mk({ roughness: 1 }, bark, { map: true, normal: 1.4 }, { worldUV: 0.5, instanced: false, moss: 0.4, weather: 0.5, contact: true, wind: true, era: ERA_TREE });
-  const foliageFar = mk({ color: 0xffffff, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide }, forest, { normal: 0.6, rough: false, ao: 0 }, { worldUV: 0.4, instanced: false, moss: 0, weather: 0.35, wind: true, flutter: true, needle: true, era: ERA_TREE });
+  const trunkFar = mk({ roughness: 1 }, bark, { map: true, normal: 1.4 }, { worldUV: 0.5, instanced: false, moss: 0.4, weather: 0.5, contact: true, wind: true, farDim: true, era: ERA_TREE });
+  const foliageFar = mk({ color: 0xffffff, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide }, forest, { normal: 0.6, rough: false, ao: 0 }, { worldUV: 0.4, instanced: false, moss: 0, weather: 0.35, wind: true, flutter: true, needle: true, farDim: true, era: ERA_TREE });
   foliageFar.aoMap = null; foliageFar.map = null; foliageFar.envMapIntensity = 0.3; foliageFar.normalScale.set(0.25, 0.25);
   // ---- undergrowth: alpha-to-coverage cards (soft MSAA-resolved edges), back-lit by the low sun ----
   const vt = buildVegTextures();
@@ -136,7 +137,7 @@ export async function createMaterials(assets: AssetManager): Promise<Mats> {
   const glow = reg(new THREE.MeshStandardMaterial({ color: 0x1a0e04, emissive: 0xffa24a, emissiveIntensity: 1.1, roughness: 0.6 }));
   const basin = reg(new THREE.MeshStandardMaterial({ color: 0x0a1614, roughness: 0.04, metalness: 0.0 }));
   const leaf = reg(new THREE.MeshStandardMaterial({ color: 0xffffff, map: vt.leaf, alphaTest: 0.45, alphaToCoverage: true, roughness: 0.9, side: THREE.DoubleSide }));
-  return { verm, vermI, vermRuin, black, blackI, stone, stoneI, lanternStone, granite: granite_, graniteRuin, clothFox, wood, roof, bronze, straw, paper, cloth, trunk, foliage, foliageFar, fern, shrub, grass, moss, fernG, grassG, mossG, vine, flowerG, glow, basin, leaf, all, leafTex: vt.leaf };
+  return { verm, vermI, vermRuin, black, blackI, stone, stoneI, lanternStone, granite: granite_, graniteRuin, clothFox, wood, roof, bronze, straw, paper, cloth, trunk, trunkFar, foliage, foliageFar, fern, shrub, grass, moss, fernG, grassG, mossG, vine, flowerG, glow, basin, leaf, all, leafTex: vt.leaf };
 }
 
 /** small tileable cloth-weave normal map (over/under threads) */

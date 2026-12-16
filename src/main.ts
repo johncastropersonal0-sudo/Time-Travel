@@ -45,6 +45,7 @@ declare global {
       gateCounts: () => Record<string, number>;
       gateVariants: () => number;
       foxes: () => { x: number; y: number; z: number; yaw: number }[];
+      nearTrees: (x: number, z: number, n?: number) => { x: number; y: number; z: number; d: number }[];
       show: (name: string, on: boolean) => number;
       shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
       quality: (name?: TierName | 'auto') => { tier: TierName; scale: number; why: string };
@@ -57,6 +58,10 @@ declare global {
       settings: (open?: boolean) => SettingsState & { open: boolean };
       halls: () => { x: number; y: number; z: number; yaw: number; sc: number; amt: number }[];
       setPose: (x: number, y: number, z: number, yaw: number, pitch: number) => void;
+      ground: (x: number, z: number) => number;
+      breakdown: (top?: number) => { name: string; tris: number; draws: number }[];
+      placeAt: (x: number, z: number, yaw: number, pitch?: number) => void;
+      sim: (yaw: number, seconds: number, opts?: { sprint?: boolean; jumpEvery?: number; strafe?: number }) => { x: number; y: number; z: number; minClear: number; fell: number; distMoved: number; stuckFrames: number };
       stats: () => Record<string, unknown>;
       setYawPitch: (yaw: number, pitch: number) => void;
       setEra: (era: 'modern' | 'edo' | 'meiji' | 'future' | number) => void;
@@ -325,6 +330,7 @@ async function main(): Promise<void> {
     gateCounts: () => ({ ...world.ruins.counts }),
     gateVariants: () => VARIANTS.length,
     foxes: () => world.kitsune.map((k) => ({ ...k })),
+    nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
     show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { o.visible = on; n++; } }); return n; },
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: tierName, scale: adaptive.scale, why: tierWhy }; },
@@ -336,6 +342,48 @@ async function main(): Promise<void> {
     settings: (open) => { if (open === true) settings.open(); else if (open === false) settings.close(); return { ...settings.state, open: settings.isOpen }; },
     shadowStats: () => ({ renders: shadowRenders, frames: shadowFrames }),
     halls: () => world.interiors.halls.map((h) => ({ x: h.ox, y: h.oy, z: h.oz, yaw: h.yaw, sc: h.sc, amt: h.amt })),
+    ground: (x, z) => world.walkAt(x, z),
+    // what the camera would draw right now, grouped by mesh name (frustum + visibility + layer test): where the triangles / draw calls go
+    breakdown: (top = 25) => {
+      camera.updateMatrixWorld(); const fm = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), fr = new THREE.Frustum().setFromProjectionMatrix(fm);
+      const acc = new Map<string, { tris: number; draws: number }>(), sph = new THREE.Sphere();
+      scene.traverseVisible((o) => {
+        const m = o as THREE.Mesh;
+        if (!(m.isMesh || (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments) || !o.layers.test(camera.layers)) return;
+        const g = m.geometry; if (!g) return;
+        if (m.frustumCulled) {
+          const im = m as THREE.InstancedMesh;
+          if (im.isInstancedMesh) { if (!im.boundingSphere) im.computeBoundingSphere(); sph.copy(im.boundingSphere!).applyMatrix4(m.matrixWorld); }
+          else { if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld); }
+          if (!fr.intersectsSphere(sph)) return;
+        }
+        const inst = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
+        const base = g.index ? g.index.count / 3 : (g.attributes.position?.count ?? 0) / 3;
+        const per = (g as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (g as THREE.InstancedBufferGeometry).instanceCount : inst;
+        const e = acc.get(m.name || o.type) ?? { tris: 0, draws: 0 }; e.tris += base * per; e.draws += 1; acc.set(m.name || o.type, e);
+      });
+      return [...acc.entries()].map(([name, v]) => ({ name, tris: Math.round(v.tris), draws: v.draws })).sort((a, b) => b.tris - a.tris).slice(0, top);
+    },
+    placeAt: (x, z, yaw, pitch = 0) => { controller.teleport(x, z, yaw); controller.pitch = pitch; camera.updateMatrixWorld(); },
+    // deterministic walking test (fixed 60 Hz, no rendering): hold W (+Shift, optional strafe, optional periodic jumps) along `yaw` for `seconds`
+    sim: (yaw, seconds, opts = {}) => {
+      controller.yaw = yaw; controller.pitch = 0;
+      const keys = ['KeyW']; if (opts.sprint) keys.push('ShiftLeft'); if (opts.strafe) keys.push(opts.strafe > 0 ? 'KeyD' : 'KeyA');
+      controller.holdKeys(keys);
+      const x0 = controller.pos.x, z0 = controller.pos.z;
+      let minClear = 1e9, fell = 0, stuck = 0, lx = x0, lz = z0, t = 0, nextJump = opts.jumpEvery ?? 0;
+      for (let i = 0; i < seconds * 60; i++, t += 1 / 60) {
+        if (nextJump > 0 && t >= nextJump) { controller.jump(); nextJump += opts.jumpEvery ?? 0; }
+        controller.update(1 / 60); era.update(1 / 60); world.update(1 / 60, camera.position); sharedUniforms.uTime.value += 1 / 60;
+        const g = world.walkAt(controller.pos.x, controller.pos.z);
+        minClear = Math.min(minClear, controller.eyeY - g);
+        if (controller.pos.y < g - 2) fell++;
+        if (Math.hypot(controller.pos.x - lx, controller.pos.z - lz) < 1e-4) stuck++;
+        lx = controller.pos.x; lz = controller.pos.z;
+      }
+      controller.holdKeys([]);
+      return { x: controller.pos.x, y: controller.pos.y, z: controller.pos.z, minClear, fell, distMoved: Math.hypot(controller.pos.x - x0, controller.pos.z - z0), stuckFrames: stuck };
+    },
     setPose: (x, y, z, yaw, pitch) => { controller.pos.set(x, y, z); controller.yaw = yaw; controller.pitch = pitch; controller.eyeY = y + 1.7; },
     teleport,
     stats: () => ({ torii: world.toriiCount, lanterns: world.lanterns.length, trees: world.forest.trees.length, lod: world.forest.stats(), colliders: world.colliders.count, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
@@ -387,6 +435,7 @@ async function main(): Promise<void> {
     era.update(dt);
     if (weather.update(dt)) rig.reapply();                       // weather modifiers are still easing: re-blend lights, fog and sky
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = '0'; }
+    world.setFuture(era.active ? (era.era === 3 || era.target === 3) : era.era === 3);
     if (era.active && !wasActive) audio.bell(era.dir === 1);     // resonant bell + wind shimmer as a time wave starts
     wasActive = era.active;
     // entering / leaving a hall: smoothly dim the sun, sky and environment and lift exposure (and back out again)
@@ -469,6 +518,7 @@ async function main(): Promise<void> {
     camera.updateMatrixWorld();
     sharedUniforms.uSunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
     sharedUniforms.uSunColor.value.copy(sun.color).multiplyScalar(sun.intensity * 0.55);
+    { const k = Math.min(1, Math.max(0, (sunDir.y - 0.04) / 0.36)); sharedUniforms.uFarDim.value = 0.32 + 0.68 * k * k * (3 - 2 * k); }
     sunNdc.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
     const fwd = camera.getWorldDirection(sunFwd).dot(sunDir);
     rays.uniforms.uSunUV.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);

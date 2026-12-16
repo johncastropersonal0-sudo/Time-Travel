@@ -26,6 +26,8 @@ export const sharedUniforms = {
   uDapple: { value: 0 },
   uCloudTex: { value: null as THREE.Texture | null },
   uDappleTex: { value: null as THREE.Texture | null },
+  /** 1 with the sun high, falling toward ~0.3 as it sets: dims far-LOD trees (see WeatheringOpts.farDim) */
+  uFarDim: { value: 1 },
   /** overgrowth amount per era (src/data/eras.json `decay`, eased): drives how far grow-materials scale up in each era */
   uDecay: { value: new THREE.Vector4(0, 0.04, 0.01, 1) },
 };
@@ -110,6 +112,8 @@ export interface WeatheringOpts {
   ownUV?: boolean;
   /** subsurface-style back-light: sunlight glowing through leaves */
   sss?: number;
+  /** far-LOD trees: outgoing light scaled by uFarDim, so distant trees darken with the low sun like the shaded forest around them (the sun shadow only covers ~38 m) */
+  farDim?: boolean;
   /** shrink instances to nothing between these camera distances (metres) — cheap far-LOD for ground cover */
   fade?: [number, number];
   /** overgrowth layer: scale from the instance origin by the local "future" weight (0 outside the Reclaimed Future era). 'climb' grows upward faster than outward (vines). */
@@ -160,16 +164,17 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   if (o.sss) defines.WX_SSS = o.sss.toFixed(3);
   if (o.crack) defines.WX_CRACK = o.crack.toFixed(3);
   if (o.topple) defines.WX_TOPPLE = 1;
+  if (o.farDim) defines.WX_FARDIM = 1;
   mat.defines = { ...(mat.defines ?? {}), ...defines };
   const u = mkU(o.mask ?? ALL_ERAS);
   eraRegistry.push({ u, params: o.era ?? [IDENT, IDENT, IDENT, IDENT] });
   mat.userData.eraU = u;
-  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|cl2`;
+  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|cl3`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uWetness: sharedUniforms.uWetness, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
-      uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, ...u,
+      uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, ...u,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -305,7 +310,7 @@ varying float vH;
 varying vec3 vLP;
 #endif
 uniform float uWetness; uniform float uTime;
-uniform float uCloud; uniform float uDapple; uniform sampler2D uCloudTex; uniform sampler2D uDappleTex;
+uniform float uCloud; uniform float uDapple; uniform sampler2D uCloudTex; uniform sampler2D uDappleTex; uniform float uFarDim;
 uniform vec3 uSunView; uniform vec3 uSunColor;
 uniform vec3 uTintA; uniform vec3 uTintB; uniform vec4 uParA; uniform vec4 uParB; uniform float uMask;
 #ifdef WX_ERAMASK
@@ -391,7 +396,11 @@ roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0
   totalEmissiveRadiance += diffuseColor.rgb * uSunColor * wxS * wxE * WX_SSS;
 }
 #endif
-`);
+`)
+      .replace('#include <opaque_fragment>', `#ifdef WX_FARDIM
+  outgoingLight *= uFarDim;
+#endif
+#include <opaque_fragment>`);
   };
   mat.needsUpdate = true;
 }

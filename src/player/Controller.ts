@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { BOUNDS, type World } from '../world/World';
+import { BOUNDS, FAR, type World } from '../world/World';
 
 const EYE_STAND = 1.7, EYE_CROUCH = 0.9;
 const PLAYER_R = 0.28;
 const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
 const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
+/** (forward, right) offsets in metres sampled for camera clearance */
+const CLEAR_TAPS: [number, number][] = [[0, 0], [0.35, 0], [0.7, 0], [0.45, 0.4], [0.45, -0.4], [0, 0.45], [0, -0.45], [-0.3, 0]];
 
 /** First-person controller: pointer-lock look, WASD, Shift brisk, C crouch; eye = groundY + 1.7 / 0.9 (damped). */
 export class Controller {
@@ -43,6 +45,9 @@ export class Controller {
     dom.addEventListener('click', () => { if (!this.locked) void this.dom.requestPointerLock(); });
   }
 
+  /** test hook: hold exactly these key codes (e.g. ['KeyW','ShiftLeft']) */
+  holdKeys(codes: string[]): void { this.keys = new Set(codes); }
+
   jump(): void { if (this.grounded && !this.crouch) { this.vy = JUMP_V; this.grounded = false; } }
 
   setStart(x: number, z: number, yaw: number): void { this.startX = x; this.startZ = z; this.startYaw = yaw; this.reset(); }
@@ -71,11 +76,13 @@ export class Controller {
     this.vel.x += (wx - this.vel.x) * a;
     this.vel.y += (wz - this.vel.y) * a;
 
+    if (!this.world.future) this.pullInside();
     const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     const cur = this.pos.y, lim = this.world.maxStep();
     const stuck = this.world.colliders.hit(this.pos.x, this.pos.z, PLAYER_R, cur);
     const ok = (x: number, z: number) => {
-      if (x < BOUNDS.x0 + 44 || x > BOUNDS.x1 - 44 || z < BOUNDS.z0 + 44 || z > BOUNDS.z1 - 44) return false;
+      const inset = this.world.future ? -(FAR - 8) : 44;   // the Reclaimed Future has no wall: you may roam out to its natural barrier (bamboo, rock, fallen cedars)
+      if (x < BOUNDS.x0 + inset || x > BOUNDS.x1 - inset || z < BOUNDS.z0 + inset || z > BOUNDS.z1 - inset) return false;
       if (!stuck && this.world.colliders.hit(x, z, PLAYER_R, cur)) return false;
       return this.world.walkAt(x, z) - cur <= lim;
     };
@@ -98,7 +105,26 @@ export class Controller {
     this.apply();
   }
 
+  /** leaving the Reclaimed Future while standing in its extension: step back inside the authored area (its ground no longer exists) */
+  private pullInside(): void {
+    const m = 44, x = Math.min(Math.max(this.pos.x, BOUNDS.x0 + m), BOUNDS.x1 - m), z = Math.min(Math.max(this.pos.z, BOUNDS.z0 + m), BOUNDS.z1 - m);
+    if (x === this.pos.x && z === this.pos.z) return;
+    this.pos.x = x; this.pos.z = z; this.pos.y = this.world.walkAt(x, z); this.vel.set(0, 0); this.vy = 0; this.grounded = true; this.eyeY = this.pos.y + (this.crouch ? EYE_CROUCH : EYE_STAND);
+  }
+
+  /**
+   * Lowest eye height that keeps the near plane out of the ground: the highest terrain within ~0.6 m around and ahead of the camera (steep
+   * hillsides rise towards the face) plus a margin. It only lifts the camera; it never blocks walking.
+   */
+  private clearance(): number {
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy;
+    let h = -Infinity;
+    for (const [a, b] of CLEAR_TAPS) { const y = this.world.walkAt(this.pos.x + fx * a + rx * b, this.pos.z + fz * a + rz * b); if (y > h) h = y; }
+    return h + 0.34;
+  }
+
   private apply(): void {
+    this.eyeY = Math.max(this.eyeY, this.clearance());
     this.camera.position.set(this.pos.x, this.eyeY, this.pos.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
   }

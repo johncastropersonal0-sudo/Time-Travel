@@ -13,17 +13,84 @@ const LOD_DIST = [26, 85];
 export function setLodScale(k: number): void { LOD_DIST[0] = BASE_LOD[0] * k; LOD_DIST[1] = BASE_LOD[1] * k; }
 const TREE_H = 28;
 
+
+/** trunk radius (matches the tube above) at height y */
+const trunkR = (y: number): number => 0.62 * (1 - Math.min(1, Math.max(0, (y + 0.6) / 26.6)) * 0.82);
+const sstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/**
+ * Smooth flared base: a concave fillet from the trunk (about 2.2 m up) that flattens out tangent to the ground, wider over each root
+ * angle, then a short skirt below the soil line. It merges into the trunk above and into the soil below: no edge, no cone.
+ */
+function baseCollar(angles: number[], radial: number, rings: number): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const H = 2.2;
+  for (let i = 0; i < rings; i++) {
+    const s = (i / (rings - 1)) * 1.14;                       // 0 at the trunk, 1 at the ground contact, >1 the buried skirt
+    const sc = Math.min(1, s), y = s <= 1 ? H * Math.pow(1 - sc, 1.9) : -0.55 * (s - 1) / 0.14;
+    for (let j = 0; j < radial; j++) {
+      const th = (j / radial) * Math.PI * 2;
+      let lobe = 0;
+      for (const a of angles) { let d = Math.abs(((th - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); d = Math.PI - d; lobe = Math.max(lobe, Math.exp(-((d / 0.85) ** 2))); }
+      const A = 0.34 + 0.7 * lobe;                            // how far the fillet reaches out at the ground, in trunk radii
+      const under = s > 1 ? Math.min(1, (s - 1) / 0.14) : 0;     // below the soil the skirt rolls back in, so ground that dips away shows a rounded bulge, never a wall
+      const r = trunkR(Math.max(y, 0)) * (1 + A * sc * sc * (1 - 0.88 * under * under)) - 0.025 * (1 - sstep(0, 0.35, s));
+      pos.push(Math.cos(th) * r, y, Math.sin(th) * r); uv.push(j / radial, s * 0.9);
+    }
+  }
+  for (let i = 0; i < rings - 1; i++) for (let j = 0; j < radial; j++) {
+    const a = i * radial + j, b = i * radial + (j + 1) % radial, c = (i + 1) * radial + j, d = (i + 1) * radial + (j + 1) % radial;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * One buttress root: an oval-section, rounded tube running out from inside the trunk, sloping down into the ground. Cross-section is wider
+ * than tall, shrinking smoothly (cap-shaped) so the far end closes in a round dome far below the soil line. Smooth (welded) normals.
+ */
+function buttressRoot(a: number, len: number, tubular: number, radial: number): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx;
+  for (let i = 0; i <= tubular; i++) {
+    const t = i / tubular;
+    const out = 0.12 + len * t;                                            // horizontal distance from the trunk axis
+    const cy = 0.62 * (1 - t) ** 1.7 - 0.3 * t * t + 0.07 * Math.sin(t * 7 + a * 3) * (1 - t);                          // centreline height: shoulder on the trunk, then into the soil
+    const meander = 0.22 * Math.sin(t * 3.4 + a * 5.0) * t;                     // gentle sideways wander
+    const w = 0.29 * (1 - 0.5 * t) * Math.sqrt(Math.max(0, 1 - t ** 4)) + 0.012;       // half-width: wide shoulder, rounded dome at the end
+    const hgt = w * 0.78;
+    for (let j = 0; j < radial; j++) {
+      const th = (j / radial) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+      const lat = c * w + meander, up = s * hgt;
+      pos.push(dx * out + sx * lat, cy + up, dz * out + sz * lat);
+      uv.push(t * len * 0.3, j / radial);
+    }
+  }
+  for (let i = 0; i < tubular; i++) for (let j = 0; j < radial; j++) {
+    const a0 = i * radial + j, b0 = i * radial + (j + 1) % radial, c0 = (i + 1) * radial + j, d0 = (i + 1) * radial + (j + 1) % radial;
+    idx.push(a0, c0, b0, b0, c0, d0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Unit sugi: trunk (with exposed roots at LOD0) + drooping, noise-displaced foliage tiers. */
 function cedarLOD(level: 0 | 1 | 2): { trunk: THREE.BufferGeometry; foliage: THREE.BufferGeometry } {
   const radial = [12, 8, 5][level], tub = [10, 5, 2][level];
   const bend = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.6, 0), new THREE.Vector3(0.12, 8, 0.05), new THREE.Vector3(-0.1, 18, 0.1), new THREE.Vector3(0.05, 26, 0)]);
-  const parts: THREE.BufferGeometry[] = [taperedTube(bend, tub, radial, (t) => 0.62 * (1 - t * 0.82) + (t < 0.08 ? 0.3 * (1 - t / 0.08) : 0), false)];
+  const parts: THREE.BufferGeometry[] = [taperedTube(bend, tub, radial, (t) => 0.62 * (1 - t * 0.82), false)];
+  // Base: a smooth swelling collar with a lobe above every root, so the trunk grows into its roots; roots are rounded, oval-section
+  // buttresses that dip under the soil (their tips are buried, never a visible point).
+  const nRoots = 6, angles: number[] = [];
+  for (let i = 0; i < nRoots; i++) angles.push((i / nRoots) * Math.PI * 2 + hash2(i, 3) * 0.6);
+  if (level < 2) parts.push(baseCollar(angles, level === 0 ? 28 : 12, level === 0 ? 14 : 7));
   if (level === 0) {
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + hash2(i, 3) * 0.6, len = 1.5 + hash2(i, 9) * 1.2;
-      const root = new THREE.CatmullRomCurve3([new THREE.Vector3(Math.cos(a) * 0.3, 0.9, Math.sin(a) * 0.3), new THREE.Vector3(Math.cos(a) * len * 0.5, 0.35, Math.sin(a) * len * 0.5), new THREE.Vector3(Math.cos(a) * len, -0.25, Math.sin(a) * len)]);
-      parts.push(taperedTube(root, 8, 6, (t) => 0.2 * (1 - t) + 0.04));
-    }
+    angles.forEach((a, i) => parts.push(buttressRoot(a, 1.7 + hash2(i, 9) * 1.3, 12, 10)));
   }
   if (level !== 2) return leafy(level, parts);
   const trunk = mergeGeometries(parts.map((g) => stripToBasic(g)), false)!;
@@ -132,7 +199,7 @@ export class Forest {
     ([0, 1, 2] as const).forEach((lv) => {
       const { trunk, foliage } = cedarLOD(lv);
       this.geos.push(trunk, foliage);
-      const tm = new THREE.InstancedMesh(trunk, mats.trunk, cap), fm = new THREE.InstancedMesh(foliage, lv === 2 ? mats.foliageFar : mats.foliage, cap);
+      const tm = new THREE.InstancedMesh(trunk, lv === 2 ? mats.trunkFar : mats.trunk, cap), fm = new THREE.InstancedMesh(foliage, lv === 2 ? mats.foliageFar : mats.foliage, cap);
       for (const m of [tm, fm]) {
         m.count = 0; m.frustumCulled = false; m.receiveShadow = true;
         m.castShadow = lv === 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
