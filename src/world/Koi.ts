@@ -8,7 +8,7 @@ import type { KoiObstacle } from './Garden';
  * A school of koi (<= 24) as ONE InstancedMesh. Body (a lathe-sculpted spindle), forked tail and pectoral fins are one
  * geometry; the swim undulation of the body, the tail sweep and the pectoral-fin flapping run entirely in the vertex
  * shader (per-instance phase / swim rate). CPU work is just boid-style steering per fish: wander + separation from the
- * others + avoidance of the stone ridge, islets and bridge piers + a soft pond-edge wall. Fish within 30 m of the player
+ * others + avoidance of the stone ridge and islets + a soft pond-edge wall. Fish within 30 m of the player
  * step at the full frame rate; farther fish step at ~15 Hz, staggered so they never all update on the same frame.
  */
 export const MAX_KOI = 24;
@@ -90,7 +90,7 @@ export class KoiSchool {
       const dx = x - this.px[j], dz = z - this.pz[j], d2 = dx * dx + dz * dz;
       if (d2 < 1.0 && d2 > 1e-4) { const d = Math.sqrt(d2), k = (1 - d) * 1.6 / d; ax += dx * k; az += dz * k; }
     }
-    // obstacle avoidance: ridge samples, islets, bridge piers
+    // obstacle avoidance: ridge samples, islets
     for (const o of this.obstacles) {
       const dx = x - o.x, dz = z - o.z, rr = o.r + 0.55, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr && d2 > 1e-4) { const d = Math.sqrt(d2), k = ((rr - d) / rr) * 2.4 / d; ax += dx * k; az += dz * k; }

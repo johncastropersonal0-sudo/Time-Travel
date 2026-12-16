@@ -9,7 +9,7 @@ import { Water } from './Water';
 /**
  * The fictional Zen sanctuary garden beside the Honden rise (FICTIONAL, see WORLD_NOTES.md): a walled courtyard with
  * a raised yin-yang koi pond (two halves of different depth, a stone S-ridge between them and a stone islet in each
- * "eye"), a stone taiko-bashi arch you can walk across, a karesansui raked-gravel bed with rocks, five maples, lily pads
+ * "eye"), a karesansui raked-gravel bed with rocks, five maples, lily pads
  * and lotus, and stepping stones from the gate. Everything is built in garden-local coordinates (origin = pond.xy at ground
  * level, +z toward the main path) and the group is rotated into place.
  */
@@ -26,7 +26,6 @@ export interface GardenHost {
 const PC = new THREE.Vector2(0, -1.5);     // pond centre (local)
 const R = 5.5;                              // pond radius
 const WATER_Y = 0.30, CURB_Y = 0.42;
-const BRIDGE = { L: 7.7, W: 0.95, H: 1.7 };
 
 export interface KoiObstacle { x: number; z: number; r: number }
 
@@ -52,7 +51,7 @@ export class Garden {
     this.water.mesh.position.set(PC.x, WATER_Y, PC.y);
     this.group.add(this.water.mesh);
     const wp = this.toWorld(PC.x, PC.y); this.pondCenter.set(wp.x, host.pond.y + WATER_Y, wp.z);
-    this.buildWalls(); this.buildPond(); this.buildBridge(); this.buildGravel(); this.buildMaples(); this.buildLilies(); this.buildStones();
+    this.buildWalls(); this.buildPond(); this.buildGravel(); this.buildMaples(); this.buildLilies(); this.buildStones();
     this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m !== this.water.mesh) { m.castShadow = true; m.receiveShadow = true; } });
     this.water.mesh.castShadow = false;
     this.group.updateMatrixWorld(true);
@@ -126,45 +125,6 @@ export class Garden {
     }
     // water surface was added in the constructor
     this.water.material.needsUpdate = true;
-  }
-
-  // ---------------- stone taiko-bashi ----------------
-  private deckY = (u: number): number => BRIDGE.H * (1 - (u / BRIDGE.L) ** 2);
-  private buildBridge(): void {
-    const { L, W } = BRIDGE, st = this.host.mats.stone;
-    const N = 44, top: THREE.Vector2[] = [], bot: THREE.Vector2[] = [];
-    for (let i = 0; i <= N; i++) { const u = -L + (2 * L * i) / N; top.push(new THREE.Vector2(u, this.deckY(u))); bot.push(new THREE.Vector2(u, this.deckY(u) - 0.4 + 0.25 * (u / L) ** 2)); }
-    const shape = new THREE.Shape(); shape.moveTo(top[0].x, top[0].y); for (const p of top) shape.lineTo(p.x, p.y); for (let i = N; i >= 0; i--) shape.lineTo(bot[i].x, bot[i].y); shape.closePath();
-    const slab = new THREE.ExtrudeGeometry(shape, { depth: W * 2, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, steps: 1 });
-    slab.translate(0, 0, -W);
-    const deck = new THREE.Mesh(slab, st); deck.position.set(PC.x, 0, PC.y); deck.name = 'taiko-bashi'; this.group.add(deck);
-    // low parapets following the arch
-    for (const sv of [-1, 1]) {
-      const sh = new THREE.Shape(); const up: THREE.Vector2[] = [];
-      for (let i = 0; i <= N; i++) { const u = -L + 0.4 + ((2 * L - 0.8) * i) / N; up.push(new THREE.Vector2(u, this.deckY(u))); }
-      sh.moveTo(up[0].x, up[0].y); for (const p of up) sh.lineTo(p.x, p.y + 0.36); for (let i = N; i >= 0; i--) sh.lineTo(up[i].x, up[i].y); sh.closePath();
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
-      const m = new THREE.Mesh(g, st); m.position.set(PC.x, 0, PC.y + sv * (W - 0.11) - 0.11); m.name = 'taiko-parapet'; this.group.add(m);
-      const w = this.toWorld(PC.x, PC.y + sv * (W - 0.11));
-      this.host.colliders.addObb(w.x, w.z, L - 0.4, 0.13, this.rot);
-    }
-    // giboshi end posts and two piers in the water
-    for (const su of [-1, 1]) for (const sv of [-1, 1]) {
-      const post = this.box(0.34, 0.72, 0.34, st, PC.x + su * L, 0.36, PC.y + sv * (W + 0.05), 0, 'taiko-post');
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), st); ball.position.set(post.position.x, 0.8, post.position.z); ball.name = 'taiko-post-top'; this.group.add(ball);
-    }
-    for (const su of [-1, 1]) for (const sv of [-1, 1]) {
-      const u = su * 2.9, h = this.deckY(u) - 0.35;
-      const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, h, 14), st); pier.position.set(PC.x + u, h / 2 + 0.03, PC.y + sv * (W - 0.25)); pier.name = 'taiko-pier'; this.group.add(pier);
-      this.obstacles.push({ x: u, z: sv * (W - 0.25), r: 0.4 });
-    }
-    // you can walk across: the deck height as a walkable surface (world space)
-    const y0 = this.host.pond.y;
-    this.host.addWalker((x, z) => {
-      const l = this.toLocal(x, z), u = l.x - PC.x, v = l.z - PC.y;
-      if (Math.abs(u) >= L || Math.abs(v) >= W - 0.12) return -Infinity;
-      return y0 + this.deckY(u);
-    });
   }
 
   // ---------------- karesansui raked gravel ----------------

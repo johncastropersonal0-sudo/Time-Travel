@@ -15,7 +15,7 @@ Evidence levels: **[V]** verified architectural/historical convention · **[U]**
 | Ishidōrō, Kitsune (jewel / key / scroll / sheaf), omokaru-ishi | [V] iconography; [U] exact forms | Fox is a lathe/spline sculpt, not scanned. |
 | Senbon Torii density (≈530 instances: 0.95 m spacing in the tunnel, 1.3 m on the climb to Yotsutsuji, 2.8 m above it) | [U] | The shrine is usually quoted at "over 10,000" gates along a ~4 km route; sources give estimates, not an exact count (a web search found no verified total), and describe two dense parallel rows at the start that thin out higher up. This route is a ~930 m compression, so the spacing and the thinning pattern are matched, not the headline total. The parallel second lane is not built. |
 | Path layout, landmark order, elevation (~240 m summit) | [U]/[F] | One persistent centreline; geography is compressed and re-ordered, not survey-accurate. |
-| Zen koi garden (walled courtyard, yin-yang pond, stone taiko-bashi, karesansui, maples) | [F] | Fictional; not at the real shrine and not historically documented. Koi, birds and butterflies are decoration. |
+| Zen koi garden (walled courtyard, yin-yang pond, karesansui, maples) | [F] | Fictional; not at the real shrine and not historically documented. Koi, birds and butterflies are decoration. |
 
 Later eras (Edo, Meiji), skyline, weather, water and wildlife are not yet built.
 
@@ -49,6 +49,6 @@ Later eras (Edo, Meiji), skyline, weather, water and wildlife are not yet built.
 - Distant backgrounds are silhouette strips: Edo machiya and temple roofs, Meiji brick and chimneys, a Modern Kyoto skyline, and vine-covered ruined towers in 2126. They are illustrative, not mapped.
 
 ## Garden, weather, wildlife and audio (Milestone 4)
-- **[F] Fictional:** the Zen sanctuary garden (`src/world/Garden.ts`): the raised yin-yang pond, its S-ridge and islets, the stone arched bridge, karesansui bed, maples, lily pads and lotus. A taiko-bashi is normally a steep *wooden* arch; the stone version here is a design choice. Karesansui and yin-yang ponds are real Japanese garden ideas, but this layout is invented.
+- **[F] Fictional:** the Zen sanctuary garden (`src/world/Garden.ts`): the raised yin-yang pond, its S-ridge and islets, karesansui bed, maples, lily pads and lotus. A taiko-bashi is normally a steep *wooden* arch; the stone version here is a design choice. Karesansui and yin-yang ponds are real Japanese garden ideas, but this layout is invented.
 - **[F] Fictional:** the weather cycle (overcast, morning, golden hour, sunset, twilight, rain) is applied on top of every era, including Edo, Meiji and the future. Colour temperatures in the labels (6200 K, 3600 K, 12000 K, 2200 K lantern glow) are artistic targets, not photometric measurements.
 - **[U] Uncertain:** crows and songbirds, butterflies and koi are generic; no species-level accuracy is claimed. Procedural audio (wind, water, rain, hyoshigi clappers, footsteps, bell) is synthesised, not recorded.

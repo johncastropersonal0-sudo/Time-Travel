@@ -141,7 +141,7 @@ export class World {
   readonly floors: { cx: number; cz: number; c: number; s: number; hx: number; hz: number; y: number }[] = [];
   /** interior rooms: used to dim the light smoothly while the player is inside */
   readonly rooms: { cx: number; cz: number; c: number; s: number; hx: number; hz: number }[] = [];
-  /** extra walkable surfaces that are not terrain or boxes (the garden's arched bridge): world (x, z) -> height, or -Infinity where not applicable */
+  /** extra walkable surfaces that are not terrain or boxes: world (x, z) -> height, or -Infinity where not applicable */
   readonly walkers: ((x: number, z: number) => number)[] = [];
   garden!: Garden;
   addFloor(cx: number, cz: number, hx: number, hz: number, yaw: number, y: number): void { this.floors.push({ cx, cz, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz, y }); }
@@ -375,7 +375,7 @@ export class World {
     const blobs = new ContactBlobs((x, z) => this.groundAt(x, z));
     blobs.build(this.kitsune.map((k) => ({ x: k.x, z: k.z, y: k.y })), spots.map((l) => ({ x: l.x, z: l.z, y: l.y })), this.lamps.map((l) => ({ x: l.x, z: l.z, mask: 9 })), pillars);
     this.group.add(blobs.group); this.disposables.push(blobs);
-    // Zen koi garden (fictional): walled courtyard, yin-yang pond, stone bridge you can cross, raked gravel, maples
+    // Zen koi garden (fictional): walled courtyard, yin-yang pond, raked gravel, maples
     const koi = this.landmarks.find((l) => l.id === 'koi')!;
     this.garden = new Garden({ pond: this.pond, yaw: koi.yaw, groundAt: (x, z) => this.groundAt(x, z), colliders: this.colliders, mats: m, addWalker: (f) => this.walkers.push(f) });
     this.group.add(this.garden.group); this.disposables.push(this.garden);

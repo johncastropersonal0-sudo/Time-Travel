@@ -153,7 +153,7 @@ vec3 bfPath(float t, float s){ return vec3(sin(t * 0.9 + s) * 4.5 + sin(t * 2.3 
     const c: number[][] = [], now: number[][] = [];
     const A = this.flyAttrs, T = sharedUniforms.uTime.value as number;
     const path = (t: number, s: number): number[] => [Math.sin(t * 0.9 + s) * 4.5 + Math.sin(t * 2.3 + s * 2) * 1.2, 1.5 + Math.sin(t * 0.7 + s * 3) * 0.8 + Math.sin(t * 3.1 + s) * 0.22, Math.cos(t * 0.8 + s * 2) * 4.5 + Math.cos(t * 2.1 + s) * 1.0];
-    for (let i = 0; i < 6 && A; i++) {
+    for (let i = 0; i < 12 && A; i++) {
       c.push([A.ctr[i * 3], A.ctr[i * 3 + 1], A.ctr[i * 3 + 2]]);
       const st = A.beh[i * 4 + 3], spd = st < 0.5 ? 1.05 : st < 1.5 ? 0.78 : st < 2.5 ? 0.5 : 0.42, rad = st < 0.5 ? 0.85 : st < 1.5 ? 1.45 : st < 2.5 ? 0.3 : 1.8;
       const tt = T * (0.55 + A.ph[i * 2 + 1] * 0.5) * spd + A.ph[i * 2] * 10, sd = A.ph[i * 2], q = path(tt, sd);
@@ -225,7 +225,7 @@ vec3 bfVat(float row){ float x = mod(aVid, uVW); float y = row * uVR + floor(aVi
   } else if (st > 1.5) cyc = fract(cyc + 0.08 * sin(uTime * 2.3 + aB.x * 4.0));  // hoverer: rapid, slightly uneven beat
   float clipBase = fract(aB.x * 7.31) > 0.5 ? uFrames : 0.0;                    // each butterfly plays one of the two baked wing clips
   float fu = cyc * uFrames, f0 = floor(fu), fr = fu - f0;
-  vec3 lp = mix(bfVat(clipBase + mod(f0, uFrames)), bfVat(clipBase + mod(f0 + 1.0, uFrames)), fr) * (0.85 + aB.y * 0.45);
+  vec3 lp = mix(bfVat(clipBase + mod(f0, uFrames)), bfVat(clipBase + mod(f0 + 1.0, uFrames)), fr) * (0.85 + aB.y * 0.45) * 1.7;
   vec3 base = aCtr + p0;
   if (uPin.w > 0.5) { float id = float(gl_InstanceID); base = uPin.xyz + vec3((mod(id, 6.0) - 2.5) * 0.5, floor(id / 6.0) * 0.4, 0.0); f = vec3(0.0, 0.0, 1.0); r = vec3(1.0, 0.0, 0.0); }
   transformed = base + (r * lp.x + vec3(0.0, lp.y, 0.0) + f * lp.z) * uAmt;
@@ -235,7 +235,7 @@ vec3 bfVat(float row){ float x = mod(aVid, uVW); float y = row * uVR + floor(aVi
 #ifdef USE_MAP
   if (diffuseColor.g - max(diffuseColor.r, diffuseColor.b) > 0.16) discard;      // the wing photos were shot on a green screen
 #endif
-  diffuseColor.rgb *= 0.38 + 0.62 * uFarDim;`);
+  diffuseColor.rgb *= (0.78 + 0.22 * uFarDim) * 1.18;`);
       };
       const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.name = `monarch-${part.name}`; mesh.visible = this.flyShown > 0.01;
       meshes.push(mesh);

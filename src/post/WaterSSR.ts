@@ -5,7 +5,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
  * Screen-space reflections for the pond. A real ray march against the scene depth buffer (supplied by the AO pass, which
  * already renders the opaque scene with a depth texture), not a fake:
  *  1. for every pixel the camera ray is intersected analytically with the water plane (inside the pond circle); pixels
- *     whose scene depth is nearer than the water (bridge, curb, fish-keepers' rocks...) are skipped;
+ *     whose scene depth is nearer than the water (curb, islets, rocks...) are skipped;
  *  2. the water normal comes from the same sine-wave gradients as the water shader (wind ripples);
  *  3. the mirrored ray is marched in view space for 32 steps (growing step length, ~130 m reach) and refined by 4 bisection
  *     steps; a hit needs the ray to pass behind the depth buffer by less than a thickness that grows with distance;

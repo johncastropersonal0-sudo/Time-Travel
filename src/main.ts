@@ -192,7 +192,9 @@ async function main(): Promise<void> {
   const hy = (x: number, z: number): number => world.groundAt(x, z);
   const lm = (id: string): Landmark => world.landmarks.find((l) => l.id === id)!;
   const birdCenters = ['senbon', 'yotsutsuji', 'okusha', 'summit', 'honden'].map((id) => new THREE.Vector3(lm(id).x, hy(lm(id).x, lm(id).z) + 60, lm(id).z));
-  const flyCenters = [...garden.mapleCenters.map((c) => new THREE.Vector3(c.x, garden.pondCenter.y - 0.3, c.z)), new THREE.Vector3(garden.pondCenter.x, garden.pondCenter.y - 0.3, garden.pondCenter.z)];
+  const flyCenters = [...garden.mapleCenters.map((c) => new THREE.Vector3(c.x, garden.pondCenter.y - 0.3, c.z)), new THREE.Vector3(garden.pondCenter.x, garden.pondCenter.y - 0.3, garden.pondCenter.z),
+    // also drift along the climb so they are seen on the path, not only in the garden
+    ...['entrance', 'honden', 'senbon', 'okusha', 'yotsutsuji', 'summit'].map((id) => new THREE.Vector3(lm(id).x, hy(lm(id).x, lm(id).z) + 1.1, lm(id).z))];
   const wildlife = new Wildlife(birdCenters, flyCenters);
   scene.add(wildlife.group);
   const refl = new PlanarReflection(innerWidth * pr, innerHeight * pr);
