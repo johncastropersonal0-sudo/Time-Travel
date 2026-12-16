@@ -57,6 +57,7 @@ declare global {
       garden: () => { x: number; y: number; z: number; r: number; rot: number; koi: number; walkY: number };
       audio: () => { started: boolean; running: boolean; muted: boolean };
       wildlife: () => { birds: number; butterflies: number; koi: number };
+      koiProbe: (i: number) => number[];
       settings: (open?: boolean) => SettingsState & { open: boolean };
       halls: () => { x: number; y: number; z: number; yaw: number; sc: number; amt: number }[];
       setPose: (x: number, y: number, z: number, yaw: number, pitch: number) => void;
@@ -188,7 +189,7 @@ async function main(): Promise<void> {
   scene.add(weather.streaks.mesh);
   const garden = world.garden, water = garden.water;
   const koi = new KoiSchool(garden.pondLocal, garden.pondRadius, garden.waterY, garden.obstacles, 18);
-  garden.group.add(koi.mesh);
+  garden.group.add(koi.group);
   const hy = (x: number, z: number): number => world.groundAt(x, z);
   const lm = (id: string): Landmark => world.landmarks.find((l) => l.id === id)!;
   const birdCenters = ['senbon', 'yotsutsuji', 'okusha', 'summit', 'honden'].map((id) => new THREE.Vector3(lm(id).x, hy(lm(id).x, lm(id).z) + 60, lm(id).z));
@@ -344,7 +345,8 @@ async function main(): Promise<void> {
     reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); reflAuto = true; } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },
     audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted }),
-    wildlife: () => ({ birds: wildlife.birdCount(), butterflies: wildlife.butterflyCount(), koi: koi.mesh.count }),
+    koiProbe: (i: number) => koi.probe(i),
+    wildlife: () => ({ birds: wildlife.birdCount(), butterflies: wildlife.butterflyCount(), koi: koi.count }),
     settings: (open) => { if (open === true) settings.open(); else if (open === false) settings.close(); return { ...settings.state, open: settings.isOpen }; },
     shadowStats: () => ({ renders: shadowRenders, frames: shadowFrames }),
     halls: () => world.interiors.halls.map((h) => ({ x: h.ox, y: h.oy, z: h.oz, yaw: h.yaw, sc: h.sc, amt: h.amt })),
@@ -609,6 +611,8 @@ async function main(): Promise<void> {
   // pre-compile every shader variant (all four eras, rain, wildlife) into the composer's target format, so the first time travel or first rain does not hitch
   // the rigged monarch replaces the built-in butterfly (kept if the files are missing)
   try { await wildlife.loadModel(import.meta.env.BASE_URL + 'models/butterfly/'); } catch (err) { console.info('butterfly model not loaded, using the built-in one:', err); }
+  // the sculpted koi replace the built-in fish (kept if the files are missing)
+  try { await koi.loadModel(import.meta.env.BASE_URL + 'models/koi/'); } catch (err) { console.info('koi model not loaded, using the built-in fish:', err); }
   setLoad(92, 'Compiling shaders…');
   try {
     weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
@@ -620,7 +624,7 @@ async function main(): Promise<void> {
   // objects that appear in the pond's planar reflection (reflection layer 1): everything solid except ground cover, the water itself, fish and wildlife
   scene.traverse((o) => {
     const m = o as THREE.InstancedMesh;
-    if (!m.isMesh || m === water.mesh || m === koi.mesh || m === leafFall.mesh || o.parent === wildlife.group) return;
+    if (!m.isMesh || m === water.mesh || o.parent === koi.group || m === leafFall.mesh || o.parent === wildlife.group) return;
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });

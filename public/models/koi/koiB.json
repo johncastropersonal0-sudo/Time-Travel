@@ -1,0 +1,21 @@
+{
+ "verts": 2117,
+ "indices": 11340,
+ "bbox": [
+  [
+   -0.167,
+   -0.157,
+   -0.507
+  ],
+  [
+   0.132,
+   0.177,
+   0.273
+  ]
+ ],
+ "maps": {
+  "color": "koi_col.jpg",
+  "opacity": "koi_opc.jpg"
+ },
+ "note": "head +z, up +y, metres; layout: pos f32x3, normal f32x3, uv f32x2, pectoralFlag f32, index u16"
+}
