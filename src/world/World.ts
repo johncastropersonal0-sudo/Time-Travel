@@ -245,7 +245,10 @@ export class World {
         for (const side of [-1, 1]) if (mask & 7) pillars.push({ x: f.x + f.rx * side * 1.45, z: f.z + f.rz * side * 1.45, y, yaw, mask: mask & 7 });
       }
     };
-    lay('senbon', 1.36, 0.3); lay('mid-stairs', 5.5, 1.2); lay('upper-stairs', 7.5, 1.6); lay('honden-rise', 6, 0.5);
+    // Real-life layout: the Senbon tunnels are packed about one gate per metre (kasagi depth 0.44 m), the climb to Yotsutsuji stays densely gated,
+    // and the gates thin out above it. (Fushimi Inari is usually quoted at "over 10,000" gates along roughly 4 km; this route is a ~930 m compression,
+    // so the spacing, not the headline total, is what matches. See WORLD_NOTES.md.)
+    lay('senbon', 0.95, 0.12); lay('mid-stairs', 1.3, 0.2); lay('upper-stairs', 2.8, 0.5); lay('honden-rise', 1.7, 0.2);
     const atlas = makeInscriptionAtlas();
     // Reclaimed Future condition of every gate (13 variants, src/data/gates.json); whole ones go back to the plain set
     const intact: GateSlot[] = [];
