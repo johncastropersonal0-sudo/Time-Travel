@@ -383,7 +383,7 @@ export class World {
     const koi = this.landmarks.find((l) => l.id === 'koi')!;
     this.garden = new Garden({ pond: this.pond, yaw: koi.yaw, groundAt: (x, z) => this.groundAt(x, z), colliders: this.colliders, mats: m, addWalker: (f) => this.walkers.push(f) });
     this.group.add(this.garden.group); this.disposables.push(this.garden);
-    // teleport / landmark: just inside the garden gate, looking across the pond (not in the middle of it)
+    // landmark: just inside the garden gate, looking across the pond (not in the middle of it)
     const gp = this.garden.toWorld(0, 8.6); koi.x = gp.x; koi.z = gp.z; koi.yaw = this.garden.rot;
   }
 
