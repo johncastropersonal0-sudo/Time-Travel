@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GeoBuilder } from '../core/Geo';
 import type { Mats } from '../materials/Materials';
-import { patchEraOnly } from '../materials/Weathering';
+import { PART } from '../materials/GateBuild';
+import { gateShadowMaterial, patchGatePresence } from '../materials/Weathering';
 import type { GateRuins } from './GateRuins';
+import { GateBuildFX, type GateSpot } from './GateBuildFX';
 
 export interface ToriiParts { red: THREE.BufferGeometry; black: THREE.BufferGeometry; inscr: THREE.BufferGeometry | null }
 
@@ -10,47 +13,45 @@ export interface ToriiParts { red: THREE.BufferGeometry; black: THREE.BufferGeom
  * Myōjin torii. Unit u=1 is the Senbon size (pillar centres ±1.45 m, nuki underside 3.3 m so even the
  * 0.97x height variant keeps >= 3.2 m clearance; inner width >= 2.5 m). u scales the Ōtorii.
  * Local axes: x across, y up, z along the path (+z = uphill-facing reverse side, carries the inscription).
+ * Every vertex carries `aPart`, the building step it belongs to (materials/GateBuild.ts).
  */
-export function buildToriiParts(u = 1, withInscr = true, variant: 'normal' | 'fractured' = 'normal'): ToriiParts {
+export function buildToriiParts(u = 1, withInscr = true): ToriiParts {
   const half = 1.45 * u, rb = 0.15 * u, rt = 0.133 * u, H = 3.94 * u;
   const tilt = Math.atan(0.067 / 3.94); // ~1° kōbai (inward lean)
   const tan = Math.tan(tilt);
   const axisX = (y: number) => half - y * tan;
   const rAt = (y: number) => rb + (rt - rb) * ((y + 0.15 * u) / (H + 0.15 * u));
   const red = new GeoBuilder(), black = new GeoBuilder(), ins = new GeoBuilder();
-  const ru = new GeoBuilder(), bu = new GeoBuilder(); // upper structure (wedges, nuki, strut, shimaki, kasagi): rotated as one piece in the fractured variant
-  const fractured = variant === 'fractured';
 
   for (const sg of [-1, 1]) {
     const y0 = -0.15 * u; // buried below the stone so nothing floats
-    const Hs = fractured && sg > 0 ? 1.7 * u : H;                    // fractured: right pillar snapped off at 1.7 m
-    const len = (Hs - y0) / Math.cos(tilt), cy = (Hs + y0) / 2;
-    red.add('m', new THREE.CylinderGeometry(fractured && sg > 0 ? rAt(Hs) : rt, rb, len, 12, 1), [sg * axisX(cy), cy, 0], [0, 0, sg * tilt]);
+    const len = (H - y0) / Math.cos(tilt), cy = (H + y0) / 2;
+    red.add('pillar', new THREE.CylinderGeometry(rt, rb, len, 12, 1), [sg * axisX(cy), cy, 0], [0, 0, sg * tilt]);
     // nemaki: black lacquered base, bottom 0.45 m (scaled)
     const nh = 0.45 * u - y0, ny = y0 + nh / 2;
-    black.add('m', new THREE.CylinderGeometry(rAt(0.45 * u) * 1.05, rAt(y0) * 1.06, nh / Math.cos(tilt), 12, 1), [sg * axisX(ny), ny, 0], [0, 0, sg * tilt]);
+    black.add('pillar', new THREE.CylinderGeometry(rAt(0.45 * u) * 1.05, rAt(y0) * 1.06, nh / Math.cos(tilt), 12, 1), [sg * axisX(ny), ny, 0], [0, 0, sg * tilt]);
     // kusabi wedge on the pillar's outer side, in line with the nuki
     const wy = 3.4 * u, wx = axisX(wy) + rAt(wy) + 0.09 * u;
     const sh = new THREE.Shape();
     sh.moveTo(-0.09 * u, -0.13 * u); sh.lineTo(0.1 * u, -0.085 * u); sh.lineTo(0.1 * u, 0.085 * u); sh.lineTo(-0.09 * u, 0.13 * u); sh.closePath();
     const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.2 * u, bevelEnabled: true, bevelSize: 0.008 * u, bevelThickness: 0.008 * u, bevelSegments: 1 });
     wg.translate(0, 0, -0.1 * u);
-    bu.add('m', wg, [sg * wx, wy, 0], [0, sg < 0 ? Math.PI : 0, 0]);
+    black.add('nuki', wg, [sg * wx, wy, 0], [0, sg < 0 ? Math.PI : 0, 0]);
     if (withInscr) {
       const yc = 1.7 * u;
       const patch = new THREE.CylinderGeometry(rAt(2.7 * u) + 0.004 * u, rAt(0.7 * u) + 0.004 * u, 2.0 * u, 8, 1, true, -0.62, 1.24);
-      ins.add('m', patch, [sg * axisX(yc), yc, 0], [0, 0, sg * tilt]);
+      ins.add('pillar', patch, [sg * axisX(yc), yc, 0], [0, 0, sg * tilt]);
     }
   }
   // nuki tie beam, protruding past both pillars
   const nL = 2 * (axisX(3.4 * u) + rb + 0.55 * u);
-  ru.box('m', nL, 0.2 * u, 0.24 * u, [0, 3.4 * u, 0], [0, 0, 0], 0.012 * u);
+  red.box('nuki', nL, 0.2 * u, 0.24 * u, [0, 3.4 * u, 0], [0, 0, 0], 0.012 * u);
   // gakuzuka strut + black plaque
-  ru.box('m', 0.16 * u, 0.3 * u, 0.2 * u, [0, 3.65 * u, 0], [0, 0, 0], 0.01 * u);
-  bu.box('m', 0.34 * u, 0.3 * u, 0.04 * u, [0, 3.65 * u, 0.12 * u], [0, 0, 0], 0.008 * u);
-  bu.box('m', 0.34 * u, 0.3 * u, 0.04 * u, [0, 3.65 * u, -0.12 * u], [0, 0, 0], 0.008 * u);
+  red.box('shimaki', 0.16 * u, 0.3 * u, 0.2 * u, [0, 3.65 * u, 0], [0, 0, 0], 0.01 * u);
+  black.box('shimaki', 0.34 * u, 0.3 * u, 0.04 * u, [0, 3.65 * u, 0.12 * u], [0, 0, 0], 0.008 * u);
+  black.box('shimaki', 0.34 * u, 0.3 * u, 0.04 * u, [0, 3.65 * u, -0.12 * u], [0, 0, 0], 0.008 * u);
   // shimaki
-  ru.box('m', 2 * axisX(3.87 * u) + 1.4 * u, 0.14 * u, 0.27 * u, [0, 3.87 * u, 0], [0, 0, 0], 0.012 * u);
+  red.box('shimaki', 2 * axisX(3.87 * u) + 1.4 * u, 0.14 * u, 0.27 * u, [0, 3.87 * u, 0], [0, 0, 0], 0.012 * u);
   // kasagi: curved-up lintel, extruded silhouette with bevel; black end caps
   const Lh = half + 1.0 * u, y0 = 3.94 * u;
   const lift = (x: number) => 0.34 * u * Math.pow(Math.abs(x) / Lh, 2.2);
@@ -64,23 +65,14 @@ export function buildToriiParts(u = 1, withInscr = true, variant: 'normal' | 'fr
     g.translate(0, 0, -depth / 2);
     return g;
   };
-  ru.add('m', kasagi(-Lh, Lh, 0, 0.44 * u));
-  bu.add('m', kasagi(Lh - 0.24 * u, Lh + 0.012 * u, 0.014 * u, 0.462 * u));
-  bu.add('m', kasagi(-Lh - 0.012 * u, -Lh + 0.24 * u, 0.014 * u, 0.462 * u));
-  const upR = ru.merge('m')!, upB = bu.merge('m')!;
-  if (fractured) {
-    // the whole upper frame slumps about the intact left pillar's head and slides inward; the snapped pillar top lies on the ground
-    const px = -axisX(H), py = H;
-    const M = new THREE.Matrix4().makeTranslation(px + 0.15 * u, py - 0.05 * u, 0.0)
-      .multiply(new THREE.Matrix4().makeRotationZ(-0.62)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
-    upR.applyMatrix4(M); upB.applyMatrix4(M);
-    red.add('m', new THREE.CylinderGeometry(rt, rAt(1.7 * u) * 0.98, 2.1 * u, 12, 1), [2.25 * u, 0.15 * u, 0.9 * u], [0.05, 0.5, Math.PI / 2 - 0.06]);
-  }
-  red.add('m', upR); black.add('m', upB);
-  ru.dispose(); bu.dispose();
-  const out: ToriiParts = { red: red.merge('m')!, black: black.merge('m')!, inscr: withInscr && !fractured ? ins.merge('m') : null };
-  red.dispose(); black.dispose(); ins.dispose();
-  return out;
+  red.add('kasagi', kasagi(-Lh, Lh, 0, 0.44 * u));
+  black.add('kasagi', kasagi(Lh - 0.24 * u, Lh + 0.012 * u, 0.014 * u, 0.462 * u));
+  black.add('kasagi', kasagi(-Lh - 0.012 * u, -Lh + 0.24 * u, 0.014 * u, 0.462 * u));
+  const join = (b: GeoBuilder): THREE.BufferGeometry => {
+    const list = b.keys().map((k) => { const g = b.merge(k)!; g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(PART[k as keyof typeof PART]), 1)); return g; });
+    b.dispose(); return mergeGeometries(list)!;
+  };
+  return { red: join(red), black: join(black), inscr: withInscr ? join(ins) : null };
 }
 
 // ---------- donor inscription atlas ----------
@@ -128,7 +120,7 @@ vMapUv = (vMapUv + vec2(mod(aInscr, ${ATLAS_COLS}.0), floor(aInscr / ${ATLAS_COL
 #endif`);
   };
   m.customProgramCacheKey = () => 'inscr';
-  patchEraOnly(m, 'attr');
+  patchGatePresence(m, 0.97, 0.99);
   return m;
 }
 
@@ -138,8 +130,6 @@ export interface ToriiInstance {
   weather?: number; moss?: number; inscr?: number;
   /** era presence bits (1 Modern, 2 Edo, 4 Meiji, 8 Reclaimed Future) */
   mask?: number;
-  /** broken-gate placement: base stays fixed at pivot pillar side (-1 | 1), gate sinks by `sink` m and shifts `lateral` m along its local x */
-  pivot?: number; sink?: number; lateral?: number;
 }
 
 /** InstancedMesh set (red / black / inscription) sharing one instance matrix + per-instance attributes. */
@@ -151,9 +141,9 @@ export class ToriiSet {
   private attrs: THREE.InstancedBufferAttribute[] = [];
   private src: { mat: Float32Array; masks: Float32Array; vals: Float32Array[] };
 
-  constructor(list: ToriiInstance[], mats: Mats, atlas: THREE.Texture | null, rand: () => number, variant: 'normal' | 'fractured' = 'normal') {
+  constructor(private list: ToriiInstance[], mats: Mats, atlas: THREE.Texture | null, rand: () => number, shadow: THREE.Material) {
     const n = (this.count = list.length);
-    const parts = buildToriiParts(1, !!atlas, variant);
+    const parts = buildToriiParts(1, !!atlas);
     this.geos.push(parts.red, parts.black);
     const aW = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
     const aM = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
@@ -169,7 +159,6 @@ export class ToriiSet {
       meshes.push(new THREE.InstancedMesh(parts.inscr, inscriptionMaterial(atlas), n));
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
-    const L = new THREE.Vector3(), PW = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     list.forEach((t, i) => {
       const w = t.w ?? 0.98 + rand() * 0.08, h = t.h ?? 0.97 + rand() * 0.08;
       const roll = t.roll ?? (rand() - 0.5) * 2 * THREE.MathUtils.degToRad(1.5);
@@ -177,11 +166,6 @@ export class ToriiSet {
       e.set(pitch, t.yaw, roll, 'YXZ');
       q.setFromEuler(e);
       p.set(t.x, t.y, t.z);
-      if (t.lateral) { p.x += Math.cos(t.yaw) * t.lateral; p.z -= Math.sin(t.yaw) * t.lateral; }
-      if (t.pivot) { // keep the pivot pillar's base where it was while the gate leans about it
-        L.set(t.pivot * 1.45 * w, 0, 0); PW.copy(L).applyAxisAngle(UP, t.yaw); L.applyQuaternion(q); p.add(PW).sub(L);
-      }
-      if (t.sink) p.y -= t.sink;
       m4.compose(p, q, s.set(w, h, w));
       for (const m of meshes) m.setMatrixAt(i, m4);
       aW.setX(i, t.weather ?? rand()); aM.setX(i, t.moss ?? 0.1 + rand() * 0.4);
@@ -197,7 +181,7 @@ export class ToriiSet {
       g.setAttribute('aScale', aS); g.setAttribute('aTilt', aT); g.setAttribute('aInscr', aI); g.setAttribute('aEraMask', aE);
       m.instanceMatrix.needsUpdate = true;
       m.computeBoundingSphere();
-      m.castShadow = m !== meshes[2]; m.receiveShadow = true;
+      m.castShadow = m !== meshes[2]; m.receiveShadow = true; m.customDepthMaterial = shadow;
       m.frustumCulled = true;
       this.group.add(m);
     }
@@ -214,22 +198,38 @@ export class ToriiSet {
       this.attrs.forEach((a, k) => ((a.array as Float32Array)[j] = vals[k][i]));
       j++;
     }
-    for (const m of this.meshes) { m.count = j; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
+    for (const m of this.meshes) { m.count = j; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.boundingSphere!.radius += 3; }   // room for beams being lowered
     for (const a of this.attrs) a.needsUpdate = true;
   }
+
+  /** position, era mask and building seed of every gate in the set */
+  spots(): GateSpot[] { return this.list.map((t, i) => ({ x: t.x, y: t.y, z: t.z, yaw: t.yaw, mask: t.mask ?? 15, seed: this.src.vals[0][i] })); }
+  /** instances currently sent to the GPU */
+  get drawn(): number { return this.meshes[0].count; }
 
   dispose(): void { this.geos.forEach((g) => g.dispose()); }
 }
 
-/** Several ToriiSets (e.g. normal + fractured variants) driven together by the era manager. */
+/** All gates of the mountain (whole ones in cells, ruined ones in parts), driven together by the era manager. */
 export class ToriiGroup {
   readonly group = new THREE.Group();
-  constructor(readonly sets: ToriiSet[], readonly ruins?: GateRuins) { for (const s of sets) this.group.add(s.group); }
-  applyEras(bits: number): void { for (const s of this.sets) s.applyEras(bits); }
-  settle(era: number): void { this.ruins?.settle(era); }
-  animate(a: number, b: number, mix: number, origin: THREE.Vector3, reach: number, cam: THREE.Vector3): void { this.ruins?.animate(a, b, mix, origin, reach, cam); }
-  get count(): number { return this.sets.reduce((a, s) => a + s.count, 0); }
-  dispose(): void { for (const s of this.sets) s.dispose(); }
+  readonly fx: GateBuildFX;
+  private shadow: THREE.Material = gateShadowMaterial();
+  private from = 0;
+  constructor(cells: ToriiInstance[][], mats: Mats, atlas: THREE.Texture, rand: (cell: number) => () => number, readonly ruins: GateRuins) {
+    this.sets = cells.map((list, i) => new ToriiSet(list, mats, atlas, rand(i), this.shadow));
+    for (const s of this.sets) this.group.add(s.group);
+    ruins.useShadow(this.shadow);
+    this.fx = new GateBuildFX([...this.sets.flatMap((s) => s.spots()), ...ruins.spots()]);
+  }
+  private sets: ToriiSet[];
+  applyEras(bits: number): void { for (const s of this.sets) s.applyEras(bits); this.ruins.applyEras(bits); }
+  settle(era: number): void { this.ruins.settle(era); }
+  begin(a: number, b: number, origin: THREE.Vector3): void { this.from = a; this.fx.begin(a, b, origin); }
+  animate(a: number, b: number, mix: number, origin: THREE.Vector3, reach: number, cam: THREE.Vector3): void { this.ruins.animate(a, b, mix, origin, reach, cam); this.fx.step(this.from, mix, cam); }
+  /** gates drawn right now; equals `fx.count(era)` whenever no time travel is running */
+  get drawn(): number { return this.sets.reduce((n, s) => n + s.drawn, 0) + this.ruins.drawn; }
+  dispose(): void { for (const s of this.sets) s.dispose(); this.shadow.dispose(); }
 }
 
 /** Static single Ōtorii (non-instanced), built at scale u. */

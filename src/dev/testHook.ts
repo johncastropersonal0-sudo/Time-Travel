@@ -62,6 +62,8 @@ export interface TestHook {
   openPack: (id: string) => Promise<{ state: string; issues: string[] }>;
   packState: (id: string) => string;
   travel: (dir: 1 | -1) => boolean;
+  travelTo: (era: 'modern' | 'edo' | 'meiji' | 'future' | number) => boolean;
+  gates: () => { drawn: number; expected: number[] };
   eraState: () => { era: number; target: number; active: boolean; state: string; packState: string; progress: number; mix: number };
   jump: () => void;
   advance: (seconds: number) => void;
@@ -146,7 +148,9 @@ export function installTestHook(ctx: TestContext): void {
     setEra: (e) => era.setImmediate(eraIdx(e)),
     openPack: async (id) => { const r = await openDataPack(id as PackId); return { state: r.state, issues: r.issues }; },
     packState: (id) => packLoadState(id as PackId),
-    travel: (dir) => era.travel(dir, camera.position),
+    travel: (dir) => era.travelTo(((era.era + dir + 4) % 4) as EraId, camera.position),
+    travelTo: (e) => era.travelTo(eraIdx(e), camera.position),
+    gates: () => ({ drawn: world.torii.drawn, expected: [0, 1, 2, 3].map((e) => world.torii.fx.count(e)) }),
     eraState: () => ({ era: era.era, target: era.target, active: era.active, state: era.state, packState: era.packState, progress: era.progress, mix: sharedUniforms.uEraMix.value }),
     jump: () => controller.jump(),
     advance: (sec) => { for (let t = 0; t < sec; t += 1 / 60) { controller.update(1 / 60); era.update(1 / 60); world.update(1 / 60, camera.position); sharedUniforms.uTime.value += 1 / 60; } },

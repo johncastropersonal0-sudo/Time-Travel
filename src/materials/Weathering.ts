@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PBRSet } from './ProceduralPBR';
+import { GATE_POSE_GLSL, GATE_PROGRESS_GLSL, gateBuildUniform } from './GateBuild';
 
 /** 0 = Modern, 1 = Edo, 2 = Meiji, 3 = Reclaimed Future. Era bits in masks: 1, 2, 4, 8. */
 export type EraId = 0 | 1 | 2 | 3;
@@ -113,6 +114,8 @@ export interface WeatheringOpts {
   windK?: number;
   /** per-instance era presence mask attribute `aEraMask` */
   eraMask?: boolean;
+  /** torii: instead of switching, a gate is built or taken down when its era comes or goes (GateBuild.ts); needs eraMask and the vertex attribute aPart */
+  build?: boolean;
   /** material-wide era presence mask (bits 1/2/4) */
   mask?: number;
   /** per-era surface parameters */
@@ -171,6 +174,7 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   if (o.contact) defines.WX_CONTACT = 1;
   if (o.wind) defines.WX_WIND = 1;
   if (o.eraMask) defines.WX_ERAMASK = 1;
+  if (o.build) defines.WX_BUILD = 1;
   if (o.needle) defines.WX_NEEDLE = 1;
   if (o.flutter) defines.WX_FLUTTER = 1;
   if (o.ownUV) defines.WX_OWNUV = 1;
@@ -185,12 +189,12 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   const u = mkU(o.mask ?? ALL_ERAS);
   eraRegistry.push({ u, params: o.era ?? [IDENT, IDENT, IDENT, IDENT] });
   mat.userData.eraU = u; mat.userData.worldUV = !o.ownUV;
-  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|cl3`;
+  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl3`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uWetness: sharedUniforms.uWetness, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
-      uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, ...u,
+      uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, uGateBuild: gateBuildUniform, ...u,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -220,7 +224,10 @@ attribute float aMossFactor;
 #endif
 #ifdef WX_ERAMASK
 attribute float aEraMask;
-varying float vEraMask;
+varying float vEraMask;                // with WX_BUILD: how far the gate is built
+#endif
+#ifdef WX_BUILD
+${GATE_PROGRESS_GLSL}${GATE_POSE_GLSL}
 #endif
 #ifdef WX_FLUTTER
 attribute vec2 aLeaf;
@@ -232,6 +239,10 @@ ${WX_TOPPLE_NORMAL}
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef WX_CONTACT
 vH = transformed.y;
+#endif
+#ifdef WX_BUILD
+float gbP = gbProgress(aWeathering);
+gbPose(gbP, transformed);
 #endif
 #ifdef WX_TOPPLE
 ${WX_TOPPLE_BEGIN}
@@ -297,7 +308,9 @@ wxM = modelMatrix * instanceMatrix;
 #endif
 vWN = normalize(mat3(wxM) * objectNormal);
 vWP = (wxM * vec4(transformed, 1.0)).xyz;
-#ifdef WX_ERAMASK
+#ifdef WX_BUILD
+vEraMask = gbP;
+#elif defined(WX_ERAMASK)
 vEraMask = aEraMask;
 #endif
 #ifdef WX_INSTANCED
@@ -348,12 +361,14 @@ float wxN(vec2 p) {
       .replace('void main() {', `void main() {
   vWP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
   vWN = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);${WAVE_MAIN('vWP')}
+  #ifndef WX_BUILD
   #ifdef WX_ERAMASK
   float wxMask = vEraMask;
   #else
   float wxMask = uMask;
   #endif
   if (mix(wxBit(wxMask, uEraA), wxBit(wxMask, uEraB), wxBlend) < 0.5) discard;
+  #endif
   vec4 wxPar = mix(uParA, uParB, wxBlend);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 float wxNoise = wxN(vWP.xz * 2.3) * 0.65 + wxN(vWP.xz * 9.0) * 0.35;
@@ -406,6 +421,14 @@ if (uCloud + uDapple > 0.0) { // Reclaimed Future light: slow cloud shadows over
   float dp = texture2D(uDappleTex, vWP.xz * 0.11 + vec2(uTime * 0.02, -uTime * 0.015)).r;
   diffuseColor.rgb *= 1.0 - uCloud * 0.42 * (1.0 - cl) - uDapple * 0.34 * (1.0 - dp) * smoothstep(0.35, 0.8, vWN.y);
 }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef WX_BUILD
+if (vEraMask < 0.999) { // bare timber until the lacquer has been brushed on
+  float gn = wxN(vec2(vWP.x + vWP.z, vWP.y) * vec2(2.1, 1.3)) * 0.7 + wxN(vec2(vWP.x - vWP.z, vWP.y) * vec2(19.0, 3.0)) * 0.3;
+  float gl = smoothstep(gn - 0.08, gn + 0.08, smoothstep(0.7, 1.0, vEraMask) * 1.2 - 0.1);
+  diffuseColor.rgb = mix(vec3(0.46, 0.3, 0.17) * (0.75 + 0.4 * wxN(vec2(vWP.x + vWP.z, vWP.y * 0.12) * 23.0)), diffuseColor.rgb, gl);
+}
+#endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor *= wxPar.x;
 roughnessFactor = mix(roughnessFactor, 0.92, wxMoss);
@@ -470,6 +493,37 @@ ${WAVE_UNIFORMS}`)
 ;
   };
   mat.needsUpdate = true;
+}
+
+/** Vertex-only patch for flat things that belong to a torii (donor inscription, contact shadow): they grow in between two moments of its building. */
+export function patchGatePresence(mat: THREE.Material, from: number, to: number, seed = 'aWeathering'): void {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + `|gate${from}${to}${seed}`;
+  mat.onBeforeCompile = (shader, r) => {
+    prev?.call(mat, shader, r);
+    Object.assign(shader.uniforms, { uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB, uGateBuild: gateBuildUniform });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+uniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraA; uniform float uEraB;
+attribute float aEraMask;${seed === 'aWeathering' ? ' attribute float aWeathering;' : ''}${GATE_PROGRESS_GLSL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+transformed *= smoothstep(${from.toFixed(3)}, ${to.toFixed(3)}, gbProgress(${seed}));`);
+  };
+}
+
+/** shadow of a torii under construction (the standard shadow pass would show it finished) */
+export function gateShadowMaterial(): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial();
+  m.customProgramCacheKey = () => 'gate-shadow';
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB, uGateBuild: gateBuildUniform });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+uniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraA; uniform float uEraB;
+attribute float aEraMask; attribute float aWeathering;${GATE_PROGRESS_GLSL}${GATE_POSE_GLSL}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ngbPose(gbProgress(aWeathering), transformed);');
+  };
+  return m;
 }
 
 export function applyPBRSet(mat: THREE.MeshStandardMaterial, set: PBRSet, normalScale = 1): void {

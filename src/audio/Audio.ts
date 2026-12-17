@@ -121,6 +121,15 @@ export class AudioEngine {
     if (wet > 0.5) this.burst(t + 0.01, 2600, 0.8, 'bandpass', 0.05 * wet, 0.06, pan);   // splash
   }
 
+  private lastKnock = 0;
+  /** timber seating into timber (`heavy`: a pillar into the ground); at most about 12 a second however many gates land at once */
+  knock(distance: number, heavy: boolean): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running' || ctx.currentTime - this.lastKnock < 0.08) return;
+    const t = (this.lastKnock = ctx.currentTime), v = 1 / (1 + distance * 0.09), pan = (Math.random() - 0.5) * 0.8;
+    if (heavy) { this.burst(t, 210, 0.8, 'lowpass', 0.32 * v, 0.2, pan); this.tone(t, 62 + Math.random() * 12, 0.22 * v, 0.24); }
+    else { this.burst(t, 900 + Math.random() * 500, 4, 'bandpass', 0.2 * v, 0.09, pan); this.tone(t, 320 + Math.random() * 90, 0.08 * v, 0.12); }
+  }
+
   private clap(delay: number): void {
     const ctx = this.ctx!, t = ctx.currentTime + delay, pan = -0.6 + Math.random() * 1.2;
     this.burst(t, 2300, 7, 'bandpass', 0.05, 0.12, pan); this.tone(t, 1050, 0.03, 0.14); this.tone(t, 1620, 0.015, 0.1);

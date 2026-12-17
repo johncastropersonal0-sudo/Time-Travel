@@ -137,6 +137,7 @@ async function main(): Promise<void> {
   scene.add(fx.points);
   world.ruins.onImpact = (x, y, z, s) => fx.burst(x, y, z, s);
   world.interiors.onImpact = (x, y, z, s) => fx.burst(x, y, z, s);
+  world.torii.fx.onDust = (x, y, z, s) => fx.burst(x, y, z, s);
   const leafFall = new LeafFall(world.mats.leafTex);
   scene.add(leafFall.mesh);
   // ---- weather (V), garden water + koi, planar reflection, wildlife, audio ----
@@ -157,6 +158,7 @@ async function main(): Promise<void> {
   water.u.uReflTex.value = refl.target.texture;
   const audio = new AudioEngine();
   audio.muted = settings.state.muted; audio.volume = settings.state.volume;
+  world.torii.fx.onKnock = (d, heavy) => audio.knock(d, heavy);
   const audioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0 };   // reused every frame (no allocation)
   const kick = (): void => audio.start();                       // browsers only allow audio after a user gesture
   addEventListener('pointerdown', kick); addEventListener('keydown', kick);

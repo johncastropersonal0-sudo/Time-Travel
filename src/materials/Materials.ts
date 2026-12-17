@@ -77,11 +77,11 @@ export async function createMaterials(assets: AssetManager): Promise<Mats> {
   void ERA_BLACK;
 
   const verm = mk(vermP, bark, { normal: 0.02, ao: 0.0 }, { ...wxT, instanced: false, moss: 0.12, weather: 0.25, era: ERA_VERM, peel: gatesData.surface.peel });
-  const vermI = mk(vermP, bark, { normal: 0.02, ao: 0.0 }, { ...wxT, instanced: true, eraMask: true, era: ERA_VERM, peel: gatesData.surface.peel });
-  const vermRuin = mk({ color: 0xffffff, roughness: 0.4, metalness: 0, vertexColors: true }, bark, { normal: 0.02, ao: 0.0 }, { ...wxT, instanced: true, eraMask: true, era: ERA_VERM, peel: gatesData.surface.peel });
+  const vermI = mk(vermP, bark, { normal: 0.02, ao: 0.0 }, { ...wxT, instanced: true, eraMask: true, build: true, era: ERA_VERM, peel: gatesData.surface.peel });
+  const vermRuin = mk({ color: 0xffffff, roughness: 0.4, metalness: 0, vertexColors: true }, bark, { normal: 0.02, ao: 0.0 }, { ...wxT, instanced: true, eraMask: true, build: true, era: ERA_VERM, peel: gatesData.surface.peel });
   vermRuin.clearcoat = 0.3; vermRuin.clearcoatRoughness = 0.35;
   const black = mk(blackP, bark, { normal: 0.0, ao: 0.0 }, { ...wxT, instanced: false, moss: 0.05, weather: 0.1, era: ERA_BLACK });
-  const blackI = mk(blackP, bark, { normal: 0.0, ao: 0.0 }, { ...wxT, instanced: true, eraMask: true, era: ERA_BLACK });
+  const blackI = mk(blackP, bark, { normal: 0.0, ao: 0.0 }, { ...wxT, instanced: true, eraMask: true, build: true, era: ERA_BLACK });
   const stone = mk({ roughness: 0.85 }, granite, { map: true, normal: 1 }, { worldUV: 0.5, instanced: false, moss: 0.35, weather: 0.35, contact: true, crack: 0.9, era: ERA_STONE });
   const stoneI = mk({ roughness: 0.85 }, granite, { map: true, normal: 1 }, { worldUV: 0.5, instanced: true, contact: true, crack: 0.9, era: ERA_STONE });
   // stone lanterns: same finish recipe as the torii — flat colour, bark roughness map only, normal ~off, no AO, light clearcoat

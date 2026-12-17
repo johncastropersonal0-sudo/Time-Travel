@@ -4,13 +4,17 @@ import cfg from '../data/gates.json';
 import { mulberry32 } from '../core/noise';
 import type { Colliders } from '../core/Colliders';
 import type { Mats } from '../materials/Materials';
+import { GATE_BUILD } from '../packs/registry';
+import { gateStart, PART } from '../materials/GateBuild';
 import { ATLAS_CELLS, inscriptionMaterial } from './Torii';
+import type { GateSpot } from './GateBuildFX';
 
 /**
  * Ruined torii for the Reclaimed Future. A damaged gate is drawn as separate parts (pillars, nuki, shimaki + strut,
  * kasagi, or their broken halves). In every other era the parts stand assembled, so the gate looks whole; travelling to
  * 2126 animates each part about its own pivot into the pose computed here, and travelling back rewinds the same motion.
- * pose(1) IS the static 2126 pose, so skipping the timelapse gives exactly the same result.
+ * pose(1) IS the static 2126 pose, so skipping the timelapse gives exactly the same result. A gate that did not stand in the era before
+ * 2126 is built first (in the shader, GateBuild.ts) and only then falls; on the way back it gets up before it is taken down.
  */
 export type Variant = keyof typeof cfg.variants;
 export const VARIANTS = Object.keys(cfg.variants) as Variant[];
@@ -122,6 +126,7 @@ const GEO: Record<GeoKey, () => THREE.BufferGeometry> = {
   kasagi: () => kasagi(-LH, LH), kasL: () => kasagi(-LH, 0), kasR: () => kasagi(0, LH),
   chip: () => { const g = new THREE.BoxGeometry(0.5, 0.05, 0.09, 3, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.02 * Math.sin(p.getX(i) * 19)); g.computeVertexNormals(); return paint(g, C_RAW, (_x, y) => (y > 0.02 ? C_RED : C_RAW)); },
 };
+const stepOf = (k: GeoKey): number => (k === 'chip' ? PART.none : k.startsWith('nuki') ? PART.nuki : k === 'shimaki' ? PART.shimaki : k.startsWith('kas') ? PART.kasagi : PART.pillar);
 const INSCR: Partial<Record<GeoKey, [number, number]>> = { pillar: [0, H], low0: [0, BREAK[0] - 0.2], low1: [0, BREAK[1] - 0.2], up0: [BREAK[0] + 0.25, H], up1: [BREAK[1] + 0.25, H] };
 
 // ---------- posed parts ----------
@@ -149,10 +154,11 @@ export class GateRuins {
   readonly counts = {} as Record<Variant, number>;
   onImpact?: (x: number, y: number, z: number, size: number) => void;
   private parts: Part[] = [];
-  private allMeshes: { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh }[] = [];
+  private allMeshes: { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh; masks: number[] }[] = [];
+  private bits = 15;
   private geos: THREE.BufferGeometry[] = [];
   private fallen = -1;
-  private m = new THREE.Matrix4(); private t = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1); private zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  private m = new THREE.Matrix4(); private t = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
 
   /** `slots` are all gates standing in the Reclaimed Future. Returns through `intact` the slots that stay whole. */
   constructor(slots: GateSlot[], ground: (x: number, z: number) => number, mats: Mats, atlas: THREE.Texture, colliders: Colliders, readonly intact: GateSlot[] = []) {
@@ -341,19 +347,21 @@ export class GateRuins {
       const byChunk = new Map<number, Part[]>();
       for (const p of all) { const c = Math.floor(p.gate / CHUNK), a = byChunk.get(c); if (a) a.push(p); else byChunk.set(c, [p]); }
       for (const [ci, list] of byChunk) {
+        const eras = (p: Part): number => { const m = this.gates[p.gate].mask | 8; return (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + (m >> 3); };
+        list.sort((p, q) => eras(q) - eras(p));                                                        // gates of the most eras first, so a sparse era draws a short prefix (applyEras)
         const n = list.length, attr = (f: (g: Gate) => number): THREE.InstancedBufferAttribute => { const a = new Float32Array(n); list.forEach((p, i) => { a[i] = f(this.gates[p.gate]); }); return new THREE.InstancedBufferAttribute(a, 1); };
         const geo = GEO[key](), mesh = new THREE.InstancedMesh(geo, mats.vermRuin, n); this.geos.push(geo);
         const set = (g: THREE.BufferGeometry): void => {
           g.setAttribute('aWeathering', attr((x) => x.seed)); g.setAttribute('aMossFactor', attr((x) => 0.2 + 0.5 * ((x.seed * 7.3) % 1)));
           g.setAttribute('aEraMask', attr((x) => x.mask | 8)); g.setAttribute('aInscr', attr((x) => Math.floor(((x.seed * 91.7) % 1) * ATLAS_CELLS)));
         };
-        set(geo);
+        set(geo); geo.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(stepOf(key)), 1));
         // fixed sphere around the chunk's gates, padded for pieces that swing / fall during the timelapse
         const c = new THREE.Vector3(); for (const p of list) { const g = this.gates[p.gate]; c.x += g.x; c.y += g.y; c.z += g.z; } c.multiplyScalar(1 / n);
         let r = 0; for (const p of list) { const g = this.gates[p.gate]; r = Math.max(r, Math.hypot(g.x - c.x, g.y - c.y, g.z - c.z)); }
         mesh.boundingSphere = new THREE.Sphere(c, r + 14);
         mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = true; mesh.name = `gate-${key}`; this.group.add(mesh);
-        const e = { mesh } as { mesh: THREE.InstancedMesh; ins?: THREE.InstancedMesh };
+        const e: (typeof this.allMeshes)[number] = { mesh, masks: list.map((p) => this.gates[p.gate].mask | 8) };
         this.allMeshes.push(e);
         const ir = INSCR[key], ig = ir && inscr(ir[0], ir[1]);
         if (ig) { set(ig); this.geos.push(ig); e.ins = new THREE.InstancedMesh(ig, insMat, n); e.ins.boundingSphere = mesh.boundingSphere; e.ins.frustumCulled = true; e.ins.receiveShadow = true; e.ins.instanceMatrix = mesh.instanceMatrix; this.group.add(e.ins); }
@@ -363,35 +371,42 @@ export class GateRuins {
     }
   }
 
-  private write(p: Part, t: number, near: boolean, visible: boolean): void {
-    const mesh = p.mesh!;
-    if (!visible) { mesh.setMatrixAt(p.slot, this.zero); return; }
-    this.local(p, t, near, this.m).premultiply(this.gates[p.gate].world).multiply(p.rest);
-    mesh.setMatrixAt(p.slot, this.m);
+  /** shadow pass that knows about half-built gates */
+  useShadow(m: THREE.Material): void { for (const e of this.allMeshes) e.mesh.customDepthMaterial = m; }
+  spots(): GateSpot[] { return this.gates.filter((g) => g.variant !== 'intact_overgrown').map((g) => ({ x: g.x, y: g.y, z: g.z, yaw: g.yaw, seed: g.seed, mask: g.mask | 8 })); }
+  /** gates in parts that stand in the eras being drawn */
+  get drawn(): number { let n = 0; for (const g of this.gates) if (g.variant !== 'intact_overgrown' && (g.mask | 8) & this.bits) n++; return n; }
+  /** draw only as far as the last part that stands in any era of `bits` */
+  applyEras(bits: number): void {
+    this.bits = bits;
+    for (const e of this.allMeshes) { let n = e.masks.length; while (n > 0 && !(e.masks[n - 1] & bits)) n--; e.mesh.count = n; if (e.ins) e.ins.count = n; }
   }
+
+  private write(p: Part, t: number, near: boolean): void { p.mesh!.setMatrixAt(p.slot, this.local(p, t, near, this.m).premultiply(this.gates[p.gate].world).multiply(p.rest)); }
   private flush(): void { for (const e of this.allMeshes) e.mesh.instanceMatrix.needsUpdate = true; }
 
   /** static pose of an era: assembled (0-2) or ruined (3) */
   settle(era: number): void {
-    const bit = 1 << era, t = era === 3 ? 1 : 0;
-    for (const p of this.parts) { this.write(p, t, true, ((this.gates[p.gate].mask | 8) & bit) !== 0); p.hit = t === 1; }
+    const t = era === 3 ? 1 : 0; if (t === this.fallen) return;
+    for (const p of this.parts) { this.write(p, t, true); p.hit = t === 1; }
     this.fallen = t; this.flush();
   }
 
   /** timelapse step: `mix` 0..1 from era a to era b; gates fall as the change reaches them, or rewind when leaving 2126 */
   animate(a: number, b: number, mix: number, origin: THREE.Vector3, reach: number, cam: THREE.Vector3): void {
-    if (a !== 3 && b !== 3) { if (this.fallen !== 0) this.settle(a); return; }
-    const k = b === 3 ? mix : 1 - mix, bits = (1 << a) | (1 << b), near2 = cfg.animation.nearMetres ** 2;
-    let gi = -1, start = 0, dur = 1, near = false, vis = true;
+    if (a !== 3 && b !== 3) { this.settle(a); return; }
+    const k = b === 3 ? mix : 1 - mix, other = 1 << (b === 3 ? a : b), near2 = cfg.animation.nearMetres ** 2;
+    let gi = -1, start = 0, dur = 1, near = false;
     for (const p of this.parts) {
       const g = this.gates[p.gate];
       if (p.gate !== gi) {
         gi = p.gate; const d = Math.hypot(g.x - origin.x, g.y - origin.y, g.z - origin.z);
-        start = Math.min(0.1 + (d / reach) * 0.5 + g.jitter, 0.7); dur = Math.min(g.dur, 0.98 - start);
-        near = (g.x - cam.x) ** 2 + (g.z - cam.z) ** 2 < near2; vis = ((g.mask | 8) & bits) !== 0;
+        start = Math.min(0.1 + (d / reach) * 0.5 + g.jitter, 0.7);
+        if (!(g.mask & other)) start = Math.max(start, gateStart(Math.hypot(g.x - origin.x, g.z - origin.z), g.seed) + GATE_BUILD.duration + 0.03);   // has to be built before it can fall
+        dur = Math.min(g.dur, 0.98 - start); near = (g.x - cam.x) ** 2 + (g.z - cam.z) ** 2 < near2;
       }
       const dl = Math.min(p.delay, dur * 0.5), t = THREE.MathUtils.clamp((k - start - dl) / (dur - dl), 0, 1);
-      this.write(p, t, near, vis);
+      this.write(p, t, near);
       if (p.motion === 'fall') {
         const down = t > 0.66;
         if (down && !p.hit && b === 3 && near && cfg.animation.dust && this.onImpact) { const mid = p.a.clone().lerp(p.b, 0.5).applyMatrix4(this.local(p, 1, true, new THREE.Matrix4()).premultiply(g.world)); this.onImpact(mid.x, mid.y, mid.z, p.a.distanceTo(p.b)); }

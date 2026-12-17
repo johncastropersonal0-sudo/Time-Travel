@@ -35,15 +35,19 @@ canvas{display:block}
 #cnum{position:relative;font:600 clamp(96px,17vw,230px)/1 ui-serif,Georgia,serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:rgb(var(--c2));text-shadow:0 0 34px rgba(var(--c),.75),0 2px 18px rgba(0,0,0,.55)}
 #clock.back #cnum{text-shadow:-5px 0 rgba(0,255,255,.55),5px 0 rgba(255,0,130,.45),0 0 34px rgba(var(--c),.8)}
 #clock.on #cnum{animation:numPulse .5s ease-in-out infinite}
+#clock .dig{position:relative;display:flex;flex-direction:column;align-items:center}
+#clock.on .dig{animation:digLift 1.1s cubic-bezier(.5,0,.2,1) .7s both}
 #csub{position:relative;margin-top:1.2vmin;font:600 clamp(16px,2.4vw,30px)/1.2 ui-serif,Georgia,serif;letter-spacing:.2em;color:rgba(var(--c2),.9);text-shadow:0 2px 12px rgba(0,0,0,.6)}
 @keyframes ringFwd{0%{transform:scale(.35);opacity:0}15%{opacity:.9}100%{transform:scale(1.9);opacity:0}}
 @keyframes ringBack{0%{transform:scale(1.9);opacity:0}15%{opacity:.9}100%{transform:scale(.35);opacity:0}}
 @keyframes scanFwd{0%{transform:translateY(100vh);opacity:1}100%{transform:translateY(-20vh);opacity:1}}
 @keyframes scanBack{0%{transform:translateY(-20vh);opacity:1}100%{transform:translateY(100vh);opacity:1}}
+/* the year opens dead centre, then makes room for the gates going up */
+@keyframes digLift{to{transform:translateY(-31vh) scale(.42)}}
 @keyframes numPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 </style></head><body>
 <div id="loading" role="status" aria-live="polite"><h1>伏見稲荷大社</h1><div class="sub">Fushimi Inari Taisha · Time Travel</div><div class="bar"><div id="loadbar"></div></div><div class="sub" id="loadmsg">Loading…</div></div>
-<div id="clock"><div class="vig"></div><div class="ring"></div><div class="ring r2"></div><div class="scan"></div><div id="cnum"></div><div id="csub"></div></div><div id="year"></div><div id="prompt"></div><div id="note"></div><div id="hud"></div><div id="cross"></div><div id="loc"></div>
+<div id="clock"><div class="vig"></div><div class="ring"></div><div class="ring r2"></div><div class="scan"></div><div class="dig"><div id="cnum"></div><div id="csub"></div></div></div><div id="year"></div><div id="prompt"></div><div id="note"></div><div id="hud"></div><div id="cross"></div><div id="loc"></div>
 <div id="info"><h1>伏見稲荷大社 · Fushimi Inari Taisha</h1>
 <div class="go">Click to enter</div>
 <div class="keys">

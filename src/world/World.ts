@@ -8,7 +8,7 @@ import { Colliders } from '../core/Colliders';
 import { GeoBuilder } from '../core/Geo';
 import { buildKitsuneMeshes } from './Kitsune';
 import { fbm, mulberry32, smooth, vnoise } from '../core/noise';
-import { ToriiSet, ToriiGroup, buildOtorii, makeInscriptionAtlas, type ToriiInstance } from './Torii';
+import { ToriiGroup, buildOtorii, makeInscriptionAtlas, type ToriiInstance } from './Torii';
 import { Interiors } from './Interiors';
 import { ContactBlobs, type BlobSpot } from './ContactBlobs';
 import { TreeGrowth } from './TreeGrowth';
@@ -312,8 +312,7 @@ export class World {
     // gates are split into ~56 m cells so each cell is frustum-culled on its own (a single set was always drawn in full)
     const cells = new Map<string, ToriiInstance[]>();
     for (const gt of gates) { const k = `${Math.floor(gt.x / 56)}|${Math.floor(gt.z / 56)}`; const a = cells.get(k); if (a) a.push(gt); else cells.set(k, [gt]); }
-    const toriiSets = [...cells.values()].map((list, i) => new ToriiSet(list, m, atlas, mulberry32(4242 + i * 17)));
-    const toriiGroup = new ToriiGroup(toriiSets, ruins);
+    const toriiGroup = new ToriiGroup([...cells.values()], m, atlas, (i) => mulberry32(4242 + i * 17), ruins);
     this.group.add(toriiGroup.group); this.disposables.push(toriiGroup); this.torii = toriiGroup;
     // --- Ishidōrō lanterns ---
     const spots: LanternSpot[] = [];

@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { ERA_BITS, setEraBlend, sharedUniforms, type EraId } from '../materials/Weathering';
 import type { EraProp } from '../world/EraProps';
 import type { Colliders } from '../core/Colliders';
-import { ERA_COUNT, ERA_ORDER, GATE_BUILD, getOpenPack, markKnownGood, openDataPack, packAt, type PackState } from '../packs/registry';
+import { ERA_ORDER, GATE_BUILD, getOpenPack, markKnownGood, openDataPack, packAt, type PackState } from '../packs/registry';
 
 /** Anything that can compact its instances to the gates present in the given era bits. */
 export interface EraGatePresence {
   applyEras?(bits: number): void;
+  /** a time travel from era a to era b starts at `origin` */
+  begin?(a: number, b: number, origin: THREE.Vector3): void;
   /** static pose of the ruined gates for an era (assembled for 0-2, collapsed for 3) */
   settle?(era: number): void;
   /** timelapse step: gates fall into / rewind out of their 2126 poses */
@@ -79,23 +81,25 @@ export interface EraHost {
 }
 
 /**
- * Single owner of era state. Transition guard: `state` is 'idle' or 'transitioning'; `travel()` is refused unless
- * idle (this also covers the brief on-demand pack open), so `T`, `B`, year clicks and pack opens can never overlap.
- * A transition is a ~5 s time-space timelapse: one shared `uEraMix` runs 0 -> 1 and every fragment/overgrowth
- * instance switches according to its distance from the origin (see Weathering.ts), while lighting, fog, wind and
- * lantern colour lerp globally between the two packs' atmospheres. `travel(1)` goes forward, `travel(-1)` backward
- * (Modern -> Edo -> Meiji -> Reclaimed Future -> Modern).
+ * Single owner of era state: 'idle' or 'transitioning', never two timelapses at once. A transition is one number, `uEraMix` 0 -> 1, over
+ * `gateBuild.seconds`: every fragment and overgrowth instance switches according to its distance from the origin (Weathering.ts), gates are
+ * built or taken down (GateBuild.ts), and lighting, fog, wind and lantern colour lerp between the two packs' atmospheres. Because all of it
+ * follows from that number, asking for another era half-way is safe: back to the era it came from turns the timelapse round, any other era
+ * is started as soon as this one has landed.
  */
 export class EraTransitionManager {
   era: EraId = 0;
   target: EraId = 0;
   progress = 0;
+  /** 1 when the target era lies later in history, -1 when it lies earlier */
   dir: 1 | -1 = 1;
   state: 'idle' | 'transitioning' = 'idle';
   /** load state of the pack being opened for the current/last travel */
   packState: PackState = 'ready';
   onCommit?: (e: EraId) => void;
   private t = 0;
+  private back = false;
+  private queued: EraId | null = null;
   private corner = new THREE.Vector3();
   private origin = new THREE.Vector3();
 
@@ -116,27 +120,30 @@ export class EraTransitionManager {
   }
 
   setImmediate(e: EraId): void {
-    this.era = this.target = e; this.state = 'idle'; this.t = 0; this.progress = 0;
+    this.era = this.target = e; this.state = 'idle'; this.t = 0; this.progress = 0; this.back = false;
     sharedUniforms.uEraMix.value = 0;
     setEraBlend(e, e);
     this.applyStatic(e);
     sharedUniforms.uWind.value = this.host.rig.wind;
   }
 
-  /** Start the timelapse toward the next (dir = 1) or previous (dir = -1) era. Refused while not idle. */
-  travel(dir: 1 | -1, origin: THREE.Vector3): boolean {
-    if (this.state !== 'idle') return false;
-    const next = ((this.era + (dir === 1 ? 1 : ERA_COUNT - 1)) % ERA_COUNT) as EraId;
-    this.state = 'transitioning'; this.dir = dir; this.target = next; this.progress = 0;
-    this.origin.copy(origin);
+  /** Start the timelapse to era `next`, spreading from `origin`. Returns false when there is nothing to do or it could not start. */
+  travelTo(next: EraId, origin: THREE.Vector3): boolean {
+    if (this.state !== 'idle') {
+      if (next === this.target || next === this.era) { this.back = next === this.era; this.queued = null; } else this.queued = next;
+      return true;
+    }
+    if (next === this.era) return false;
+    this.state = 'transitioning'; this.dir = packAt(next).anchorYear >= packAt(this.era).anchorYear ? 1 : -1; this.target = next; this.progress = 0;
+    this.back = false; this.origin.copy(origin);
     const id = ERA_ORDER[next], hit = getOpenPack(id);
     if (hit) return this.begin(next, hit.state);           // already open: start this frame
     this.packState = 'idle';
-    openDataPack(id).then((r) => { this.packState = r.state; if (!this.begin(next, r.state)) this.abort(); }, () => this.abort());
+    openDataPack(id).then((r) => { if (this.active && this.target === next) this.begin(next, r.state); }, () => this.abort());
     return true;
   }
 
-  private abort(): void { this.target = this.era; this.state = 'idle'; this.progress = 0; sharedUniforms.uEraMix.value = 0; }
+  private abort(): void { this.target = this.era; this.state = 'idle'; this.progress = 0; this.queued = null; sharedUniforms.uEraMix.value = 0; }
 
   private begin(next: EraId, state: PackState): boolean {
     this.packState = state;
@@ -152,6 +159,7 @@ export class EraTransitionManager {
       setEraBlend(this.era, next);
       const both = this.bits(this.era, next);
       this.host.torii.applyEras?.(both);
+      this.host.torii.begin?.(this.era, next, this.origin);
       for (const p of this.host.props) p.obj.visible = (p.mask & both) !== 0;
       return true;
     } catch (e) {
@@ -164,7 +172,7 @@ export class EraTransitionManager {
   update(dt: number): void {
     if (this.state !== 'transitioning' || this.packState !== 'ready' || this.target === this.era) return;
     try {
-      this.t = Math.min(1, this.t + dt / GATE_BUILD.seconds);
+      this.t = Math.min(1, Math.max(0, this.t + (this.back ? -dt : dt) / GATE_BUILD.seconds));
       const k = 0.5 - 0.5 * Math.cos(Math.PI * this.t); // ease in/out
       this.progress = k;
       sharedUniforms.uEraMix.value = k;
@@ -172,7 +180,7 @@ export class EraTransitionManager {
       this.host.torii.animate?.(this.era, this.target, k, this.origin, sharedUniforms.uEraReach.value, this.host.camera);
       this.host.interiors?.animate?.(this.era, this.target, k, this.origin, sharedUniforms.uEraReach.value, this.host.camera);
       sharedUniforms.uWind.value = this.host.rig.wind;
-      if (this.t >= 1) this.commit();
+      if (this.t >= 1) this.commit(); else if (this.back && this.t <= 0) { this.setImmediate(this.era); this.next(); }
     } catch (e) {
       console.error('[EraTransitionManager] update failed, restoring', e);
       this.fail();
@@ -185,12 +193,14 @@ export class EraTransitionManager {
     markKnownGood(ERA_ORDER[this.era]);
     this.host.onCommit?.(this.era);
     this.onCommit?.(this.era);
+    this.next();
   }
+  private next(): void { const q = this.queued; this.queued = null; if (q !== null && q !== this.era) this.travelTo(q, this.origin); }
 
   /** Recovery: shader/runtime failure mid-transition -> restore the last committed era (nothing half-applied). */
   fail(): void {
     const keep = this.era;
-    this.target = keep; this.state = 'idle'; this.progress = 0;
+    this.target = keep; this.state = 'idle'; this.progress = 0; this.back = false; this.queued = null;
     sharedUniforms.uEraMix.value = 0;
     setEraBlend(keep, keep);
     try { this.applyStatic(keep); sharedUniforms.uWind.value = this.host.rig.wind; } catch { /* nothing more to restore */ }
