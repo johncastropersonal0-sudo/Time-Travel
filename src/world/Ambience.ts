@@ -5,7 +5,7 @@ import type { EraTransitionManager } from '../era/Era';
 import { LeafFall } from './LeafFall';
 import { Motes } from './Motes';
 import { ValleyLife } from './ValleyLife';
-import type { ValleySites } from './EraProps';
+import type { ValleySites } from './FarLand';
 
 /**
  * Everything that moves by itself in an era, read from `ambience` in its Data Pack and blended while time travel runs: falling leaves,

@@ -16,8 +16,8 @@ export const meijiPack: EraDataPack = {
   props: { family: 'meiji', lamps: 'lit', rails: 'iron', signs: false, valley: 'rail' },
   decay: 0.06,
   backdrop: {
-    far: { texture: 'skyline_meiji_far.png', distance: 900, height: 125, parallax: 0.02, tint: 0xa09aa0, opacity: 0.9 },
-    near: { texture: 'skyline_meiji_near.png', distance: 780, height: 145, parallax: 0.04, tint: 0x7e7a82, opacity: 0.95 },
+    far: { texture: 'skyline_meiji_far.png', distance: 900, height: 125, parallax: 0.02, tint: 0xa09aa0, opacity: 0 },
+    near: { texture: 'skyline_meiji_near.png', distance: 780, height: 145, parallax: 0.04, tint: 0x7e7a82, opacity: 0 },
     haze: { color: 0xcdc6c0, amount: 0.5 },
   },
   ambience: {

@@ -35,7 +35,7 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
 }
 
 /** Bamboo: an opaque green block (culms sample it) plus slender lance-leaf sprays on a transparent ground. */
-function bambooTexture(): THREE.CanvasTexture {
+export function bambooTexture(): THREE.CanvasTexture {
   return canvasTex(256, 256, (c) => {
     const rand = mulberry32(88);
     c.clearRect(0, 0, 256, 256);
@@ -77,7 +77,7 @@ function cedarCardTexture(): THREE.CanvasTexture {
 }
 
 /** One bamboo clump: several tapered, slightly leaning culms with nodes, topped with crossed leaf cards. Vertex colour carries the culm tint. */
-function bambooClumpGeometry(rand: () => number, culms = 6): THREE.BufferGeometry {
+export function bambooClumpGeometry(rand: () => number, culms = 6): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1);
   for (let i = 0; i < culms; i++) {

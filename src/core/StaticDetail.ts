@@ -8,6 +8,7 @@ import * as THREE from 'three';
  *  - hills: an object more than 60 m away that lies completely behind the mountain is skipped;
  *  - tiles: map-wide meshes (terrain, railings and posts along the path, boulders, lanterns) are cut into cells so that the parts
  *    behind the camera are skipped and the distance detail works per cell.
+ * `userData.ownDetail` marks meshes that are already cut into sensible pieces and bring their own distance version (the countryside, the far land).
  */
 const CELLS = [0.012, 0.025, 0.05, 0.1, 0.2];   // merge grid per level (m)
 const PIXEL = 0.6;                              // a level is used once its grid is smaller than this many pixels
@@ -122,7 +123,7 @@ export class StaticDetail {
     for (const r of roots) { r.updateMatrixWorld(true); r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.frustumCulled && !Array.isArray(m.material) && m.geometry.attributes.position && !skip(m)) found.add(m); }); }
     const all = [...found];
     for (const o of all.slice()) {
-      const r = sphereOf(o).radius; if (r < 150) continue;
+      const r = sphereOf(o).radius; if (r < 150 || o.userData.ownDetail) continue;
       if ((o as THREE.InstancedMesh).isInstancedMesh ? !/^(boulders|lanterns)$/.test(o.name) : !o.geometry.index || triCount(o.geometry) < 4000) continue;
       tile(o, /terrain/.test(o.name) ? (r > 700 ? r / 1.6 : Math.max(170, r / 3)) : 70); for (const k of o.children) if (k.name === o.name && (k as THREE.Mesh).isMesh && !all.includes(k as THREE.Mesh)) all.push(k as THREE.Mesh);
     }
@@ -136,7 +137,7 @@ export class StaticDetail {
     const levels = new Map<unknown, { pos: unknown; lods: Item['lods'] }[]>();                // by triangle list, then corner positions (tiles share the positions, instance sets share both)
     for (const o of all) {
       const g = o.geometry, mat = o.material as THREE.Material, lods: Item['lods'] = [];
-      if (triCount(g) >= 250 && sphereOf(o).radius < 120 && !mat.alphaTest && !mat.transparent && g.attributes.normal && !Object.keys(g.morphAttributes).length) {
+      if (triCount(g) >= 250 && sphereOf(o).radius < 120 && !mat.alphaTest && !mat.transparent && !o.userData.ownDetail && g.attributes.normal && !Object.keys(g.morphAttributes).length) {
         const pos = g.attributes.position, key = g.index ?? pos, same = levels.get(key) ?? [], known = same.find((l) => l.pos === pos)?.lods;
         if (known) for (const l of known) { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(l.g.attributes)) q.setAttribute(k, isInst(a) && g.attributes[k] ? g.attributes[k] : a); q.setIndex(l.g.index); q.boundingSphere = g.boundingSphere; lods.push({ g: q, cell: l.cell }); }   // same part, other instances
         else {

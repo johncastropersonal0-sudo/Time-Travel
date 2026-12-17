@@ -38,6 +38,8 @@ ShaderChunk.fog_pars_fragment = /* glsl */`
   #endif
   #ifdef FOG_EXP2
     uniform float fogDensity;
+    // share of a surface that shows through the air: thick fog as before up to about 160 m, then a long clear tail, so far hills keep a trace of their colour; gone in fog and heavy rain
+    float farAir(float dens, float d) { return max(exp(-dens * dens * d * d), 0.72 * smoothstep(0.0085, 0.0045, dens) * exp(-0.13 * dens * d)); }
     const float HF_FLOOR = -14.0, HF_SCALE = 1.0 / 17.0;
     void heightFog(inout vec3 col, vec4 ray) {
       float amt = floor(fogDensity) / ${STEPS}.0, dens = fract(fogDensity);
@@ -59,7 +61,7 @@ ShaderChunk.fog_pars_fragment = /* glsl */`
 ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG
   #ifdef FOG_EXP2
-    if (fogDensity < 1.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1.0 - exp(-fogDensity * fogDensity * vFogRay.w * vFogRay.w));
+    if (fogDensity < 1.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1.0 - farAir(fogDensity, vFogRay.w));
     else heightFog(gl_FragColor.rgb, vFogRay);
   #else
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogRay.w));

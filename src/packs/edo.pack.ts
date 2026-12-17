@@ -16,8 +16,8 @@ export const edoPack: EraDataPack = {
   props: { family: 'edo', lamps: 'lit', rails: 'wood', signs: true, valley: 'rural' },
   decay: 0.12,
   backdrop: {
-    far: { texture: 'skyline_edo_far.png', distance: 900, height: 120, parallax: 0.02, tint: 0x9aa8a0, opacity: 0.9 },
-    near: { texture: 'skyline_edo_near.png', distance: 780, height: 140, parallax: 0.04, tint: 0x7a8a80, opacity: 0.95 },
+    far: { texture: 'skyline_edo_far.png', distance: 900, height: 120, parallax: 0.02, tint: 0x9aa8a0, opacity: 0 },
+    near: { texture: 'skyline_edo_near.png', distance: 780, height: 140, parallax: 0.04, tint: 0x7a8a80, opacity: 0 },
     haze: { color: 0xcfd0c0, amount: 0.5 },
   },
   ambience: {

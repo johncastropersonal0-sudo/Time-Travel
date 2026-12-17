@@ -16,8 +16,8 @@ export const modernPack: EraDataPack = {
   props: { family: 'modern', lamps: 'lit', rails: 'steel', signs: true, valley: 'city' },
   decay: 0,
   backdrop: {
-    far: { texture: 'skyline_modern_far.png', distance: 900, height: 130, parallax: 0.02, tint: 0x8fa2b4, opacity: 0.9 },
-    near: { texture: 'skyline_modern_near.png', distance: 780, height: 150, parallax: 0.04, tint: 0x6c8196, opacity: 0.95 },
+    far: { texture: 'skyline_modern_far.png', distance: 900, height: 130, parallax: 0.02, tint: 0x8fa2b4, opacity: 0 },
+    near: { texture: 'skyline_modern_near.png', distance: 780, height: 150, parallax: 0.04, tint: 0x6c8196, opacity: 0 },
     haze: { color: 0xb9c7d2, amount: 0.55 },
   },
   ambience: {

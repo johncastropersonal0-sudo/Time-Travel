@@ -7,8 +7,8 @@ import type { SkylineLayer } from '../packs/schema';
  * `skyline_<era>_<far|near>.png` strips, with their distance, height, tint, opacity, haze and parallax read from
  * `backdrop` in the era packs. The rings follow the camera (nearly, so there is a hint of parallax), are tinted toward the fog
  * colour, depth-tested against the mountain and cross-fade with the era timelapse: looking back down the valley shows
- * Edo machiya roofs, Meiji brick and chimneys or the modern Kyoto skyline. An opacity of 0 switches a ring off: the Reclaimed Future
- * has real geometry instead (RuinedCity.ts).
+ * Edo machiya roofs, Meiji brick and chimneys or the modern Kyoto skyline. An opacity of 0 switches a ring off; all four eras do so now,
+ * because they have real geometry instead (FarLand.ts, RuinedCity.ts).
  */
 interface Ring { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; era: number; parallax: number; base: number; haze: THREE.Color; hazeAmt: number; tint: THREE.Color }
 

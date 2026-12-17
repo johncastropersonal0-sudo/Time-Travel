@@ -249,7 +249,7 @@ Senbon spacing 1.36 -> 0.95 m, mid-stairs 5.5 -> 1.3 m, upper-stairs 7.5 -> 2.8 
 One section at a time; each waits for the user's OK and is then committed. Undo point before the work: commit `74c6a52`.
 
 - [x] 1 Hills: approved by the user
-- [ ] 2 World variety (at least 5 hut designs, scenery in every direction, varied backdrop)
+- [x] 2 World variety: approved by the user
 - [ ] 3 Fire guardian (base colour **bright blue**, not orange; worried paler, sad darker, happy gold, angry red)
 - [ ] 4 Opening cutscene
 - [ ] 5 Puzzles: five proposals; build none until the user picks
@@ -283,3 +283,22 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 **Checks, all passing:** typecheck, build, `test:packs` (612), `verify:journey`, `verify:visual --gpu` (40 pictures, 1900 trees in every era). 640 test walks over the hills (54 km): no falls; the only stops were at solid things such as trees. All trees stand exactly on the ground; the drawn ground and the ground things stand on differ by less than 6 cm in 99 % of places.
 
 **Still open:** the land near the summit rises at 20-25 degrees, because the mountain keeps its height. The plain huts and the repeating skyline are section 2.
+
+## 2 World variety
+**The problem:** outside the shrine there was bare grass, a flat beige valley with copies of one hut, and a skyline picture repeated 12-15 times around the player (the ring of pagodas).
+
+**Done**
+- `src/world/Huts.ts`: a building kit with 17 designs (thatched farmhouse, the same under tin, A-frame farmhouse, storehouse, town house, tea house, woodcutter's hut, stilt granary, painted western house, brick hall, school, two-storey house, flat-roofed house, flats, greenhouse, shop, ruin) and 14 small things (wells, haystacks, carts, stone figures, a small shrine, watchtower, drying racks, scarecrows, poles, trucks ...). Size, colour and proportions are drawn anew for each one.
+- `src/world/HutMaterial.ts`: one material with 16 painted surfaces, so a whole village is one draw call per era. Windows light up after dark.
+- `src/world/Countryside.ts`: 88 sites on all sides of the mountain: villages along a lane, farms, rice terraces, tea slopes, bamboo, groves, small shrines, tea houses, pampas grass. 192 building plots, 570 new trees. A plot keeps its place through time while its building changes; in 2126 most are ruins. Nothing stands on the path, the side path, the shrines, the garden or in a forest tree.
+- `src/world/FarLand.ts` (moved out of `EraProps.ts`): the valley and the land all around as real geometry: woods, fields, villages, a river, temples, a Meiji town with stacks, today's city with windows, and mountains that differ in every direction.
+- Distance haze (`HeightFog.ts`): as before up to about 160 m; beyond that far things keep a trace of their colour instead of turning plain beige. Fog and rain still hide them.
+- The skyline strips are switched off in all eras (opacity 0 in the packs, as 2126 already had).
+
+**Checks, all passing:** typecheck, build, `test:packs` (612), `test:textures` (50), `verify:journey` (all goals reachable in all eras), `verify:visual --gpu` (40 pictures, 1900 forest trees in every era). 192 plots measured: no ground above a floor, no floor without its stone base, none overlapping; 6 to 42 plots in each of eight directions. 640 test walks (48 km): no falls.
+
+**Speed:** Medium 71-152 FPS at the shrine views (72-117 before), 89-211 inside the villages. High at full picture size, old and new in turns: 40 -> 39, 48 -> 47, 45 -> 42, 40 -> 39, 57 -> 54, 35 -> 34. With automatic quality on the warm Mac both versions step down; the new one about one step earlier, once as far as Low in 2126. Building the countryside adds about 0.6-0.8 s to the loading time.
+
+**Seen once, not repeated:** during one High test the browser lost its graphics connection and the game reloaded itself. Six more sessions and 60 quick jumps between villages and eras did not bring it back.
+
+**Not possible yet:** the buildings on the hills cannot be entered.

@@ -20,10 +20,12 @@ import { ERA_COUNT, eraBits, packAt } from '../packs/registry';
 import { buildRomon, buildHonden, buildTemizuya, type Building } from './Buildings';
 import { buildLanterns, buildKitsune, buildOmokaru, buildBoulders, buildLeafLitter, type LanternSpot, type FoxAttribute } from './Props';
 import { Forest } from './Forest';
+import { Countryside } from './Countryside';
 import { FutureEdge } from './FutureEdge';
 import { loadLanternModel, type LanternModel } from './LanternModel';
 import { RuinedCity } from './RuinedCity';
-import { buildEraProps, type EraProp, type ValleySites } from './EraProps';
+import { buildEraProps, type EraProp } from './EraProps';
+import type { ValleySites } from './FarLand';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
 
@@ -58,11 +60,15 @@ export class World {
   private disposables: { dispose(): void }[] = [];
   mats!: Mats;
   forest!: Forest;
+  /** villages, farms, fields and groves on the hills all around */
+  country!: Countryside;
   toriiCount = 0;
   ruins!: GateRuins;
   interiors!: Interiors;
   /** world positions of the kitsune statues (debug views and close-up checks) */
   readonly kitsune: { x: number; y: number; z: number; yaw: number }[] = [];
+  /** metres within which the villages are drawn in full (quality tier) */
+  countryReach = 260;
   private edge?: FutureEdge;
   private lanternModel: LanternModel | null = null;
   private kitsuneLod: { fine: THREE.Mesh; coarse: THREE.Mesh; x: number; y: number; z: number }[] = [];
@@ -347,6 +353,12 @@ export class World {
     // --- cedar forest ---
     this.forest = new Forest(this, m);
     this.group.add(this.forest.group);
+    this.country = new Countryside({
+      terrainAt: (x, z) => this.terrainAt(x, z), nearest: (x, z) => P.nearest(x, z, this.near), trailDistance: (x, z, max) => this.trail.distance(x, z, max), nearPad: (x, z, k) => this.nearPad(x, z, k),
+      trees: this.forest.trees, colliders: this.colliders, lookout: this.trail.lookout,
+    });
+    this.group.add(this.country.group); this.disposables.push(this.country); this.eraProps.push(...this.country.props); this.walkers.push(this.country.walkAt); this.valley.near = this.country.hearths;
+    for (const o of this.group.getObjectByName('terrain')!.children) if (/near|mid/.test(o.name)) this.country.tread(o as THREE.Mesh);
     // Reclaimed Future vegetation on the EXISTING trees (moss rings, vines, hanging moss, ferns): added around them, no tree is touched
     const tg = new TreeGrowth(this, m, this.forest.trees, mulberry32(4711));
     this.group.add(tg.group);
@@ -394,6 +406,7 @@ export class World {
   update(dt: number, cam: THREE.Vector3): void {
     this.forest?.update(dt, cam);
     this.edge?.update(dt, cam);
+    this.country.update(cam, this.countryReach);
     for (const k of this.kitsuneLod) {
       const d2 = (k.x - cam.x) ** 2 + (k.y - cam.y) ** 2 + (k.z - cam.z) ** 2;
       k.fine.visible = d2 < 24 * 24; k.coarse.visible = d2 >= 24 * 24 && d2 < 170 * 170;

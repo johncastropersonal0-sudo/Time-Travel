@@ -36,6 +36,9 @@ export interface TestHook {
   landmarks: () => string[];
   teleport: (target: string | number) => void;
   gateCounts: () => Record<string, number>;
+/** what stands on the hills around the mountain, and each building plot as [x, z, width, depth, yaw, floor height] */
+  country: () => { stats: Record<string, unknown>; plots: number[][] };
+  noFog: (on: boolean) => void;
   gateVariants: () => number;
   foxes: () => { x: number; y: number; z: number; yaw: number }[];
   pinFlies: (x: number, y: number, z: number, on?: boolean) => void;
@@ -57,6 +60,8 @@ export interface TestHook {
   halls: () => { x: number; y: number; z: number; yaw: number; sc: number; amt: number }[];
   setPose: (x: number, y: number, z: number, yaw: number, pitch: number) => void;
   ground: (x: number, z: number) => number;
+  /** the bare land, without stairs, platforms and terraces */
+  terrain: (x: number, z: number) => number;
   breakdown: (top?: number) => { name: string; tris: number; draws: number }[];
   placeAt: (x: number, z: number, yaw: number, pitch?: number) => void;
   sim: (yaw: number, seconds: number, opts?: { sprint?: boolean; jumpEvery?: number; strafe?: number }) => { x: number; y: number; z: number; minClear: number; fell: number; distMoved: number; stuckFrames: number };
@@ -98,12 +103,14 @@ export function installTestHook(ctx: TestContext): void {
   window.__DEBUG_CAMERA__ = {
     landmarks: () => world.landmarks.map((l) => l.id),
     gateCounts: () => ({ ...world.ruins.counts }),
+    country: () => ({ stats: { ...world.country.stats, designs: [...world.country.stats.designs] }, plots: world.country.footprints }),
+    noFog: (on) => { rig.noFog = on; },
     gateVariants: () => VARIANTS.length,
     foxes: () => world.kitsune.map((k) => ({ ...k })),
     flyProbe: () => wildlife.probe(),
     pinFlies: (x, y, z, on = true) => wildlife.pin(x, y, z, on),
     nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
-    show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { o.visible = on; n++; } }); return n; },
+    show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { if (!on) o.userData.was ??= o.visible; o.visible = on && (o.userData.was ?? true); if (on) delete o.userData.was; n++; } }); return n; },
     where: (name) => { let at: number[] | null = null; scene.traverseVisible((o) => { if (!at && o.name === name) at = o.getWorldPosition(new THREE.Vector3()).toArray(); }); return at; },
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: live().tierName, scale: adaptive.scale, why: live().tierWhy }; },
@@ -117,6 +124,7 @@ export function installTestHook(ctx: TestContext): void {
     shadowStats: () => ({ renders: live().shadowRenders, frames: live().shadowFrames }),
     halls: () => world.interiors.halls.map((h) => ({ x: h.ox, y: h.oy, z: h.oz, yaw: h.yaw, sc: h.sc, amt: h.amt })),
     ground: (x, z) => world.walkAt(x, z),
+    terrain: (x, z) => world.terrainAt(x, z),
     // what the camera would draw right now, grouped by mesh name (frustum + visibility + layer test): where the triangles / draw calls go
     breakdown: (top = 25) => {
       camera.updateMatrixWorld(); const fm = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), fr = new THREE.Frustum().setFromProjectionMatrix(fm);

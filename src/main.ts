@@ -11,6 +11,7 @@ import { PlanarReflection } from './world/Water';
 import { AudioEngine, type Surface } from './audio/Audio';
 import { SettingsPanel, type SettingsState } from './ui/Settings';
 import { setLodScale } from './world/Forest';
+import { hutNight } from './world/HutMaterial';
 import { Backdrop } from './world/Backdrop';
 import buildingsData from './data/buildings.json';
 import * as THREE from 'three';
@@ -264,7 +265,7 @@ async function main(): Promise<void> {
     applyRes();
     applyShadowPreset(tier.shadow);
     setAO(tier.ao); finish.rays = tier.rays; finish.bloom = tier.bloom;
-    setLodScale(tier.lod); world.forest.markDirty();
+    setLodScale(tier.lod); world.forest.markDirty(); world.countryReach = 260 * tier.lod;
     applyMotion();
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
     weather.streaks.setScale(tier.particles);
@@ -384,6 +385,7 @@ async function main(): Promise<void> {
     backdrop.update(camera.position, era.era, era.target, era.progress, (scene.fog as THREE.FogExp2).color);
     weather.streaks.follow(camera.position);
     const pondD = camera.position.distanceTo(garden.pondCenter), night = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.05, 0.3);
+    hutNight.value = weather.id === 'rain' ? 0 : night;
     ambience.update(dt, era, camera.position, weather.id === 'rain' ? 0 : night, renderer.domElement.height);
     {
       wildlife.setAmounts(weather.birds, weather.flies * (1 - night));
