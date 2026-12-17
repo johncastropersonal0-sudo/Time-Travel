@@ -34,7 +34,7 @@ Later eras (Edo, Meiji), skyline, weather, water and wildlife are not yet built.
 - Fern, shrub, grass, moss and cedar-spray textures are generated procedurally at startup (`src/materials/VegTextures.ts`); they are stylised, not photographic scans.
 
 ## Landmark notes (E) and era years
-- `src/world/LandmarkNotes.ts` holds the per-era notes. Dates are stated as "traditionally"/"commonly dated" (Rōmon 1589 attributed to Toyotomi Hideyoshi; present main hall commonly dated 1499). Scenery differences between eras are artistic reconstruction and are labelled as such; the Koi Garden is fictional.
+- The per-era notes are in the era packs (`notes` in `src/packs/*.pack.ts`). Dates are stated as "traditionally"/"commonly dated" (Rōmon 1589 attributed to Toyotomi Hideyoshi; present main hall commonly dated 1499). Scenery differences between eras are artistic reconstruction and are labelled as such; the Koi Garden is fictional.
 - `src/era/EraData.ts`: displayed ranges are approximate (Edo ~1603–1867, Meiji ~1868–1912). The anchor years 1750 and 1895 are only the targets of the rewind counter, not documented dates.
 
 ## Data packs and the Reclaimed Future era (~2126)
@@ -52,3 +52,9 @@ Later eras (Edo, Meiji), skyline, weather, water and wildlife are not yet built.
 - **[F] Fictional:** the Zen sanctuary garden (`src/world/Garden.ts`): the raised yin-yang pond, its S-ridge and islets, the moss lawn, clipped azaleas and rock groups, karesansui bed, maples, lily pads and lotus. A taiko-bashi is normally a steep *wooden* arch; the stone version here is a design choice. Karesansui and yin-yang ponds are real Japanese garden ideas, but this layout is invented.
 - **[F] Fictional:** the weather cycle (overcast, morning, golden hour, sunset, twilight, rain) is applied on top of every era, including Edo, Meiji and the future. Colour temperatures in the labels (6200 K, 3600 K, 12000 K, 2200 K lantern glow) are artistic targets, not photometric measurements.
 - **[U] Uncertain:** crows and songbirds, butterflies and koi are generic; no species-level accuracy is claimed. Procedural audio (wind, water, rain, hyoshigi clappers, footsteps, bell) is synthesised, not recorded.
+
+## The journey and the moving valley
+- **[F] Fictional:** the story, the five stages, the plaques, verses, letters, relics and all machines (clockwork shrine, season bells, telegraph clock, ring of time, circle bell). No such objects exist at the shrine, and the texts are invented, not quotations.
+- **[V] Verified:** Inari's foxes carry a sheaf of rice, a granary key, a jewel and a scroll. Inari Station opened in 1879 (the answer of the telegraph clock). That the mountain god comes down to the fields in spring and goes home in autumn is a widespread folk belief; the verses that use it are invented.
+- **[F] Fictional:** gates going up in seconds, and the order of their building; donated gates are really put up one at a time by carpenters, and worn ones are replaced.
+- **[U]/[F]:** the trains, the viaduct, the chimney smoke, hearth smoke, river mist and lit windows in the valley are illustrative. Their routes and positions are not mapped.

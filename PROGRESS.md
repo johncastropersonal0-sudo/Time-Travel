@@ -8,7 +8,7 @@
 ## Rules
 - Do ONE stage, then stop, report, and wait for "next". Split a stage if too big (B3a, B3b).
 - Update this file after every stage: done, files changed, next.
-- After each stage: no console errors; time travel (T/B), controls and HUD still work.
+- After each stage: no console errors; the journey, controls and HUD still work (`npm run verify:journey`).
 - Change nothing outside the current stage. No heavy new dependencies. Ask if unclear.
 - **Hard rule:** never remove, hide, thin out, shrink or replace any existing tree in any era, including 2126. Overgrowth is added on and around trees. Check the tree count is unchanged after any vegetation change.
 - Edo, Meiji and Modern keep working as before. Use instancing and shared materials.
@@ -193,3 +193,38 @@ Senbon spacing 1.36 -> 0.95 m, mid-stairs 5.5 -> 1.3 m, upper-stairs 7.5 -> 2.8 
 **Not verified:** High tier frame rate, other machines. The 2126 main hall can dip to ~64 FPS when this fanless Mac is hot.
 
 **Next:** (1) walking east from the koi garden stops at the garden wall (x ~ 82); (2) foliage density by device.
+
+# The journey: stages instead of time-travel keys — done (2026-12-17)
+**Done** (one commit each)
+1. **Controls removed:** the teleport keys (0-9), T / B / G time-travel keys, the clickable year and the gate overlay are gone, with their code. The automatic checks use `src/dev/testHook.ts`, which exists only on the dev server with `?test`.
+2. **Data packs:** `eras.json` was merged into the era packs; each pack now also holds its skyline, decay, notes and moving things (`ambience`). New `journey.pack.ts`: stages, clues, machines, puzzles, start points, gate-building timing. The validator checks fields, ranges and every reference (era, landmark, next stage, answer). `npm run test:packs`: 600+ checks, including damaged packs and damaged saves.
+3. **Gates are built and taken down** (`GateBuild.ts`, `GateBuildFX.ts`): one function of time in the vertex shader (posts rise, beams drop in and knock, dust), so running it backwards is exactly the same animation in reverse. Counts: Modern 532, Edo 178, Meiji 355, 2126 532 (broken variants).
+4. **Every era moves** (`Ambience.ts` directs `LeafFall`, `Motes`, `ValleyLife`, `Flame`): leaves and dust / fireflies / ash / spores per era, hearth smoke, chimneys, river mist, a steam train (Meiji), an electric train (Modern), lit windows at night, flickering lamps, swinging paper lanterns and shide. All of it is computed in shaders; whatever belongs to an era that is not showing is switched off.
+5. **Five stages** (`src/story/`): clockwork shrine → season bells → telegraph clock → ring of time → circle bell. Foxfire leads the way, a panel shows what is found, solving a machine starts the time travel. Progress is saved.
+6. **Low-spec pass:** see below.
+
+**Low-spec pass, measured** (MacBook, Apple A18 Pro, 1408 x 750, frame cap off; other programs were using the GPU too)
+- Low: 115-163 FPS; with the processor slowed down 4x the average frame is still 6.7-10 ms. Triangles at Yotsutsuji (Meiji): 1.69M -> 0.85M.
+- Medium, 14 views: 84-202 FPS, no slower than before the new animations.
+- High: 63-87 FPS in the eight heaviest views once dynamic resolution has settled (it lowers the render size to 72%, and may drop to Medium). At full size without it: 43-82 FPS, because it shades 2.25x as many pixels as Medium with 4x edge smoothing.
+- Memory made per frame while walking: 89 -> 77 KB; what is left is made inside three.js. The search for the nearest path point is 4.5x faster with identical results (60,000 random points).
+- 16 more time travels: textures, shader programs and page elements unchanged, one more geometry, heap +0.5 MB. During a time travel on Low the typical frame is 7-14 ms.
+- Nothing was removed from the forest: 1900 trees in every era.
+
+**Decisions made**
+- Test hook only with the dev server and `?test`. The only automatic carry is at the end of the circle, from the summit back to the great gate, behind a fade.
+- A machine stays sealed until all clues of its stage are read, so a puzzle cannot be solved by trying everything.
+- Clue stands belong to their era and stay there; they can be read again later. A solved stage is saved as the next one.
+- Gates missing in Meiji are built before they fall in 2126. A travel request in mid-travel turns round or queues.
+- A time travel takes 6 s. The year counter opens in the middle, then makes room for the gates.
+- A Modern viaduct was added where its 2126 ruin already stood. The valley gets darker at night so lit windows can be seen.
+- Leaves race while time runs forward and rise while it runs back.
+- Low draws no clear coat or cloth sheen and uses two lamp lights instead of four. An automatic step down does not rebuild shaders (that would stall the game), so these two apply from the next start, or at once when the player picks Low.
+- Grains under 0.7 pixel (far pond pebbles) are not sent to the GPU.
+- The stage title waits until the instructions panel is closed. Clicking the panel itself now starts the game (before, only a click beside it did).
+
+**Checks, all passing:** typecheck, build, `test:packs` (600 checks), `test:textures` (50), `verify:visual --gpu` (36 pictures in four eras, no errors, 1900 trees in each), and the new `verify:journey`: it plays all five stages with the keyboard, then travels back and forth quickly and looks for wrong gate counts and leaks.
+
+**Not verified:** real low-end hardware (only simulated with a slowed processor), how the sounds sound, whether the puzzles are fun or too easy for someone who has not seen the answers.
+
+**Next:** (1) play the journey once by hand; (2) walking east from the koi garden stops at the garden wall (x ~ 82); (3) touch controls.

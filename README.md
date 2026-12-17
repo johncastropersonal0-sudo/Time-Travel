@@ -1,6 +1,11 @@
 # Fushimi Inari Taisha — Time Travel
 
-A first-person, procedural (no downloaded models) recreation of Fushimi Inari Taisha in Three.js (WebGL 2) with four eras you can travel between: Modern, Edo, Meiji and an imagined Reclaimed Future (~2126). One mountain, one coordinate space, four material / prop / lighting layers.
+A first-person recreation of Fushimi Inari Taisha in Three.js (WebGL 2) in four eras: Modern, Edo, Meiji and an imagined Reclaimed Future (~2126). One mountain, one coordinate space, four material / prop / lighting layers. Almost everything is generated in code; the koi, butterfly and lantern models were supplied.
+
+## The journey
+You do not choose the era. The mountain is climbed once, in five stages: **Modern → Edo → Meiji → 2126 → Modern**. In each stage, follow the blue foxfire to the clues, read them, then work the machine they belong to. Solving it starts the time travel: gates are built as time runs forward and taken down, by the same animation in reverse, as it runs back. A machine stays sealed until every clue of its stage has been read. Progress is saved in the browser; `O` → *Restart the journey* begins again.
+
+Stages, clues, puzzles and texts are data: `src/packs/journey.pack.ts`. Everything that belongs to one era (light, number of gates, decay, skyline, moving things in the air and the valley, notes) is in `src/packs/<era>.pack.ts`. `npm run test:packs` checks all of them.
 
 ## Run
 ```
@@ -10,14 +15,18 @@ npm run build        # typecheck + production build
 npm run typecheck
 npm run textures     # regenerate public/textures/*.png (deterministic)
 npm run test:textures
+npm run test:packs     # data packs: fields, references between them, and the rules of the journey (no browser)
+npm run verify:journey # plays all five stages with the keyboard, then travels back and forth quickly and looks for leaks (about 2 minutes)
 npm run verify:visual -- --quick --quality=low --size=640x360   # screenshots to artifacts/screenshots/, fails on console / page / WebGL errors
 ```
-`verify:visual` needs Playwright (`npm i -D playwright && npx playwright install chromium`, already a devDependency). It reuses a dev server already running on port 5173, otherwise starts its own. It uses the SwiftShader software renderer unless you pass `--gpu`, so it is slow; it checks errors, tree count and eye height, not how the pictures look.
+The two `verify:` checks need Playwright (a devDependency; `npx playwright install chromium` once). They reuse a dev server already running on port 5173, otherwise they start their own. `verify:visual` uses the SwiftShader software renderer unless you pass `--gpu`, so it is slow; it checks errors, tree count and eye height, not how the pictures look. Do not save source files while one runs: the dev server reloads the page.
+
+The checks move the camera and the era through `window.__DEBUG_CAMERA__` (`src/dev/testHook.ts`). It exists only on the dev server and only with `?test` in the address; it is not in the built game.
 
 ## Controls
 | Key | Action |
 |---|---|
-| click | lock the pointer |
+| click | start; Esc gives the mouse back |
 | W A S D, Shift, C, Space | move, brisk walk, crouch, jump |
 | E (or click) | inspect a clue, use a machine, light a lantern, read a note |
 | R | back to the start of the current stage |
@@ -28,7 +37,7 @@ npm run verify:visual -- --quick --quality=low --size=640x360   # screenshots to
 | P or F3 | performance stats; H JP / EN labels; Q ambient occlusion |
 
 ## Quality tiers
-`High / Medium / Low` are chosen at start-up from GPU / device hints (`src/core/Quality.ts`), can be forced with `?quality=low|medium|high` or the settings panel, and lower their render size (then the tier) automatically when the game falls below 70 FPS or the screen's own refresh rate, whichever is lower. `?dyn=0` turns off dynamic resolution. A tier controls pixel ratio, MSAA samples, sun-shadow map size, ambient occlusion, god rays, bloom, planar water, tree LOD distances, ground-cover draw distance and particle / wildlife counts.
+`High / Medium / Low` are chosen at start-up from GPU / device hints (`src/core/Quality.ts`), can be forced with `?quality=low|medium|high` or the settings panel, and lower their render size (then the tier) automatically when the game falls below 70 FPS or the screen's own refresh rate, whichever is lower. `?dyn=0` turns off dynamic resolution. A tier controls pixel ratio, MSAA samples, sun-shadow map size, ambient occlusion, god rays, bloom, planar water, tree LOD distances, ground-cover draw distance, particle / wildlife counts, the number of lamp lights, clear coat on lacquer, and how early far-away things switch to coarser copies. A device that had to be stepped down starts on the lower tier for the next three days instead of stuttering its way down again; choosing a tier in the settings forgets that.
 
 ## Rolling back
 The work is committed in git (`git log`). `git checkout <commit> -- .` restores an earlier state; nothing outside this folder was changed.
