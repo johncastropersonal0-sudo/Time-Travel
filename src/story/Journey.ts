@@ -77,7 +77,7 @@ export class Journey implements Aimable {
       for (const clue of st.clues) { const prop = buildClue(clue, this.ins, mats); this.clues.push({ clue, prop, ...this.stand(i, era, clue.place, prop.root, 0.5) }); }
       const machine = buildMachine(st.era, st.machine.puzzle, this.ins, mats), p = st.machine.puzzle, at = this.stand(i, era, st.machine.place, machine.root, machine.foot[0]);
       machine.onSound = (long) => this.audio.tap(long); machine.root.updateMatrixWorld(true);
-      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? p.start : p.kind === 'restore' ? p.pieces.map(() => 0) : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'sluice' ? p.start.map(() => 1) : p.kind === 'telegraph' ? p.pattern : p.kind === 'restore' ? p.pieces.map(() => 2) : p.kind === 'parts' ? p.options.map(() => 1) : [] });
+      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? p.start : p.kind === 'restore' ? p.pieces.map(() => 0) : p.kind === 'gate' ? [0] : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'sluice' ? p.start.map(() => 1) : p.kind === 'telegraph' ? p.pattern : p.kind === 'restore' ? p.pieces.map(() => 2) : p.kind === 'gate' ? [p.rounds.length] : p.kind === 'parts' ? p.options.map(() => 1) : [] });
       world.colliders.addObb(at.at.x, at.at.z, machine.foot[0], machine.foot[1], at.yaw, 1 << era);
     });
     world.colliders.setEra(this.era.era);
@@ -221,6 +221,7 @@ export class Journey implements Aimable {
         if (index < n) this.label = L.state[index] === 2 ? T('Back in its place', '元の場所に戻った') : L.state[index] === 1 ? T(`Put down: ${p.pieces[index].en}`, `下ろす：${p.pieces[index].ja}`) : T(`Carry: ${p.pieces[index].en}`, `運ぶ：${p.pieces[index].ja}`);
         else this.label = L.state[p.answer.indexOf(index - n)] === 2 ? T('Restored', '元どおり') : held >= 0 ? T('Place it here', 'ここに置く') : T('Something is missing here', 'ここには何かが足りない');
       }
+      else if (p.kind === 'gate') this.label = index ? T('Turn back', '引き返す') : T('Go on', '進む');
       else if (p.kind === 'telegraph') this.label = index === 2 ? T('Listen to the message', '電信を聞く') : index ? T('Tap long', '長く叩く') : T('Tap short', '短く叩く');
       else if (p.kind === 'sluice') this.label = T(`Pull lever ${index + 1}`, `レバー${index + 1}を引く`);
       else if (p.kind === 'tiles') this.label = T(`Turn piece ${index + 1}`, `${index + 1}番目の木片を回す`);

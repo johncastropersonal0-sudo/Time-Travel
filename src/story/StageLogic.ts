@@ -25,12 +25,12 @@ export class StageLogic {
   /** first clue that has not been read yet */
   get nextClue(): CluePack | null { return this.stage.clues.find((c) => !this.found.has(c.id)) ?? null; }
   /** how many things there are to use on this machine */
-  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'telegraph' ? 3 : p.kind === 'restore' ? p.pieces.length * 2 : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
+  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'telegraph' ? 3 : p.kind === 'gate' ? 2 : p.kind === 'restore' ? p.pieces.length * 2 : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
 
   enter(index: number): void {
     this.index = index; this.found.clear(); this.solved = false;
     const p = this.stage.machine.puzzle;
-    this.state = p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? [...p.start] : p.kind === 'restore' ? p.pieces.map(() => 0) : p.kind === 'parts' ? p.options.map(() => 0) : [];
+    this.state = p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? [...p.start] : p.kind === 'restore' ? p.pieces.map(() => 0) : p.kind === 'gate' ? [0] : p.kind === 'parts' ? p.options.map(() => 0) : [];
   }
 
   /** returns true the first time */
@@ -60,6 +60,12 @@ export class StageLogic {
       if (held < 0 || this.state[p.answer.indexOf(part - n)] === 2) return 'nothing';        // nothing in the hands, or the place is already filled
       if (p.answer[held] !== part - n) { this.state[held] = 0; return 'wrong'; }
       this.state[held] = 2; this.solved = this.state.every((v) => v === 2);
+      return this.solved ? 'solved' : 'place';
+    }
+    if (p.kind === 'gate') {                                                       // parts: 0 go on, 1 turn back. state[0]: views judged right so far; one wrong choice starts over
+      const round = this.state[0], right = p.rounds[round] > 0 ? 1 : 0;
+      if (part !== right) { this.state = [0]; return 'wrong'; }
+      this.state = [round + 1]; this.solved = round + 1 === p.rounds.length;
       return this.solved ? 'solved' : 'place';
     }
     if (p.kind === 'telegraph') {                                                  // parts: 0 short key, 1 long key, 2 listen

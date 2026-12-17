@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder, lathe, type V3 } from '../core/Geo';
-import type { CluePack, PackId, PuzzlePack } from '../packs/schema';
+import type { CluePack, PackId, PuzzlePack, Text } from '../packs/schema';
 import { packAt, eraSlot } from '../packs/registry';
 import { BOARD, INK, Inscriptions, PAPER, SERIF, vertical } from './Inscriptions';
 
@@ -441,6 +441,73 @@ function buildTelegraph(p: Extract<PuzzlePack, { kind: 'telegraph' }>, ins: Insc
   return machine;
 }
 
+// ---- the gate with your name ----
+const GW = 512, GH = 320;
+/** the view through the gate: a road of vermilion gates going away into the dusk. `odd` 1..4 adds a thing that does not belong (vending machine, power pole, drone, glowing sign); `name` shows the last gate with its carved name */
+function paintGate(c: CanvasRenderingContext2D, odd: number, name: Text | null): void {
+  const cx = GW / 2, cy = GH * 0.5, sky = c.createLinearGradient(0, 0, 0, GH);
+  sky.addColorStop(0, '#1d2c3d'); sky.addColorStop(0.55, '#d27a3c'); sky.addColorStop(1, '#2b1b13'); c.fillStyle = sky; c.fillRect(0, 0, GW, GH);
+  const road = c.createLinearGradient(0, cy, 0, GH); road.addColorStop(0, '#6e6150'); road.addColorStop(1, '#a8967a'); c.fillStyle = road; c.beginPath(); c.moveTo(cx - 10, cy); c.lineTo(cx + 10, cy); c.lineTo(GW * 0.82, GH); c.lineTo(GW * 0.18, GH); c.fill();
+  const gate = (i: number): void => {
+    const k = Math.pow(0.74, i), hw = 150 * k, top = cy - 130 * k, base = cy + 125 * k, post = Math.max(2, 17 * k);
+    c.fillStyle = `hsl(10, 72%, ${44 - i * 3.2}%)`;
+    for (const s of [-1, 1]) c.fillRect(cx + s * hw - post / 2, top, post, base - top);
+    c.fillRect(cx - hw - 26 * k, top - 4 * k, 2 * (hw + 26 * k), 15 * k); c.fillRect(cx - hw, top + 34 * k, 2 * hw, 9 * k);
+    c.fillStyle = '#17110e'; c.fillRect(cx - hw - 26 * k, top - 8 * k, 2 * (hw + 26 * k), 5 * k);
+  };
+  for (let i = 9; i >= 1; i--) {
+    gate(i);
+    if (i === 3) { c.fillStyle = '#e8e2d4'; c.beginPath(); c.ellipse(cx + 118, cy + 78, 15, 10, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(cx + 128, cy + 70); c.lineTo(cx + 134, cy + 52); c.lineTo(cx + 140, cy + 70); c.lineTo(cx + 146, cy + 56); c.lineTo(cx + 148, cy + 74); c.fill(); }
+    if (i === 4) { c.fillStyle = '#ffcf7a'; c.fillRect(cx - 70, cy + 36, 10, 24); c.fillStyle = '#6d655b'; c.fillRect(cx - 74, cy + 60, 18, 20); }
+  }
+  if (name) {                                                                      // the last gate: gold plaque with the name, and a warm light behind it
+    const glow = c.createRadialGradient(cx, cy, 10, cx, cy, 230); glow.addColorStop(0, 'rgba(255,224,140,0.85)'); glow.addColorStop(1, 'rgba(255,224,140,0)'); c.fillStyle = glow; c.fillRect(0, 0, GW, GH);
+    gate(0); c.fillStyle = '#17110e'; c.fillRect(cx - 62, cy - 112, 124, 78); c.strokeStyle = '#e8c15a'; c.lineWidth = 3; c.strokeRect(cx - 62, cy - 112, 124, 78);
+    c.textAlign = 'center'; c.fillStyle = '#f6dc8a'; c.font = '48px serif'; c.fillText(name.ja, cx, cy - 66); c.font = '18px serif'; c.fillText(name.en, cx, cy - 42);
+    return;
+  }
+  c.save(); c.translate(cx, cy); c.scale(1.5, 1.5); c.translate(-cx, -cy);                // the odd thing, a little larger so that it is seen
+  if (odd === 1) { const x = cx - 108, y = cy + 78; c.fillStyle = '#2a6fc4'; c.fillRect(x, y - 62, 38, 62); c.fillStyle = '#d8ecff'; c.fillRect(x + 4, y - 56, 30, 22); for (let i = 0; i < 6; i++) { c.fillStyle = ['#e04a3a', '#f0c230', '#3ab05a'][i % 3]; c.fillRect(x + 6 + (i % 3) * 9, y - 28 + Math.floor(i / 3) * 9, 6, 6); } }
+  else if (odd === 2) { const x = cx - 96, y = cy + 84; c.fillStyle = '#5b5148'; c.fillRect(x, y - 150, 7, 150); c.fillRect(x - 22, y - 138, 52, 5); c.fillRect(x - 16, y - 120, 40, 4); c.strokeStyle = '#1a1612'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 22, y - 136); c.quadraticCurveTo(x - 80, y - 118, x - 150, y - 136); c.stroke(); }
+  else if (odd === 3) { const x = cx + 36, y = cy - 36; c.fillStyle = '#26282b'; c.fillRect(x - 16, y - 5, 32, 10); for (const s of [-1, 1]) { c.fillRect(x + s * 26 - 1, y - 12, 2, 12); c.fillStyle = 'rgba(180,200,220,0.8)'; c.beginPath(); c.ellipse(x + s * 26, y - 13, 17, 3.5, 0, 0, 7); c.fill(); c.fillStyle = '#26282b'; } c.fillStyle = '#ff3a2a'; c.fillRect(x - 3, y + 5, 6, 4); }
+  else if (odd === 4) { const x = cx - 22, y = cy - 30; c.fillStyle = 'rgba(70,230,255,0.35)'; c.fillRect(x - 40, y - 24, 80, 48); c.strokeStyle = '#7ff0ff'; c.lineWidth = 2; c.strokeRect(x - 40, y - 24, 80, 48); c.fillStyle = '#c8fbff'; c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('広告', x, y + 4); c.fillRect(x - 30, y + 10, 60, 3); }
+  c.restore();
+}
+function buildGate(p: Extract<PuzzlePack, { kind: 'gate' }>, ins: Inscriptions, mats: PropMats): Machine {
+  const S = 1.5, outer = new THREE.Group(), root = new THREE.Group(); root.scale.setScalar(S); outer.add(root);
+  const n = p.rounds.length, b = new GeoBuilder(), BX = 0.62, BZ = 0.62, BY = 0.66;
+  b.box('stone', 2.6, 0.3, 1.5, [0, -0.1, 0.2], [0, 0, 0], 0.03);
+  for (const s of [-1, 1]) { b.add('verm', new THREE.CylinderGeometry(0.1, 0.12, 2.2, 14), [s * 1.05, 1.1, 0]); b.box('stone', 0.4, 0.22, 0.4, [s * 1.05, 0.11, 0], [0, 0, 0], 0.02); }
+  b.box('verm', 2.8, 0.17, 0.26, [0, 2.2, 0], [0, 0, 0], 0.02); b.box('black', 2.9, 0.07, 0.3, [0, 2.31, 0], [0, 0, 0], 0.01); b.box('verm', 2.3, 0.11, 0.18, [0, 1.92, 0], [0, 0, 0], 0.01);
+  b.box('wood', 1.66, 1.1, 0.06, [0, 1.02, -0.02], [0, 0, 0], 0.01);
+  for (const x of [-BX, BX]) { b.box('stone', 0.34, BY, 0.34, [x, BY / 2, BZ], [0, 0, 0], 0.02); b.box('stone', 0.4, 0.06, 0.4, [x, BY + 0.03, BZ], [0, 0, 0], 0.01); }
+  b.add('ink', ins.sign('進', 0.26, 0.26), [-BX, BY * 0.5, BZ + 0.175]); b.add('ink', ins.sign('戻', 0.26, 0.26), [BX, BY * 0.5, BZ + 0.175]);
+  add(root, b, mats);
+  // the view: repainted only when the round changes
+  const cv = document.createElement('canvas'); cv.width = GW; cv.height = GH; const ctx = cv.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const view = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5 * GH / GW), new THREE.MeshBasicMaterial({ map: tex })); view.position.set(0, 1.02, 0.015); root.add(view);
+  // one lamp per round on the beam: lit for every right choice
+  const lampGeo = new THREE.SphereGeometry(0.055, 14, 10), lamps = p.rounds.map((_, i) => { const m = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, emissive: 0xffb347, emissiveIntensity: 0, roughness: 0.3 }), o = new THREE.Mesh(lampGeo, m); o.position.set((i - (n - 1) / 2) * 0.2, 1.92, 0.12); root.add(o); return m; });
+  // two buttons of bronze on stone posts: go on (left), turn back (right)
+  const knob = [-BX, BX].map((x) => pivot(root, [x, BY + 0.06, BZ], (m) => { m.add('bronze', new THREE.CylinderGeometry(0.11, 0.13, 0.08, 18), [0, 0.04, 0]); }, mats));
+  const pressed = [0, 0]; let shown = -1, glow = 0;
+  const machine: Machine = {
+    root: outer, aims: [-BX, BX].map((x) => new THREE.Vector3(x, BY + 0.12, BZ).multiplyScalar(S)), foot: [1.45 * S, 1.0 * S], top: 2.4 * S,
+    poke: (i) => { pressed[i] = 0.16; },
+    reset: () => { pressed.fill(0); shown = -1; },
+    update: (dt, state, run) => {
+      const r = Math.min(state[0] ?? 0, n);
+      if (r !== shown) { shown = r; ctx.clearRect(0, 0, GW, GH); paintGate(ctx, r < n ? p.rounds[r] : 0, r >= n ? p.name : null); tex.needsUpdate = true; }
+      glow += ((run > 0 ? 1 : 0) - glow) * Math.min(1, dt * 2);
+      lamps.forEach((m, i) => { m.emissiveIntensity += ((i < r ? 1.6 + glow : 0) - m.emissiveIntensity) * Math.min(1, dt * 8); });
+      for (let i = 0; i < 2; i++) { pressed[i] = Math.max(0, pressed[i] - dt); knob[i].position.y = BY + 0.06 - (pressed[i] > 0 ? 0.03 : 0); }
+    },
+    dispose: () => { tex.dispose(); (view.material as THREE.Material).dispose(); view.geometry.dispose(); lampGeo.dispose(); for (const m of lamps) m.dispose(); },
+  };
+  return machine;
+}
+
 // ---- what once stood here ----
 /** one of three old stone things, as it stood in 2026: kind 0 a fox, 1 a lantern, 2 a gate. `top` is the piece that broke off, built around `at` */
 function ruinPart(b: GeoBuilder, key: string, kind: number, top: boolean, at: V3 = [0, 0, 0]): void {
@@ -509,5 +576,6 @@ export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats
   if (p.kind === 'sluice') return buildSluice(p, ins, mats);
   if (p.kind === 'telegraph') return buildTelegraph(p, ins, mats);
   if (p.kind === 'restore') return buildRestore(p, mats);
+  if (p.kind === 'gate') return buildGate(p, ins, mats);
   return buildPull(mats);
 }

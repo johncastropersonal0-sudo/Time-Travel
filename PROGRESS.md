@@ -385,3 +385,8 @@ Restore kind: blue ghosts show the 2026 landmarks (lantern, gate, fox); three gl
 - Guardian angry look is scale 9; it stands back and rises so it towers without blocking the view (cost ~0.1 ms).
 - Speed buttons go up to 1000x (assistant: `speed 1000`).
 - FAR 240 -> 340 (walkable edge follows). Measured at the edge: 8.9 ms vs 8.7 ms before, so FPS is preserved. Tree count 1900 in every era.
+
+## 5e Puzzle 5: The Gate With Your Name (modern, summit)
+Gate kind. A gate frame shows the road ahead one view at a time (a canvas, repainted only when the round changes). Left button "go on" 進, right button "turn back" 戻. Views with nothing wrong need "go on"; views with something that does not belong (vending machine, power pole, drone, glowing sign) need "turn back". Five right choices in a row open the last gate with the name carved on it; a wrong choice starts over. Five lamps on the beam show progress.
+Data: `rounds: [0,1,0,3,2]` and `name: Hikaru / 光` in journey.pack.ts (the memory text must say the same name; test-packs checks it). Two clues (plaque near the inner shrine, scroll below the summit) explain the rule without giving the answer. Validator needs 3-8 rounds with both kinds. Memory 5: the name is Hikaru (light), the guardian is the flame carried as a child. Replaces the old circle bell (`pull` kind still exists in the code for tiny journeys).
+Checks: tsc, build, test:packs 638, verify:journey (all five stages), verify:visual --gpu (1900 trees in every era). Looked at screenshots: start, drone view, solved with 光 Hikaru and five lamps.

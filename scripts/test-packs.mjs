@@ -50,7 +50,7 @@ try {
     // the guardian's hints: three different steps, and the last one of a machine gives the whole answer in order
     for (const x of [...s.clues, s.machine]) ok(x.help.length === S.HELP_STEPS && new Set(x.help.map((h) => h.en)).size === S.HELP_STEPS && new Set(x.help.map((h) => h.ja)).size === S.HELP_STEPS, `${x.id}: needs ${S.HELP_STEPS} different hints`);
     // the last hint of a machine gives the whole answer in order: the faces to show, or how many times to turn each piece
-    const give = z.kind === 'parts' ? z.options : z.kind === 'restore' ? z.pieces.map((q) => q.en.split(' ').pop()) : z.kind === 'telegraph' ? z.pattern.map((v) => (v ? 'long' : 'short')) : z.kind === 'sluice' ? S.solveSluice(z.links, z.start).map((i) => String(i + 1)) : z.kind === 'tiles' ? z.answer.map((a, i) => String((a - z.start[i] + z.turns) % z.turns)) : z.answer?.map((a) => z.options[a]) ?? []; let at = -1;
+    const give = z.kind === 'gate' ? z.rounds.map((v) => (v ? 'back' : 'forward')) : z.kind === 'parts' ? z.options : z.kind === 'restore' ? z.pieces.map((q) => q.en.split(' ').pop()) : z.kind === 'telegraph' ? z.pattern.map((v) => (v ? 'long' : 'short')) : z.kind === 'sluice' ? S.solveSluice(z.links, z.start).map((i) => String(i + 1)) : z.kind === 'tiles' ? z.answer.map((a, i) => String((a - z.start[i] + z.turns) % z.turns)) : z.answer?.map((a) => z.options[a]) ?? []; let at = -1;
     ok(give.every((a) => (at = s.machine.help.at(-1).en.indexOf(a, at + 1)) >= 0), `${s.machine.id}: the last hint does not give the answer`);
   }
   for (const [k, l] of Object.entries({ ...J.guardian.opening, back: J.guardian.back, wrong: J.guardian.wrong })) ok(l.length > 0 && l.every((x) => S.MOODS.includes(x.mood)), `guardian: nothing to say for "${k}"`);
@@ -58,7 +58,7 @@ try {
 
   // ---- the journey played through by its rules (src/story/StageLogic.ts), once round and back to the start ----
   const { StageLogic } = await vite.ssrLoadModule('/src/story/StageLogic.ts'), L = new StageLogic(J);
-  const steps = (z) => (z.kind === 'restore' ? z.answer.flatMap((a, i) => [i, z.pieces.length + a]) : z.kind === 'telegraph' ? z.pattern : z.kind === 'sluice' ? S.solveSluice(z.links, z.start) : z.kind === 'tiles' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.turns) % z.turns).fill(i)) : z.kind === 'dials' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.options.length) % z.options.length).fill(i)) : z.kind === 'sequence' ? z.answer : z.kind === 'parts' ? z.options.map((_, i) => i) : [0]);
+  const steps = (z) => (z.kind === 'gate' ? z.rounds.map((v) => (v ? 1 : 0)) : z.kind === 'restore' ? z.answer.flatMap((a, i) => [i, z.pieces.length + a]) : z.kind === 'telegraph' ? z.pattern : z.kind === 'sluice' ? S.solveSluice(z.links, z.start) : z.kind === 'tiles' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.turns) % z.turns).fill(i)) : z.kind === 'dials' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.options.length) % z.options.length).fill(i)) : z.kind === 'sequence' ? z.answer : z.kind === 'parts' ? z.options.map((_, i) => i) : [0]);
   for (const s of J.stages) {
     ok(L.stage === s && !L.solved, `play: expected ${s.id}`);
     const z = s.machine.puzzle;
@@ -75,6 +75,11 @@ try {
       ok(L.use(n) === 'nothing', `${s.id}: a place accepted nothing`); ok(L.use(i) === 'take' && L.state[i] === 1, `${s.id}: a piece cannot be taken`);
       ok(L.use(n + bad) === 'wrong' && L.state[i] === 0, `${s.id}: a piece in the wrong place stays in the hands`);
       L.use(i); L.use(1); ok(L.state[i] === 0 && L.state[1] === 1, `${s.id}: two pieces are carried at once`); L.use(1); ok(L.state.every((v) => v === 0), `${s.id}: putting a piece down does not work`);
+    }
+    if (z.kind === 'gate') {                                                   // a wrong choice starts over; every right one counts; the name is the one in the memory
+      const first = z.rounds[0] ? 1 : 0; L.use(first); ok(L.state[0] === 1, `${s.id}: a right choice is not counted`);
+      ok(L.use(L.state[0] < z.rounds.length && z.rounds[1] ? 0 : 1) === 'wrong' && L.state[0] === 0, `${s.id}: a wrong choice does not start over`);
+      ok(s.memory.some((m) => m.en.includes(z.name.en) && m.ja.includes(z.name.ja)), `${s.id}: the memory does not say the name "${z.name.en}"`);
     }
     if (z.kind === 'telegraph') {                                              // nothing is judged before the last tap; a wrong message is wiped; listening wipes the taps too
       const wrong = z.pattern.map((v) => 1 - v); wrong.forEach((k, i) => ok(L.use(k) === (i === wrong.length - 1 ? 'wrong' : 'ring'), `${s.id}: wrong tap ${i + 1} is judged too early or too late`)); ok(!L.state.length && !L.solved, `${s.id}: a wrong message is not wiped`);
@@ -98,6 +103,8 @@ try {
   ok(breakJ((c) => { c.stages[0].clues[0].place.landmark = 'moon'; }) === null, 'accepted an unknown landmark');
   ok(breakJ((c) => { c.stages[0].machine.puzzle.answer = [9, 0, 0]; }) === null, 'accepted a turn outside the pieces\' turns');
   ok(breakJ((c) => { c.stages[0].machine.puzzle.start = [...c.stages[0].machine.puzzle.answer]; }) === null, 'accepted a puzzle that starts solved');
+  ok(breakJ((c) => { c.stages[4].machine.puzzle.rounds = [0, 0, 0]; }) === null, 'accepted a gate with nothing to turn back for');
+  ok(breakJ((c) => { c.stages[4].machine.puzzle.rounds = [1, 5, 0]; }) === null, 'accepted a gate with an odd thing it cannot show');
   ok(breakJ((c) => { c.stages[3].machine.puzzle.answer.pop(); }) === null, 'accepted fewer places than pieces');
   ok(breakJ((c) => { c.stages[1].clues[1].id = c.stages[1].clues[0].id; }) === null, 'accepted the same id twice');
   ok(breakJ((c) => { c.stages[3].next = 'stage-modern'; }) === null, 'accepted a stage that is never reached');

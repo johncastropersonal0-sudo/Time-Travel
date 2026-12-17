@@ -1,5 +1,5 @@
 import {
-  CLUE_PROPS, GATE_KEEPS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
+  CLUE_PROPS, GATE_KEEPS, GATE_ODDS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
   type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
 } from './schema';
 
@@ -139,6 +139,11 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
       const pattern = r.list(`${at}.pattern`, o.pattern).map(Number);
       if (pattern.length < 4 || pattern.length > 10 || pattern.some((v) => v !== 0 && v !== 1) || !pattern.includes(0) || !pattern.includes(1)) broken.push(`${at}.pattern needs 4 to 10 taps, short (0) and long (1) both`);
       return { kind, pattern };
+    }
+    if (kind === 'gate') {
+      const rounds = r.list(`${at}.rounds`, o.rounds).map(Number), name = r.text(`${at}.name`, o.name);
+      if (rounds.length < 3 || rounds.length > 8 || rounds.some((v) => !Number.isInteger(v) || v < 0 || v > GATE_ODDS) || !rounds.includes(0) || rounds.every((v) => v === 0)) broken.push(`${at}.rounds needs 3 to 8 views, some with nothing wrong (0) and some with one of the ${GATE_ODDS} odd things`);
+      return { kind, rounds, name };
     }
     if (kind === 'sluice') {
       const links = r.list(`${at}.links`, o.links).map((l, i) => r.list(`${at}.links[${i}]`, l).map(Number)), start = r.list(`${at}.start`, o.start).map(Number), n = start.length;

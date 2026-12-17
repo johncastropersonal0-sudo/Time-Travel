@@ -126,6 +126,8 @@ export type PuzzlePack =
   | { kind: 'telegraph'; pattern: number[] }
   /** broken pieces lie around, and blue ghosts show how things once stood: carry each piece (E) to the place it belongs (E); `answer[i]` is the place of piece i */
   | { kind: 'restore'; pieces: Text[]; answer: number[] }
+  /** a gate that repeats: each round shows the road ahead; `rounds[i]` is 0 when nothing is wrong (go on) or 1..GATE_ODDS for the thing that does not belong (turn back). All of them right in a row opens the last gate, with `name` carved on it */
+  | { kind: 'gate'; rounds: number[]; name: Text }
   /** a single pull, no clues needed */
   | { kind: 'pull' };
 export type PuzzleKind = PuzzlePack['kind'];
@@ -139,7 +141,9 @@ export function solveSluice(links: readonly (readonly number[])[], start: readon
   }
   return best;
 }
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'sluice', 'telegraph', 'restore', 'pull'];
+/** how many things that do not belong the gate knows how to show: a vending machine, a power pole, a drone, a glowing sign */
+export const GATE_ODDS = 4;
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'sluice', 'telegraph', 'restore', 'gate', 'pull'];
 /** `help`: as for a clue; the last step gives the answer */
 export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; help: Text[]; puzzle: PuzzlePack }
 export const HELP_STEPS = 3;

@@ -95,6 +95,7 @@ function solution({ puzzle: p }: StagePack['machine']): number[] {
   if (p.kind === 'dials') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.options.length) % p.options.length).fill(i));
   if (p.kind === 'restore') return p.answer.flatMap((a, i) => [i, p.pieces.length + a]);
   if (p.kind === 'telegraph') return [...p.pattern];
+  if (p.kind === 'gate') return p.rounds.map((v) => (v ? 1 : 0));
   if (p.kind === 'sluice') return solveSluice(p.links, p.start) ?? [];
   if (p.kind === 'tiles') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.turns) % p.turns).fill(i));
   return p.kind === 'sequence' ? [...p.answer] : p.kind === 'parts' ? p.options.map((_, i) => i) : [0];
