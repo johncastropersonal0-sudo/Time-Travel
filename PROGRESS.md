@@ -365,3 +365,11 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 - `vite.config.ts` (dev server only): `/__assistant` forwards the typed request and a short game description to the Claude API (model claude-sonnet-5-5) with one tool, `act` (say, mood, commands). The key is ANTHROPIC_API_KEY in `.env.local` (git-ignored) and never reaches the page or `dist`. Without a key the rules in Assistant.ts answer as before.
 - Claude does things by naming commands from the rules' vocabulary, which the existing code runs: no new way to change the game. Sent out: the typed text, the last 12 turns and place/era/FPS/stage; nothing personal.
 - Speed buttons: 1, 3, 8, 10, 50, 100.
+
+## Extra: 500x speed and the sky deck (developer panel only)
+- Speed buttons now 1 to 500. "Secret" row: `sky deck` takes the owner to a stone deck 900 m up (beside, not above, the summit, so no landmark teleport lands on it); `back down` only works once the lock is open.
+- The lock (E beside it) asks a small JavaScript question; a right answer opens it and a green light; stepping into the light returns to the summit. R (checkpoint) always works too. All of it lives in `src/dev/SkyDeck.ts`, loaded only with the developer panel, so it is not in the built game.
+
+## 5b Puzzle 2 built: Water for the Rice (Edo, replaces the season bells; waiting for the user's OK)
+- New kind `sluice`: four levers, each flips several gate boards (cords show which); water and the wheel run when all four are open. `solveSluice` (schema.ts) finds the fewest pulls (3: levers 1, 2, 4); the validator refuses puzzles that cannot be solved or take fewer than 3 pulls.
+- Two scrolls (lore about the cords, not the answer). Memory: the family has cared for the mountain for centuries.

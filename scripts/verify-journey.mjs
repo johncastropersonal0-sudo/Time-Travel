@@ -68,9 +68,11 @@ for (const [n, stage] of plan.entries()) {
   if (stage.clues.length) { await face(s.parts[0], machine.yaw, 2.4); await press(); if ((await D('story')).phase !== 'idle' || JSON.stringify((await D('story')).state) !== JSON.stringify(s.state)) fail(`${stage.machine} moved while still sealed`); }
   for (const c of s.clues) { await face(c.at, stands.find((x) => x.id === c.id).yaw, 1.9); await press(); if (!(await D('story')).found.includes(c.id)) fail(`could not read ${c.id}`); }
   await face(s.parts[0], machine.yaw, 2.4);
-  if (stage.id === 'stage-edo') {                                          // a wrong bell: the guardian says so and gives a hint
-    const { parts } = await D('story'); await turn(parts[1]); await press(); const g = await guardian();
-    if (!g.says || g.mood !== 'worried') fail(`after a wrong bell the guardian is ${g.mood} and says "${g.says}"`);
+  if (stage.id === 'stage-edo') {                                          // a lever pulled for nothing and left: the guardian says so after a few seconds and gives a hint
+    const { parts } = await D('story'); await turn(parts[1]); await press();
+    await page.waitForFunction(() => window.__DEBUG_CAMERA__.story().guardian.mood === 'worried' && window.__DEBUG_CAMERA__.story().guardian.says, null, { timeout: 15000 }).catch(() => fail('a wrong setting left standing brings no worried hint'));
+    await turn(parts[1]); await press();                                      // pulled back: the same as before
+    if (JSON.stringify((await D('story')).state) !== JSON.stringify(s.state)) fail('pulling a lever twice does not undo it');
   }
   for (const part of stage.solution) { const { parts } = await D('story'); await turn(parts[part]); await press(); }
   if (next.era !== stage.era) await page.waitForFunction(() => window.__DEBUG_CAMERA__.eraState().active, null, { timeout: LONG }).catch(() => fail(`${stage.machine} started no time travel`));

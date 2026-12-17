@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sharedUniforms, type EraId } from '../materials/Weathering';
 import { JOURNEY, eraSlot, openDataPack, packLoadState } from '../packs/registry';
-import type { PackId, StagePack } from '../packs/schema';
+import { solveSluice, type PackId, type StagePack } from '../packs/schema';
 import type { TierName, AdaptiveQuality } from '../core/Quality';
 import type { World } from '../world/World';
 import type { Garden } from '../world/Garden';
@@ -93,6 +93,7 @@ declare global { interface Window { __DEBUG_CAMERA__?: TestHook } }
 
 function solution({ puzzle: p }: StagePack['machine']): number[] {
   if (p.kind === 'dials') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.options.length) % p.options.length).fill(i));
+  if (p.kind === 'sluice') return solveSluice(p.links, p.start) ?? [];
   if (p.kind === 'tiles') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.turns) % p.turns).fill(i));
   return p.kind === 'sequence' ? [...p.answer] : p.kind === 'parts' ? p.options.map((_, i) => i) : [0];
 }

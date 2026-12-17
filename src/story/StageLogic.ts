@@ -25,12 +25,12 @@ export class StageLogic {
   /** first clue that has not been read yet */
   get nextClue(): CluePack | null { return this.stage.clues.find((c) => !this.found.has(c.id)) ?? null; }
   /** how many things there are to use on this machine */
-  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
+  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
 
   enter(index: number): void {
     this.index = index; this.found.clear(); this.solved = false;
     const p = this.stage.machine.puzzle;
-    this.state = p.kind === 'dials' || p.kind === 'tiles' ? [...p.start] : p.kind === 'parts' ? p.options.map(() => 0) : [];
+    this.state = p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? [...p.start] : p.kind === 'parts' ? p.options.map(() => 0) : [];
   }
 
   /** returns true the first time */
@@ -47,6 +47,11 @@ export class StageLogic {
     if (p.kind === 'dials') {
       this.state[part] = (this.state[part] + 1) % p.options.length;
       this.solved = p.answer.every((a, i) => a === this.state[i]);
+      return this.solved ? 'solved' : 'turn';
+    }
+    if (p.kind === 'sluice') {
+      for (const g of p.links[part]) this.state[g] ^= 1;
+      this.solved = this.state.every((g) => g === 1);
       return this.solved ? 'solved' : 'turn';
     }
     if (p.kind === 'tiles') {

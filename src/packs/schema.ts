@@ -120,10 +120,22 @@ export type PuzzlePack =
   | { kind: 'parts'; options: string[] }
   /** turn every wooden piece (a quarter turn at a time) until the shadows they throw join into one picture; `answer` is the turn that is right */
   | { kind: 'tiles'; turns: number; start: number[]; answer: number[] }
+  /** levers that move wooden sluice boards: lever i flips every gate in `links[i]` (open <-> shut); water reaches everything when all gates are open. `start`: 1 open */
+  | { kind: 'sluice'; links: number[][]; start: number[] }
   /** a single pull, no clues needed */
   | { kind: 'pull' };
 export type PuzzleKind = PuzzlePack['kind'];
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'pull'];
+/** the fewest levers (each pulled once, in index order) that open every gate, or null when it cannot be done */
+export function solveSluice(links: readonly (readonly number[])[], start: readonly number[]): number[] | null {
+  let best: number[] | null = null;
+  for (let m = 0; m < 1 << links.length; m++) {
+    const gate = [...start], pulled: number[] = [];
+    links.forEach((l, i) => { if (m >> i & 1) { pulled.push(i); for (const g of l) gate[g] ^= 1; } });
+    if (gate.every((g) => g === 1) && (!best || pulled.length < best.length)) best = pulled;
+  }
+  return best;
+}
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'sluice', 'pull'];
 /** `help`: as for a clue; the last step gives the answer */
 export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; help: Text[]; puzzle: PuzzlePack }
 export const HELP_STEPS = 3;

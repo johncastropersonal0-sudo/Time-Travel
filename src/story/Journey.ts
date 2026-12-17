@@ -77,7 +77,7 @@ export class Journey implements Aimable {
       for (const clue of st.clues) { const prop = buildClue(clue, this.ins, mats); this.clues.push({ clue, prop, ...this.stand(i, era, clue.place, prop.root, 0.5) }); }
       const machine = buildMachine(st.era, st.machine.puzzle, this.ins, mats), p = st.machine.puzzle, at = this.stand(i, era, st.machine.place, machine.root, machine.foot[0]);
       machine.root.updateMatrixWorld(true);
-      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'parts' ? p.options.map(() => 1) : [] });
+      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'sluice' ? p.start.map(() => 1) : p.kind === 'parts' ? p.options.map(() => 1) : [] });
       world.colliders.addObb(at.at.x, at.at.z, machine.foot[0], machine.foot[1], at.yaw, 1 << era);
     });
     world.colliders.setEra(this.era.era);
@@ -216,6 +216,7 @@ export class Journey implements Aimable {
       const M = L.stage.machine, p = M.puzzle, left = L.stage.clues.length - L.found.size;
       if (L.sealed) this.label = T(`${M.title.en}: sealed, ${left} ${left === 1 ? 'clue' : 'clues'} to find`, `${M.title.ja}：封じられている（手がかり残り${left}）`);
       else if (p.kind === 'dials') { const v = p.options[L.state[index]]; this.label = T(`Turn drum ${index + 1 + p.prefix.length} (shows ${v})`, `${index + 1 + p.prefix.length}番目の筒を回す（${v}）`); }
+      else if (p.kind === 'sluice') this.label = T(`Pull lever ${index + 1}`, `レバー${index + 1}を引く`);
       else if (p.kind === 'tiles') this.label = T(`Turn piece ${index + 1}`, `${index + 1}番目の木片を回す`);
       else if (p.kind === 'sequence') this.label = T(`Strike the bell ${p.options[index]}`, `「${p.options[index]}」の鈴を鳴らす`);
       else if (p.kind === 'parts') this.label = L.state[index] ? T('In its place', '納まっている') : T(`Put back ${p.options[index]}`, `「${p.options[index]}」を戻す`);

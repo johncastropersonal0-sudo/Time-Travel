@@ -315,10 +315,86 @@ function buildTiles(p: Extract<PuzzlePack, { kind: 'tiles' }>, mats: PropMats): 
   };
 }
 
+// ---- water for the rice ----
+/** a thin round rod from a to c */
+function rod(b: GeoBuilder, key: string, a: V3, c: V3, r: number): void {
+  const dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2];
+  b.add(key, new THREE.CylinderGeometry(r, r, Math.hypot(dx, dy, dz), 6).rotateX(Math.PI / 2), [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0]);
+}
+const DRY = new THREE.Color(0x7a6240), WET = new THREE.Color(0x40382a), STRAW = new THREE.Color(0xb9a255), LEAF = new THREE.Color(0x6fae3c);
+function buildSluice(p: Extract<PuzzlePack, { kind: 'sluice' }>, ins: Inscriptions, mats: PropMats): Machine {
+  const S = 1.45, outer = new THREE.Group(), root = new THREE.Group(); root.scale.setScalar(S); outer.add(root);                       // built small, shown at 1.45 times
+  const b = new GeoBuilder(), n = p.start.length, GX = 0.5, xs = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * GX), TZ = -0.85, GZ = -0.5, LZ = 0.8, wheel = n - 1;
+  // the stream and its trunk, always full; a short branch behind every gate
+  b.box('stone', n * GX + 0.5, 0.6, 2.2, [0, -0.2, 0], [0, 0, 0], 0.03); b.box('stone', n * GX + 0.36, 0.16, 0.34, [0, 0.18, TZ], [0, 0, 0], 0.02);
+  for (let i = 0; i < n; i++) {
+    const x = xs[i], end = i === wheel ? 0.15 : -0.35;
+    for (const s of [-1, 1]) { b.box('wood', 0.03, 0.1, end + 0.7, [x + s * 0.12, 0.15, (end - 0.7) / 2], [0, 0, 0], 0.005); b.box('wood', 0.05, 0.9, 0.05, [x + s * 0.21, 0.55, GZ], [0, 0, 0], 0.008); }
+    b.box('verm', 0.5, 0.05, 0.06, [x, 0.97, GZ], [0, 0, 0], 0.008);
+  }
+  // levers, and the cords from each of them to every gate it moves
+  p.links.forEach((l, i) => {
+    const x = xs[i]; b.box('stone', 0.22, 0.3, 0.22, [x, 0.25, LZ], [0, 0, 0], 0.02); b.add('ink', ins.sign(String(i + 1), 0.15, 0.15), [x, 0.27, LZ + 0.113]);
+    for (const g of l) rod(b, 'cloth', [x, 0.76, LZ], [xs[g], 0.97, GZ], 0.006);
+  });
+  const water = new THREE.MeshStandardMaterial({ color: 0x4aa6c9, transparent: true, opacity: 0.85, roughness: 0.12, emissive: 0x0b3a50, emissiveIntensity: 0.6 });
+  const rc = document.createElement('canvas'); rc.width = rc.height = 64; const rg = rc.getContext('2d')!; rg.fillStyle = '#fff'; rg.fillRect(0, 0, 64, 64);
+  for (let k = 0; k < 6; k++) { rg.strokeStyle = `rgba(150,215,240,${0.5 + (k % 2) * 0.3})`; rg.lineWidth = 3; rg.beginPath(); rg.moveTo(0, k * 11 + 4); rg.bezierCurveTo(20, k * 11, 44, k * 11 + 8, 64, k * 11 + 4); rg.stroke(); }
+  const ripple = new THREE.CanvasTexture(rc); ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; ripple.repeat.set(2, 3); ripple.colorSpace = THREE.SRGBColorSpace; water.map = ripple;
+  const flat = (w: number, d: number, at: V3): THREE.Mesh => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), water); m.position.set(...at); root.add(m); return m; };
+  const trunk = flat(n * GX + 0.3, 0.22, [0, 0.265, TZ]); trunk.name = 'trunk';
+  const owned: THREE.Material[] = [water], parts = xs.map((x, i) => {
+    const end = i === wheel ? 0.15 : -0.35, strip = new THREE.Mesh(new THREE.PlaneGeometry(0.2, end + 0.7).rotateX(-Math.PI / 2).translate(0, 0, (end + 0.7) / 2), water);
+    strip.position.set(x, 0.16, -0.7); root.add(strip);
+    const board = new THREE.Group(); board.position.set(x, 0.26, GZ); { const m = new GeoBuilder(); m.box('board', 0.36, 0.34, 0.03, [0, 0, 0], [0, 0, 0], 0.006); m.add('ink', ins.sign(i === wheel ? '車' : '田', 0.17, 0.17), [0, 0, 0.017]); add(board, m, mats, false); } root.add(board);
+    let sheet: THREE.Mesh | null = null, soil: THREE.MeshStandardMaterial | null = null, rice: THREE.MeshStandardMaterial | null = null, plants: THREE.Group | null = null, spin: THREE.Group | null = null;
+    if (i === wheel) {                                                                                         // an undershot water wheel
+      const f = new GeoBuilder(); for (const s of [-1, 1]) f.box('wood', 0.05, 0.4, 0.06, [x + s * 0.2, 0.3, -0.1], [0, 0, 0], 0.008);
+      add(root, f, mats); spin = new THREE.Group(); spin.position.set(x, 0.45, -0.1);
+      const w = new GeoBuilder(); w.add('wood', new THREE.CylinderGeometry(0.025, 0.025, 0.46, 10).rotateZ(Math.PI / 2));
+      for (const s of [-1, 1]) w.add('wood', new THREE.TorusGeometry(0.3, 0.014, 6, 32).rotateY(Math.PI / 2), [s * 0.14, 0, 0]);
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; w.box('wood', 0.3, 0.1, 0.018, [0, Math.sin(a) * 0.3, Math.cos(a) * 0.3], [Math.PI / 2 - a, 0, 0], 0.004); rod(w, 'wood', [0, 0, 0], [0, Math.sin(a) * 0.3, Math.cos(a) * 0.3], 0.008); }
+      add(spin, w, mats, false); root.add(spin);
+    } else {                                                                                                   // a rice field
+      soil = new THREE.MeshStandardMaterial({ color: DRY, roughness: 0.95 }); rice = new THREE.MeshStandardMaterial({ color: STRAW, roughness: 0.8 }); owned.push(soil, rice);
+      const f = new GeoBuilder(); for (const s of [-1, 1]) { f.box('wood', 0.03, 0.08, 0.76, [x + s * 0.235, 0.14, 0.02], [0, 0, 0], 0.005); }
+      f.box('wood', 0.5, 0.08, 0.03, [x, 0.14, 0.4], [0, 0, 0], 0.005); add(root, f, mats);
+      const fm = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.74), soil); fm.position.set(x, 0.13, 0.02); root.add(fm);
+      sheet = flat(0.42, 0.72, [x, 0.168, 0.02]); sheet.scale.set(0.001, 1, 0.001);
+      const r = new GeoBuilder(); for (let a = 0; a < 4; a++) for (let c = 0; c < 6; c++) r.add('rice', new THREE.ConeGeometry(0.016, 0.13, 4), [x - 0.15 + a * 0.1, 0.065, -0.27 + c * 0.12]);
+      plants = new THREE.Group(); plants.position.set(0, 0.17, 0); add(plants, r, { rice }, false);
+    }
+    if (plants) root.add(plants);
+    return { strip, board, sheet, soil, rice, plants, spin };
+  });
+  add(root, b, mats);
+  const lever = p.links.map((_, i) => { const g = new THREE.Group(); g.position.set(xs[i], 0.4, LZ); const m = new GeoBuilder(); m.box('wood', 0.045, 0.36, 0.045, [0, 0.18, 0], [0, 0, 0], 0.008); m.add('bronze', new THREE.SphereGeometry(0.04, 12, 10), [0, 0.38, 0]); add(g, m, mats, false); root.add(g); return g; });
+  const aims = p.links.map((_, i) => new THREE.Vector3(xs[i], 0.74, LZ)), pulled = p.links.map(() => 0), k = p.start.map((v) => v), spun = p.start.map(() => 0);
+  const pose = (dt: number, want: readonly number[], run: number): void => {
+    for (let i = 0; i < n; i++) {
+      const q = parts[i]; k[i] += ((run > 0 ? 1 : want[i] ?? 0) - k[i]) * Math.min(1, dt * 3); const o = k[i];
+      q.board.position.y = 0.26 + 0.36 * o; q.strip.visible = o > 0.01; q.strip.scale.z = Math.max(0.001, o);
+      if (q.sheet) { q.sheet.visible = o > 0.05; q.sheet.scale.set(Math.max(0.001, o), 1, Math.max(0.001, o)); q.soil!.color.copy(DRY).lerp(WET, o); q.rice!.color.copy(STRAW).lerp(LEAF, o); q.plants!.scale.y = 0.35 + 0.65 * o; }
+      if (q.spin) { spun[i] += dt * o * (2.2 + run * 3); q.spin.rotation.x = spun[i]; }
+    }
+    for (let i = 0; i < n; i++) { lever[i].rotation.x += ((pulled[i] % 2 ? 0.55 : -0.55) - lever[i].rotation.x) * Math.min(1, dt * 10); }
+    ripple.offset.y += dt * 0.5;
+  };
+  pose(100, p.start, 0);
+  return {
+    root: outer, aims: aims.map((a) => a.multiplyScalar(S)), foot: [(n * GX / 2 + 0.35) * S, 1.1 * S], top: 1.9 * S,
+    poke: (i) => { pulled[i]++; },
+    reset: () => { pulled.fill(0); k.forEach((_, i) => { k[i] = p.start[i]; }); pose(100, p.start, 0); },
+    update: (dt, state, run) => pose(dt, state, run),
+    dispose: () => { ripple.dispose(); for (const m of owned) m.dispose(); },
+  };
+}
+
 export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats: PropMats): Machine {
   if (p.kind === 'dials') return buildDials(p, packAt(eraSlot(era)).props.family === 'meiji', ins, mats);
   if (p.kind === 'sequence') return buildBells(p, ins, mats);
   if (p.kind === 'parts') return buildRing(p, mats);
   if (p.kind === 'tiles') return buildTiles(p, mats);
+  if (p.kind === 'sluice') return buildSluice(p, ins, mats);
   return buildPull(mats);
 }

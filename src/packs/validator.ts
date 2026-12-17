@@ -1,5 +1,5 @@
 import {
-  CLUE_PROPS, GATE_KEEPS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
+  CLUE_PROPS, GATE_KEEPS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
   type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
 } from './schema';
 
@@ -128,6 +128,12 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
       if (!answer.length || bad(answer) || start.length !== answer.length || bad(start)) broken.push(`${at}.start and answer do not fit ${turns} turns`);
       else if (start.every((s, i) => s === answer[i])) broken.push(`${at} starts solved`);
       return { kind, turns, start, answer };
+    }
+    if (kind === 'sluice') {
+      const links = r.list(`${at}.links`, o.links).map((l, i) => r.list(`${at}.links[${i}]`, l).map(Number)), start = r.list(`${at}.start`, o.start).map(Number), n = start.length;
+      if (n < 2 || n > 8 || links.length !== n || start.some((v) => v !== 0 && v !== 1) || links.some((l) => !l.length || l.some((g) => !Number.isInteger(g) || g < 0 || g >= n))) broken.push(`${at} needs 2 to 8 gates with a lever each, which flip gates that exist`);
+      else { const s = solveSluice(links, start); if (!s) broken.push(`${at} cannot be solved`); else if (s.length < 3) broken.push(`${at} is solved with ${s.length} pulls: too easy`); }
+      return { kind, links, start };
     }
     const options = r.list(`${at}.options`, o.options).map(String);
     if (options.length < 2) broken.push(`${at} needs at least two options`);
