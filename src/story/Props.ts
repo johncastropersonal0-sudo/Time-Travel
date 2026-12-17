@@ -109,6 +109,8 @@ export interface Machine {
   /** one part was used */
   poke(part: number): void;
   reset(): void;
+  /** textures and materials the machine made itself */
+  dispose?(): void;
 }
 
 /** round clock face with two hands, for the top of a cabinet */
@@ -228,9 +230,95 @@ function buildPull(mats: PropMats): Machine {
   return { root, aims: [new THREE.Vector3(0, 1.3, 0.16)], foot: [0.72, 0.14], top: 3.2, poke: () => { t = 0; }, reset: () => { t = 99; }, update: (dt, _s, run) => { t += dt; if (run > 0 && t > 1.1) t = 0; bell.rotation.x = swing(t) * 0.5; } };
 }
 
+// ---- the fox in the shadow ----
+type Pt = [number, number, number?];
+/** a fox looking left with its tail held high, in a box 3 wide and 1 high (y down); the pieces are its three thirds. A third number marks a sharp point (the tips of the ears) */
+const FOX: Pt[] = [[0.03, 0.5], [0.16, 0.43], [0.31, 0.37], [0.37, 0.27], [0.42, 0.02, 1], [0.6, 0.21], [0.8, 0.01, 1], [0.86, 0.3], [1.0, 0.37], [1.4, 0.41], [1.9, 0.37], [2.2, 0.37], [2.36, 0.2], [2.62, 0.06], [2.88, 0.04], [2.99, 0.14],
+  [2.93, 0.3], [2.72, 0.38], [2.52, 0.48], [2.42, 0.62], [2.42, 0.8], [2.43, 0.98], [2.18, 0.99], [2.17, 0.9], [2.12, 0.66], [1.7, 0.6], [1.32, 0.62], [1.3, 0.97], [1.08, 0.99], [1.1, 0.9], [1.1, 0.7], [0.96, 0.66], [0.7, 0.6], [0.45, 0.58], [0.2, 0.56]];
+function foxPath(g: CanvasRenderingContext2D): void {
+  const n = FOX.length, mid = (a: Pt, b: Pt): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s = mid(FOX[n - 1], FOX[0]);
+  g.beginPath(); g.moveTo(s[0], s[1]);
+  for (let i = 0; i < n; i++) { const a = FOX[i], m = mid(a, FOX[(i + 1) % n]); if (a[2]) { g.lineTo(a[0], a[1]); g.lineTo(m[0], m[1]); } else g.quadraticCurveTo(a[0], a[1], m[0], m[1]); }
+  g.closePath();
+}
+/** the i-th third of the fox, centred on the origin of `g`, `size` pixels wide */
+function foxChunk(g: CanvasRenderingContext2D, i: number, size: number, fill: string, eye: string, edge = ''): void {
+  g.save(); g.beginPath(); g.rect(-size / 2, -size / 2, size, size); g.clip(); g.scale(size, size); g.translate(-(i + 0.5), -0.5);
+  foxPath(g); g.fillStyle = fill; g.fill();
+  if (edge) { g.lineWidth = 0.02; g.strokeStyle = edge; g.stroke(); }
+  if (i === 0) { g.beginPath(); g.arc(0.3, 0.45, 0.024, 0, 7); g.fillStyle = eye; g.fill(); }
+  g.restore();
+}
+
+const TILE = 0.42, LIGHT_Z = 0.55, SCREEN_Z = -0.65, PIECE_Z = -0.2, MAG = (LIGHT_Z - SCREEN_Z) / (LIGHT_Z - PIECE_Z);   // the lantern stands in front: its light throws each piece, 1.6 times as large, on the paper
+function buildTiles(p: Extract<PuzzlePack, { kind: 'tiles' }>, mats: PropMats): Machine {
+  const root = new THREE.Group(), b = new GeoBuilder(), n = p.answer.length, aims: THREE.Vector3[] = [], PY = 1.2, SY = 1.62;
+  // stone floor, the paper screen in its frame, the table with the three pieces, and the lantern in front
+  b.box('stone', 2.5, 0.1, 1.7, [0, 0.05, 0], [0, 0, 0], 0.03);
+  for (const s of [-1, 1]) { b.box('verm', 0.09, 2.2, 0.11, [s * 1.24, 1.2, SCREEN_Z], [0, 0, 0], 0.012); b.box('stone', 0.34, 0.07, 0.56, [s * 1.24, 0.135, SCREEN_Z], [0, 0, 0], 0.015); }
+  b.box('black', 2.84, 0.08, 0.15, [0, 2.3, SCREEN_Z], [0, 0, 0], 0.015); b.box('verm', 2.5, 0.07, 0.1, [0, 2.2, SCREEN_Z], [0, 0, 0], 0.01); b.box('verm', 2.5, 0.07, 0.1, [0, 0.98, SCREEN_Z], [0, 0, 0], 0.01);
+  b.box('wood', 1.5, 0.08, 0.2, [0, 0.79, PIECE_Z], [0, 0, 0], 0.012); for (const s of [-1, 1]) b.box('wood', 0.08, 0.65, 0.12, [s * 0.68, 0.43, PIECE_Z], [0, 0, 0], 0.01);
+  b.box('stone', 0.32, 0.12, 0.32, [0, 0.16, LIGHT_Z], [0, 0, 0], 0.02); b.box('glow', 0.26, 0.3, 0.26, [0, 0.5, LIGHT_Z], [0, 0, 0], 0.02);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.box('black', 0.035, 0.34, 0.035, [sx * 0.14, 0.5, LIGHT_Z + sz * 0.14], [0, 0, 0], 0.005); b.box('wood', 0.04, 0.2, 0.04, [sx * 0.11, 0.32, LIGHT_Z + sz * 0.11], [0, 0, 0], 0.005); }
+  b.box('black', 0.4, 0.05, 0.4, [0, 0.7, LIGHT_Z], [0, 0, 0], 0.01); b.box('roof', 0.26, 0.06, 0.26, [0, 0.76, LIGHT_Z], [0, 0, 0], 0.01);
+  // the wooden pieces: flat cut-outs on an axle, each in the picture of its third of the fox
+  const T = 192, atlas = document.createElement('canvas'); atlas.width = T * n; atlas.height = T;
+  const ag = atlas.getContext('2d')!, wood = new THREE.CanvasTexture(atlas); wood.colorSpace = THREE.SRGBColorSpace; wood.anisotropy = 4;
+  for (let i = 0; i < n; i++) {
+    ag.save(); ag.translate(T * (i + 0.5), T / 2); foxChunk(ag, i, T * 0.99, '#b98a52', '#2a1a10', '#4a2f19');
+    ag.globalCompositeOperation = 'source-atop'; ag.strokeStyle = 'rgba(90,55,25,0.28)'; ag.lineWidth = 1.5;
+    for (let k = -T / 2; k < T / 2; k += 7 + (k & 3)) { ag.beginPath(); ag.moveTo(-T / 2, k); ag.bezierCurveTo(-T / 4, k + 4, T / 4, k - 4, T / 2, k + 2); ag.stroke(); }
+    ag.restore();
+  }
+  const pieceMat = new THREE.MeshStandardMaterial({ map: wood, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 });
+  const xs = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * TILE);
+  const pieces = xs.map((x, i) => {
+    const z = PIECE_Z + (i % 2) * 0.03;                                                                 // neighbours turn past each other, so they stand a little apart
+    b.add('bronze', new THREE.CylinderGeometry(0.012, 0.012, 0.4, 10), [x, 1.0, z - 0.02]); b.add('bronze', new THREE.CylinderGeometry(0.032, 0.032, 0.014, 16), [x, PY, z + 0.012], [Math.PI / 2, 0, 0]);
+    aims.push(new THREE.Vector3(x, PY, z));
+    const g = new THREE.Group(), geo = new THREE.PlaneGeometry(TILE, TILE), uv = geo.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / n);
+    g.add(new THREE.Mesh(geo, pieceMat)); g.position.set(x, PY, z); root.add(g); return g;
+  });
+  add(root, b, mats);
+  // the paper: the shadows are painted on it again whenever a piece is turning
+  const W = 768, H = 384, sc = document.createElement('canvas'); sc.width = W; sc.height = H;
+  const sg = sc.getContext('2d')!, paper = new THREE.CanvasTexture(sc); paper.colorSpace = THREE.SRGBColorSpace; paper.anisotropy = 4;
+  const screen = new THREE.MeshStandardMaterial({ map: paper, emissiveMap: paper, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.95, side: THREE.DoubleSide });
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), screen); sheet.position.set(0, SY, SCREEN_Z - 0.005); root.add(sheet);
+  const turn = p.start.map((v) => v), seen = p.start.map((v) => v), px = (W / 2.4) * TILE * MAG;               // pixels of one shadow
+  const paint = (): void => {
+    const lamp = sg.createRadialGradient(W / 2, H * 1.1, 10, W / 2, H * 0.8, W * 0.62); lamp.addColorStop(0, '#fff1cf'); lamp.addColorStop(0.55, '#f0dba8'); lamp.addColorStop(1, '#cdb27f');
+    sg.fillStyle = lamp; sg.fillRect(0, 0, W, H); sg.strokeStyle = 'rgba(105,75,45,0.4)'; sg.lineWidth = 3;
+    for (let i = 1; i < 8; i++) { sg.beginPath(); sg.moveTo((W * i) / 8, 0); sg.lineTo((W * i) / 8, H); sg.stroke(); }
+    for (let i = 1; i < 4; i++) { sg.beginPath(); sg.moveTo(0, (H * i) / 4); sg.lineTo(W, (H * i) / 4); sg.stroke(); }
+    sg.shadowColor = 'rgba(40,26,16,0.55)'; sg.shadowBlur = 9;
+    for (let i = 0; i < n; i++) { sg.save(); sg.translate(W / 2 + xs[i] * MAG * (W / 2.4), H / 2); sg.rotate((turn[i] - p.answer[i]) * (Math.PI / 2)); foxChunk(sg, i, px, 'rgba(36,24,16,0.93)', '#f4e3b4'); sg.restore(); }
+    sg.shadowBlur = 0; paper.needsUpdate = true;
+  };
+  const place = (): void => pieces.forEach((g, i) => { g.rotation.z = -(turn[i] - p.answer[i]) * (Math.PI / 2); });
+  paint(); place();
+  return {
+    root, aims, foot: [1.3, 0.92], top: 2.95,
+    poke: () => { /* the piece turns towards its new place by itself */ },
+    reset: () => { p.start.forEach((v, i) => { turn[i] = seen[i] = v; }); paint(); place(); },
+    update: (dt, state, run) => {
+      let moving = false;
+      for (let i = 0; i < n; i++) {
+        const want = state[i] ?? seen[i] % p.turns; while (((seen[i] % p.turns) + p.turns) % p.turns !== want) seen[i]++;                // always onward, like the drums
+        const d = seen[i] - turn[i]; if (Math.abs(d) > 0.002) { turn[i] += d * Math.min(1, dt * 9); moving = true; } else turn[i] = seen[i];
+      }
+      if (moving) { paint(); place(); }
+      screen.emissiveIntensity = 0.45 + 0.7 * run;
+    },
+    dispose: () => { wood.dispose(); paper.dispose(); pieceMat.dispose(); screen.dispose(); },
+  };
+}
+
 export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats: PropMats): Machine {
   if (p.kind === 'dials') return buildDials(p, packAt(eraSlot(era)).props.family === 'meiji', ins, mats);
   if (p.kind === 'sequence') return buildBells(p, ins, mats);
   if (p.kind === 'parts') return buildRing(p, mats);
+  if (p.kind === 'tiles') return buildTiles(p, mats);
   return buildPull(mats);
 }

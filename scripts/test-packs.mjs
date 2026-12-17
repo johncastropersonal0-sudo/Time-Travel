@@ -49,7 +49,8 @@ try {
     if (z.kind === 'parts') s.clues.forEach((c, i) => ok(c.mark.includes(z.options[i]), `${s.id}: piece ${i + 1} is not "${z.options[i]}"`));
     // the guardian's hints: three different steps, and the last one of a machine gives the whole answer in order
     for (const x of [...s.clues, s.machine]) ok(x.help.length === S.HELP_STEPS && new Set(x.help.map((h) => h.en)).size === S.HELP_STEPS && new Set(x.help.map((h) => h.ja)).size === S.HELP_STEPS, `${x.id}: needs ${S.HELP_STEPS} different hints`);
-    const give = z.kind === 'parts' ? z.options : z.answer?.map((a) => z.options[a]) ?? []; let at = -1;
+    // the last hint of a machine gives the whole answer in order: the faces to show, or how many times to turn each piece
+    const give = z.kind === 'parts' ? z.options : z.kind === 'tiles' ? z.answer.map((a, i) => String((a - z.start[i] + z.turns) % z.turns)) : z.answer?.map((a) => z.options[a]) ?? []; let at = -1;
     ok(give.every((a) => (at = s.machine.help.at(-1).en.indexOf(a, at + 1)) >= 0), `${s.machine.id}: the last hint does not give the answer`);
   }
   for (const [k, l] of Object.entries({ ...J.guardian.opening, back: J.guardian.back, wrong: J.guardian.wrong })) ok(l.length > 0 && l.every((x) => S.MOODS.includes(x.mood)), `guardian: nothing to say for "${k}"`);
@@ -57,7 +58,7 @@ try {
 
   // ---- the journey played through by its rules (src/story/StageLogic.ts), once round and back to the start ----
   const { StageLogic } = await vite.ssrLoadModule('/src/story/StageLogic.ts'), L = new StageLogic(J);
-  const steps = (z) => (z.kind === 'dials' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.options.length) % z.options.length).fill(i)) : z.kind === 'sequence' ? z.answer : z.kind === 'parts' ? z.options.map((_, i) => i) : [0]);
+  const steps = (z) => (z.kind === 'tiles' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.turns) % z.turns).fill(i)) : z.kind === 'dials' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.options.length) % z.options.length).fill(i)) : z.kind === 'sequence' ? z.answer : z.kind === 'parts' ? z.options.map((_, i) => i) : [0]);
   for (const s of J.stages) {
     ok(L.stage === s && !L.solved, `play: expected ${s.id}`);
     const z = s.machine.puzzle;
@@ -68,6 +69,7 @@ try {
     });
     ok(!L.read('no-such-clue') && L.use(-1) === 'nothing' && L.use(99) === 'nothing', `${s.id}: accepted a clue or part that does not exist`);
     if (z.kind === 'sequence') { for (let i = 0; i < z.options.length; i++) if (i !== z.answer[0]) ok(L.use(i) === 'wrong' && !L.state.length, `${s.id}: bell ${i} is not a wrong start`); L.use(z.answer[0]); ok(L.use(z.answer[0]) === 'ring' && L.state.length === 1, `${s.id}: the first bell struck twice does not start over`); L.state = []; }
+    if (z.kind === 'tiles') { const was = L.state.join(); for (let k = 0; k < z.turns; k++) L.use(0); ok(L.state.join() === was && !L.solved, `${s.id}: turning a piece ${z.turns} times does not bring it back`); }
     const todo = steps(z); todo.forEach((k, i) => { const r = L.use(k); ok((r === 'solved') === (i === todo.length - 1), `${s.id}: solved at step ${i + 1} of ${todo.length}`); });
     ok(L.solved && L.use(0) === 'nothing' && new StageLogic(J, L.save()).stage.id === s.next, `${s.id}: a solved stage does not lead to ${s.next}`);
     L.enter(L.nextIndex);
@@ -83,7 +85,8 @@ try {
   ok(breakJ((c) => { c.stages[1].next = 'nowhere'; }) === null, 'accepted a stage that leads nowhere');
   ok(breakJ((c) => { c.stages[2].era = 'taisho'; }) === null, 'accepted an unknown era');
   ok(breakJ((c) => { c.stages[0].clues[0].place.landmark = 'moon'; }) === null, 'accepted an unknown landmark');
-  ok(breakJ((c) => { c.stages[0].machine.puzzle.answer = [9, 0, 0]; }) === null, 'accepted an answer outside the options');
+  ok(breakJ((c) => { c.stages[0].machine.puzzle.answer = [9, 0, 0]; }) === null, 'accepted a turn outside the pieces\' turns');
+  ok(breakJ((c) => { c.stages[0].machine.puzzle.start = [...c.stages[0].machine.puzzle.answer]; }) === null, 'accepted a puzzle that starts solved');
   ok(breakJ((c) => { c.stages[3].machine.puzzle.options.pop(); }) === null, 'accepted fewer sockets than pieces');
   ok(breakJ((c) => { c.stages[1].clues[1].id = c.stages[1].clues[0].id; }) === null, 'accepted the same id twice');
   ok(breakJ((c) => { c.stages[3].next = 'stage-modern'; }) === null, 'accepted a stage that is never reached');

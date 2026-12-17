@@ -122,6 +122,13 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
     const o = r.sub(at, v), kind = r.pick(`${at}.kind`, o.kind, PUZZLE_KINDS, 'pull');
     if (kind !== o.kind) broken.push(`${at}.kind is unknown`);
     if (kind === 'pull') return { kind };
+    if (kind === 'tiles') {
+      const turns = r.num(`${at}.turns`, o.turns, 4, 2, 8), idx = (k: 'answer' | 'start'): number[] => r.list(`${at}.${k}`, o[k]).map(Number), answer = idx('answer'), start = idx('start');
+      const bad = (l: number[]): boolean => l.some((i) => !Number.isInteger(i) || i < 0 || i >= turns);
+      if (!answer.length || bad(answer) || start.length !== answer.length || bad(start)) broken.push(`${at}.start and answer do not fit ${turns} turns`);
+      else if (start.every((s, i) => s === answer[i])) broken.push(`${at} starts solved`);
+      return { kind, turns, start, answer };
+    }
     const options = r.list(`${at}.options`, o.options).map(String);
     if (options.length < 2) broken.push(`${at} needs at least two options`);
     if (kind === 'parts') { if (options.length !== clues) broken.push(`${at} has ${options.length} sockets for ${clues} clues`); return { kind, options }; }
@@ -143,7 +150,7 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
     });
     const ma = `${at}.machine`, mr = r.sub(ma, s.machine);
     const machine: MachinePack = { id: id(ma, mr.id), place: place(`${ma}.place`, mr.place), title: r.text(`${ma}.title`, mr.title), text: r.text(`${ma}.text`, mr.text), hint: r.text(`${ma}.hint`, mr.hint), help: help(`${ma}.help`, mr.help, mr.hint), puzzle: puzzle(`${ma}.puzzle`, mr.puzzle, clues.length) };
-    return { id: id(at, s.id), era, title: r.text(`${at}.title`, s.title), intro: r.text(`${at}.intro`, s.intro), checkpoint: place(`${at}.checkpoint`, s.checkpoint), clues, machine, solved: r.text(`${at}.solved`, s.solved), next: r.str(`${at}.next`, s.next, '') };
+    return { id: id(at, s.id), era, title: r.text(`${at}.title`, s.title), intro: r.text(`${at}.intro`, s.intro), checkpoint: place(`${at}.checkpoint`, s.checkpoint), clues, machine, solved: r.text(`${at}.solved`, s.solved), memory: say(`${at}.memory`, s.memory), next: r.str(`${at}.next`, s.next, '') };
   });
   if (!stages.length) broken.push('no stages');
   else {                                                                  // following `next` from the first stage has to visit every stage and come back

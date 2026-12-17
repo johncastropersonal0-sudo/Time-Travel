@@ -118,10 +118,12 @@ export type PuzzlePack =
   | { kind: 'sequence'; options: string[]; answer: number[] }
   /** put back the pieces the clues gave you: one socket per clue */
   | { kind: 'parts'; options: string[] }
+  /** turn every wooden piece (a quarter turn at a time) until the shadows they throw join into one picture; `answer` is the turn that is right */
+  | { kind: 'tiles'; turns: number; start: number[]; answer: number[] }
   /** a single pull, no clues needed */
   | { kind: 'pull' };
 export type PuzzleKind = PuzzlePack['kind'];
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'pull'];
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'pull'];
 /** `help`: as for a clue; the last step gives the answer */
 export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; help: Text[]; puzzle: PuzzlePack }
 export const HELP_STEPS = 3;
@@ -135,6 +137,8 @@ export interface StagePack {
   machine: MachinePack;
   /** said while the machine runs */
   solved: Text;
+  /** the piece of the lost memory this stage gives back: the fire guardian tells it once the machine is solved, and time moves on after that */
+  memory: Say[];
   /** stage that follows; when it lies in another era the machine starts the time travel */
   next: string;
 }

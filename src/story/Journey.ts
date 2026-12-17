@@ -77,7 +77,7 @@ export class Journey implements Aimable {
       for (const clue of st.clues) { const prop = buildClue(clue, this.ins, mats); this.clues.push({ clue, prop, ...this.stand(i, era, clue.place, prop.root, 0.5) }); }
       const machine = buildMachine(st.era, st.machine.puzzle, this.ins, mats), p = st.machine.puzzle, at = this.stand(i, era, st.machine.place, machine.root, machine.foot[0]);
       machine.root.updateMatrixWorld(true);
-      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' ? p.answer : p.kind === 'parts' ? p.options.map(() => 1) : [] });
+      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'parts' ? p.options.map(() => 1) : [] });
       world.colliders.addObb(at.at.x, at.at.z, machine.foot[0], machine.foot[1], at.yaw, 1 << era);
     });
     world.colliders.setEra(this.era.era);
@@ -120,7 +120,7 @@ export class Journey implements Aimable {
 
   // ---------------------------------------------------------------- the fire guardian
   /** H: the rest of what it is saying, or the next, more exact hint */
-  ask(): void { if (this.phase !== 'idle' || this.hud.hold || this.speech.skip()) return; this.tell('calm'); }
+  ask(): void { if (this.hud.hold || this.speech.skip() || this.phase !== 'idle') return; this.tell('calm'); }
   private tell(mood: Mood, first: readonly Say[] = []): void {
     const L = this.logic, c = L.nextClue, m = L.stage.machine, what = c ?? m;
     if (this.helpFor !== what.id) { this.helpFor = what.id; this.helped = 0; }
@@ -216,6 +216,7 @@ export class Journey implements Aimable {
       const M = L.stage.machine, p = M.puzzle, left = L.stage.clues.length - L.found.size;
       if (L.sealed) this.label = T(`${M.title.en}: sealed, ${left} ${left === 1 ? 'clue' : 'clues'} to find`, `${M.title.ja}：封じられている（手がかり残り${left}）`);
       else if (p.kind === 'dials') { const v = p.options[L.state[index]]; this.label = T(`Turn drum ${index + 1 + p.prefix.length} (shows ${v})`, `${index + 1 + p.prefix.length}番目の筒を回す（${v}）`); }
+      else if (p.kind === 'tiles') this.label = T(`Turn piece ${index + 1}`, `${index + 1}番目の木片を回す`);
       else if (p.kind === 'sequence') this.label = T(`Strike the bell ${p.options[index]}`, `「${p.options[index]}」の鈴を鳴らす`);
       else if (p.kind === 'parts') this.label = L.state[index] ? T('In its place', '納まっている') : T(`Put back ${p.options[index]}`, `「${p.options[index]}」を戻す`);
       else this.label = T('Pull the bell rope', '鈴の緒を引く');
@@ -244,10 +245,11 @@ export class Journey implements Aimable {
     if (r !== 'solved') return;
     this.finish();
   }
-  /** the machine starts: in a moment it carries the player to the next stage */
+  /** the machine starts: the fire guardian tells the memory it gave back, and after that it carries the player to the next stage */
   private finish(): void {
     const s = this.logic.stage; this.phase = 'run'; this.clock = 0; this.store(); this.speech.stop(); this.turned = -1; this.guardian.feel('happy', 600);
     this.hud.card(s.machine.title, s.solved, 5); this.hud.working();
+    if (s.memory.length) this.speech.say(s.memory);
   }
 
   // ---------------------------------------------------------------- every frame
@@ -255,7 +257,7 @@ export class Journey implements Aimable {
     const L = this.logic, E = this.era; this.time += dt;
     if (this.phase === 'run') {
       this.clock += dt; this.run = Math.min(1, this.clock / RUN_BEFORE);
-      if (this.clock >= RUN_BEFORE) this.leave();
+      if (this.clock >= RUN_BEFORE && !this.speech.busy) this.leave();                    // time does not move before the memory has been told
     } else if (this.phase === 'travel' && !E.active) {
       const goal = eraSlot(L.pack.stages[L.nextIndex].era) as EraId;
       if (E.era === goal) this.land();
@@ -336,5 +338,5 @@ export class Journey implements Aimable {
     return [...this.clues.map((c) => of(c.clue.id, c, false)), ...this.machines.map((m, i) => of(this.logic.pack.stages[i].machine.id, m, true))];
   }
 
-  dispose(): void { this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
+  dispose(): void { for (const m of this.machines) m.machine.dispose?.(); this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }

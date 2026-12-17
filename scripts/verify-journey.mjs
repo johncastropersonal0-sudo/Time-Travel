@@ -53,7 +53,7 @@ if (!(await page.evaluate(() => localStorage.getItem('fushimi.progress')))) fail
 const guardian = async () => (await D('story')).guardian, ask = async () => { await page.keyboard.press('KeyH'); await wait(200); return guardian(); };
 await page.waitForFunction(() => +getComputedStyle(document.getElementById('card')).opacity > 0.9, null, { timeout: LONG }).catch(() => fail('the stage title never shows'));
 
-const plan = await D('plan'), stands = await D('stands');
+const plan = await D('plan'), stands = await D('stands'), machines = new Set(plan.map((x) => x.machine));
 {
   const help = [];
   for (let i = 0; i < 12 && help.length < 3; i++) { const { says } = await ask(); if (says && says !== help.at(-1)) help.push(says); }
@@ -81,7 +81,7 @@ for (const [n, stage] of plan.entries()) {
 }
 
 // the side path: the koi garden and the lookout can be walked to from the entrance in every era
-for (const e of [0, 1, 2, 3]) for (const g of await D('reach', e)) if (g.d > (g.id === 'koi' ? 6.5 : 1)) fail(`${g.id} cannot be reached on foot in era ${e} (${g.d} m away)`);
+for (const e of [0, 1, 2, 3]) for (const g of await D('reach', e)) if (g.d > (g.id === 'koi' ? 6.5 : machines.has(g.id) ? 2 : 1)) fail(`${g.id} cannot be reached on foot in era ${e} (${g.d} m away)`);
 console.log('  every clue, machine, the koi garden and the lookout can be reached on foot in all four eras');
 
 // hurried and reversed travel: every request lands, gates never drift, nothing is left behind

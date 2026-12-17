@@ -354,3 +354,9 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 - The weather list in the panel now shows the weather that is really on (it always said Overcast).
 - Like the panel it exists only on the dev server, after the passcode.
 
+
+## 5a Puzzle 1 built: The Fox in the Shadow (modern, replaces the clockwork shrine; waiting for the user's OK)
+- New puzzle kind `tiles` (schema, validator, StageLogic, Props `buildTiles`): three wooden pieces turn a quarter at a time; the lantern's shadows on a paper screen (canvas repainted only while a piece turns) join into a fox when right.
+- New in every stage: `memory` (what the guardian tells after solving; time moves on only after it; H skips a sentence). Only stage 1 has one so far; 2-5 get theirs with their puzzles.
+- Two plaques (lore, not the answer) unseal the machine. The name for the last gate stays "Hikaru" (puzzle 5).
+- verify:journey: machines are reached from their edge (within 2 m), not their centre.

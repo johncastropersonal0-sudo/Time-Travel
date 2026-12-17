@@ -128,7 +128,7 @@ export class Assistant {
     if (has(/\b(stop|don t|no) fly\w*|\bland\b|^walk$/)) { controller.fly = false; return ok('Back on your feet.'); }
     if (has(/\bfly\w*\b/)) { this.wake(); controller.fly = true; return ok('You can fly. Space is up, C is down.'); }
     const x = /\b(\d+)\s?(x|×|times)(\s|$)/.exec(s);
-    if (x || has(/\b(fast\w*|slower|speed)\b/)) { const ks = [1, 3, 8, 10], i = ks.findIndex((k) => k >= controller.boost); controller.boost = x ? Math.min(10, Math.max(1, +x[1])) : has(/\bfast\w*\b/) ? ks[Math.min(3, i + 1)] : 1; return ok(controller.boost === 1 ? 'Normal speed.' : `You are ${controller.boost} times as fast.`); }
+    if (x || has(/\b(fast\w*|slower|speed)\b/)) { const ks = [1, 3, 8, 10, 50], i = ks.findIndex((k) => k >= controller.boost); controller.boost = x ? Math.min(50, Math.max(1, +x[1])) : has(/\bfast\w*\b/) ? ks[Math.min(4, i + 1)] : 1; return ok(controller.boost === 1 ? 'Normal speed.' : `You are ${controller.boost} times as fast.`); }
     // ---- the journey
     if (journey && JOURNEY) {
       if (has(/\bskip\b/)) { const on = journey.opening.active; this.wake(); return on ? ok('Opening skipped.') : tell('There is nothing to skip just now.'); }

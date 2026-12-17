@@ -71,7 +71,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     }
     const move = row('Moving');
     lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);
-    for (const k of [1, 3, 8, 10]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
+    for (const k of [1, 3, 8, 10, 50]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     el('h3', 'Weather'); const w = el('select'); w.setAttribute('aria-label', 'Weather');
     for (const id of WEATHER_ORDER) { const o = el('option', WEATHER[id].en, w); o.value = id; }
