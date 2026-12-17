@@ -170,6 +170,9 @@ export class AudioEngine {
     else [523, 659, 784, 1047].forEach((f, i) => bell(t + i * 0.13, f, 0.08, 2.8));
   }
 
+  /** a telegraph sounder: a dry click and a tone, short or long */
+  tap(long: boolean): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.005; this.burst(t, 2600, 3, 'bandpass', 0.2, 0.03); this.tone(t, 640, 0.07, long ? 0.5 : 0.16); this.tone(t, 1280, 0.02, long ? 0.4 : 0.1); }
+
   /** one heartbeat, heard from inside */
   heart(v: number): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.01; this.tone(t, 52, 0.34 * v, 0.2); this.tone(t + 0.26, 46, 0.24 * v, 0.24); }
 

@@ -373,3 +373,7 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 ## 5b Puzzle 2 built: Water for the Rice (Edo, replaces the season bells; waiting for the user's OK)
 - New kind `sluice`: four levers, each flips several gate boards (cords show which); water and the wheel run when all four are open. `solveSluice` (schema.ts) finds the fewest pulls (3: levers 1, 2, 4); the validator refuses puzzles that cannot be solved or take fewer than 3 pulls.
 - Two scrolls (lore about the cords, not the answer). Memory: the family has cared for the mountain for centuries.
+
+## 5c Puzzle 3 built: The Telegraph (Meiji, replaces the telegraph clock; waiting for the user's OK)
+- New kind `telegraph`: a pattern of short/long taps is played by a sounder, lamp and click (`AudioEngine.tap`); the player taps it back on a short key and a long key; nothing is judged before the last tap (so it cannot be solved by trial and error step by step), a wrong message is wiped; a third button listens again. Taps entered show as dots and dashes on a board. The lamp makes it playable without sound.
+- Two letters (lore). Memory: "Do not let the fire go out".

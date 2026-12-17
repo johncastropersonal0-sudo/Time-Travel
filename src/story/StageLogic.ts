@@ -1,7 +1,7 @@
 import type { CluePack, JourneyPack, StagePack } from '../packs/schema';
 
 /** what happened when a part of the machine was used */
-export type Used = 'sealed' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'nothing';
+export type Used = 'sealed' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'listen' | 'nothing';
 
 /**
  * The rules of the journey, without any graphics: which stage is on, which clues have been read, how the machine stands. Everything
@@ -10,7 +10,7 @@ export type Used = 'sealed' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | '
 export class StageLogic {
   index = 0;
   readonly found = new Set<string>();
-  /** dials: face showing on each drum; tiles: quarter turns of each piece; sequence: bells struck so far; parts: 1 per piece put back */
+  /** telegraph: the taps entered so far. dials: face showing on each drum; tiles: quarter turns of each piece; sequence: bells struck so far; parts: 1 per piece put back */
   state: number[] = [];
   solved = false;
 
@@ -25,7 +25,7 @@ export class StageLogic {
   /** first clue that has not been read yet */
   get nextClue(): CluePack | null { return this.stage.clues.find((c) => !this.found.has(c.id)) ?? null; }
   /** how many things there are to use on this machine */
-  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
+  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'telegraph' ? 3 : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
 
   enter(index: number): void {
     this.index = index; this.found.clear(); this.solved = false;
@@ -48,6 +48,13 @@ export class StageLogic {
       this.state[part] = (this.state[part] + 1) % p.options.length;
       this.solved = p.answer.every((a, i) => a === this.state[i]);
       return this.solved ? 'solved' : 'turn';
+    }
+    if (p.kind === 'telegraph') {                                                  // parts: 0 short key, 1 long key, 2 listen
+      if (part === 2) { this.state = []; return 'listen'; }
+      this.state.push(part);
+      if (this.state.length < p.pattern.length) return 'ring';
+      this.solved = p.pattern.every((v, i) => v === this.state[i]); this.state = [];     // only the whole message is judged; a wrong one is wiped
+      return this.solved ? 'solved' : 'wrong';
     }
     if (p.kind === 'sluice') {
       for (const g of p.links[part]) this.state[g] ^= 1;

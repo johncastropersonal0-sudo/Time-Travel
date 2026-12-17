@@ -93,6 +93,7 @@ declare global { interface Window { __DEBUG_CAMERA__?: TestHook } }
 
 function solution({ puzzle: p }: StagePack['machine']): number[] {
   if (p.kind === 'dials') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.options.length) % p.options.length).fill(i));
+  if (p.kind === 'telegraph') return [...p.pattern];
   if (p.kind === 'sluice') return solveSluice(p.links, p.start) ?? [];
   if (p.kind === 'tiles') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.turns) % p.turns).fill(i));
   return p.kind === 'sequence' ? [...p.answer] : p.kind === 'parts' ? p.options.map((_, i) => i) : [0];

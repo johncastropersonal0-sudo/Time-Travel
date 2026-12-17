@@ -109,6 +109,8 @@ export interface Machine {
   /** one part was used */
   poke(part: number): void;
   reset(): void;
+  /** the machine makes a sound of its own (the telegraph): a long one or a short one */
+  onSound?: (long: boolean) => void;
   /** textures and materials the machine made itself */
   dispose?(): void;
 }
@@ -390,11 +392,61 @@ function buildSluice(p: Extract<PuzzlePack, { kind: 'sluice' }>, ins: Inscriptio
   };
 }
 
+// ---- the telegraph ----
+const DOT = 0.2, DASH = 0.62, GAP = 0.34;                                    // seconds of a short and a long tap, and the pause after each
+function buildTelegraph(p: Extract<PuzzlePack, { kind: 'telegraph' }>, ins: Inscriptions, mats: PropMats): Machine {
+  const S = 1.4, outer = new THREE.Group(), root = new THREE.Group(); root.scale.setScalar(S); outer.add(root);
+  const b = new GeoBuilder(), n = p.pattern.length, DY = 0.84;
+  b.box('stone', 2.0, 0.6, 1.4, [0, -0.2, 0], [0, 0, 0], 0.03);
+  b.box('wood', 1.7, 0.07, 0.8, [0, 0.8, 0], [0, 0, 0], 0.01); for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('wood', 0.07, 0.7, 0.07, [sx * 0.78, 0.45, sz * 0.33], [0, 0, 0], 0.008);
+  // the sounder (left), the lamp (right) and the board that shows the taps entered (back)
+  b.box('iron', 0.3, 0.16, 0.2, [-0.5, 0.92, -0.22], [0, 0, 0], 0.01); for (const x of [-0.58, -0.42]) b.add('bronze', new THREE.CylinderGeometry(0.05, 0.05, 0.1, 14), [x, 1.05, -0.22]);
+  b.add('bronze', new THREE.CylinderGeometry(0.08, 0.1, 0.07, 16), [0.5, 0.875, -0.22]); b.add('bronze', new THREE.CylinderGeometry(0.014, 0.014, 0.14, 8), [0.5, 0.95, -0.22]);
+  b.box('board', 1.12, 0.2, 0.03, [0, 1.06, -0.34], [0, 0, 0], 0.006);
+  const xs = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * 0.15);
+  for (const x of xs) b.box('wood', 0.08, 0.08, 0.012, [x, 1.06, -0.32], [0, 0, 0], 0.004);
+  for (const [x, label] of [[-0.38, '短'], [0, '長'], [0.4, '聴']] as const) b.add('ink', ins.sign(label, 0.2, 0.2), [x, DY + 0.003, 0.36], [-Math.PI / 2, 0, 0]);
+  add(root, b, mats);
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe6a8, emissive: 0xffa93a, emissiveIntensity: 0.05, roughness: 0.2 });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 14), bulbMat); bulb.position.set(0.5, 1.03, -0.22); root.add(bulb);
+  const arm = pivot(root, [-0.5, 1.02, -0.22], (m) => { m.box('bronze', 0.27, 0.025, 0.045, [0, 0, 0], [0, 0, 0], 0.004); m.add('bronze', new THREE.SphereGeometry(0.03, 10, 8), [-0.13, 0, 0]); }, mats);
+  // the three keys: short, long, listen
+  const keys = [-0.38, 0, 0.4].map((x, i) => pivot(root, [x, DY, 0.22], (m) => {
+    if (i === 1) m.box('bronze', 0.34, 0.05, 0.09, [0, 0.04, 0], [0, 0, 0], 0.01); else m.add('bronze', new THREE.CylinderGeometry(i === 2 ? 0.075 : 0.06, i === 2 ? 0.085 : 0.07, 0.06, 18), [0, 0.04, 0]);
+    m.add('bronze', new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), [0, 0.0, 0]);
+  }, mats));
+  // the taps entered, as dots and dashes on the board
+  const dots: THREE.Mesh[] = [], dashes: THREE.Mesh[] = [], dotGeo = new THREE.SphereGeometry(0.03, 10, 8), dashGeo = new THREE.BoxGeometry(0.11, 0.032, 0.02);
+  xs.forEach((x) => { for (const [list, geo] of [[dots, dotGeo], [dashes, dashGeo]] as const) { const m = new THREE.Mesh(geo, mats.black); m.position.set(x, 1.06, -0.3); m.visible = false; root.add(m); list.push(m); } });
+  const times: number[] = []; let end = 0.5; for (const v of p.pattern) { times.push(end); end += (v ? DASH : DOT) + GAP; }
+  let clock = -1, said = -1, pressed = [0, 0, 0], tapped = 0, lamp = 0, flick = 0, shown = '';
+  const machine: Machine = {
+    root: outer, aims: [-0.38, 0, 0.4].map((x) => new THREE.Vector3(x, DY + 0.1, 0.22).multiplyScalar(S)), foot: [1.1 * S, 0.8 * S], top: 1.9 * S,
+    poke: (i) => { if (i === 2) { clock = 0; said = -1; } else tapped = i ? 0.45 : 0.16; pressed[i] = 0.14; },
+    reset: () => { clock = -1; said = -1; pressed = [0, 0, 0]; tapped = 0; },
+    update: (dt, state, run) => {
+      let on = tapped > 0 || run > 0 && Math.sin((flick += dt) * 9) > 0;
+      tapped = Math.max(0, tapped - dt);
+      if (clock >= 0) {
+        clock += dt;
+        for (let i = 0; i < n; i++) if (clock >= times[i] && clock < times[i] + (p.pattern[i] ? DASH : DOT)) { on = true; if (said < i) { said = i; machine.onSound?.(!!p.pattern[i]); } }
+        if (clock > end) clock = -1;
+      }
+      lamp += ((on ? 1 : 0) - lamp) * Math.min(1, dt * 30); bulbMat.emissiveIntensity = 0.05 + 2.2 * lamp; arm.rotation.z = -0.14 * lamp;
+      for (let i = 0; i < 3; i++) { pressed[i] = Math.max(0, pressed[i] - dt); keys[i].position.y = DY - (pressed[i] > 0 ? 0.022 : 0); }
+      const key = state.join(''); if (key !== shown) { shown = key; for (let i = 0; i < n; i++) { dots[i].visible = i < state.length && !state[i]; dashes[i].visible = i < state.length && !!state[i]; } }
+    },
+    dispose: () => { bulbMat.dispose(); },
+  };
+  return machine;
+}
+
 export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats: PropMats): Machine {
   if (p.kind === 'dials') return buildDials(p, packAt(eraSlot(era)).props.family === 'meiji', ins, mats);
   if (p.kind === 'sequence') return buildBells(p, ins, mats);
   if (p.kind === 'parts') return buildRing(p, mats);
   if (p.kind === 'tiles') return buildTiles(p, mats);
   if (p.kind === 'sluice') return buildSluice(p, ins, mats);
+  if (p.kind === 'telegraph') return buildTelegraph(p, ins, mats);
   return buildPull(mats);
 }

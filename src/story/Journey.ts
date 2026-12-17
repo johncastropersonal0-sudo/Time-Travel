@@ -76,8 +76,8 @@ export class Journey implements Aimable {
       world.colliders.setEra(era);
       for (const clue of st.clues) { const prop = buildClue(clue, this.ins, mats); this.clues.push({ clue, prop, ...this.stand(i, era, clue.place, prop.root, 0.5) }); }
       const machine = buildMachine(st.era, st.machine.puzzle, this.ins, mats), p = st.machine.puzzle, at = this.stand(i, era, st.machine.place, machine.root, machine.foot[0]);
-      machine.root.updateMatrixWorld(true);
-      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'sluice' ? p.start.map(() => 1) : p.kind === 'parts' ? p.options.map(() => 1) : [] });
+      machine.onSound = (long) => this.audio.tap(long); machine.root.updateMatrixWorld(true);
+      this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' || p.kind === 'tiles' ? p.answer : p.kind === 'sluice' ? p.start.map(() => 1) : p.kind === 'telegraph' ? p.pattern : p.kind === 'parts' ? p.options.map(() => 1) : [] });
       world.colliders.addObb(at.at.x, at.at.z, machine.foot[0], machine.foot[1], at.yaw, 1 << era);
     });
     world.colliders.setEra(this.era.era);
@@ -216,6 +216,7 @@ export class Journey implements Aimable {
       const M = L.stage.machine, p = M.puzzle, left = L.stage.clues.length - L.found.size;
       if (L.sealed) this.label = T(`${M.title.en}: sealed, ${left} ${left === 1 ? 'clue' : 'clues'} to find`, `${M.title.ja}：封じられている（手がかり残り${left}）`);
       else if (p.kind === 'dials') { const v = p.options[L.state[index]]; this.label = T(`Turn drum ${index + 1 + p.prefix.length} (shows ${v})`, `${index + 1 + p.prefix.length}番目の筒を回す（${v}）`); }
+      else if (p.kind === 'telegraph') this.label = index === 2 ? T('Listen to the message', '電信を聞く') : index ? T('Tap long', '長く叩く') : T('Tap short', '短く叩く');
       else if (p.kind === 'sluice') this.label = T(`Pull lever ${index + 1}`, `レバー${index + 1}を引く`);
       else if (p.kind === 'tiles') this.label = T(`Turn piece ${index + 1}`, `${index + 1}番目の木片を回す`);
       else if (p.kind === 'sequence') this.label = T(`Strike the bell ${p.options[index]}`, `「${p.options[index]}」の鈴を鳴らす`);
@@ -240,7 +241,7 @@ export class Journey implements Aimable {
     if (r === 'nothing') return;
     if (r === 'sealed') { this.hud.read(L.stage.machine.title, T('It does not move. Find and read the clues of this time first.', '動かない。まず、この時代の手がかりを見つけて読もう。'), ''); this.audio.cue('sealed'); this.guardian.feel('worried', 5); return; }
     m.machine.poke(i);
-    this.audio.cue(r === 'solved' ? 'solved' : r === 'wrong' ? 'wrong' : L.stage.machine.puzzle.kind === 'sequence' ? 'ring' : r === 'place' ? 'place' : 'turn', i);
+    if (r === 'ring' && L.stage.machine.puzzle.kind === 'telegraph') this.audio.tap(i === 1); else if (r !== 'listen') this.audio.cue(r === 'solved' ? 'solved' : r === 'wrong' ? 'wrong' : L.stage.machine.puzzle.kind === 'sequence' ? 'ring' : r === 'place' ? 'place' : 'turn', i);
     this.progress();
     if (r === 'wrong') this.wrong(); else if (r === 'turn') this.turned = 0;
     if (r !== 'solved') return;

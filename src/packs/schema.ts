@@ -122,6 +122,8 @@ export type PuzzlePack =
   | { kind: 'tiles'; turns: number; start: number[]; answer: number[] }
   /** levers that move wooden sluice boards: lever i flips every gate in `links[i]` (open <-> shut); water reaches everything when all gates are open. `start`: 1 open */
   | { kind: 'sluice'; links: number[][]; start: number[] }
+  /** the telegraph plays a pattern of short (0) and long (1) taps; tap it back in full (nothing is judged before the last tap) */
+  | { kind: 'telegraph'; pattern: number[] }
   /** a single pull, no clues needed */
   | { kind: 'pull' };
 export type PuzzleKind = PuzzlePack['kind'];
@@ -135,7 +137,7 @@ export function solveSluice(links: readonly (readonly number[])[], start: readon
   }
   return best;
 }
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'sluice', 'pull'];
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'tiles', 'sluice', 'telegraph', 'pull'];
 /** `help`: as for a clue; the last step gives the answer */
 export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; help: Text[]; puzzle: PuzzlePack }
 export const HELP_STEPS = 3;

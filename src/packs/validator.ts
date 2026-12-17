@@ -129,6 +129,11 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
       else if (start.every((s, i) => s === answer[i])) broken.push(`${at} starts solved`);
       return { kind, turns, start, answer };
     }
+    if (kind === 'telegraph') {
+      const pattern = r.list(`${at}.pattern`, o.pattern).map(Number);
+      if (pattern.length < 4 || pattern.length > 10 || pattern.some((v) => v !== 0 && v !== 1) || !pattern.includes(0) || !pattern.includes(1)) broken.push(`${at}.pattern needs 4 to 10 taps, short (0) and long (1) both`);
+      return { kind, pattern };
+    }
     if (kind === 'sluice') {
       const links = r.list(`${at}.links`, o.links).map((l, i) => r.list(`${at}.links[${i}]`, l).map(Number)), start = r.list(`${at}.start`, o.start).map(Number), n = start.length;
       if (n < 2 || n > 8 || links.length !== n || start.some((v) => v !== 0 && v !== 1) || links.some((l) => !l.length || l.some((g) => !Number.isInteger(g) || g < 0 || g >= n))) broken.push(`${at} needs 2 to 8 gates with a lever each, which flip gates that exist`);
