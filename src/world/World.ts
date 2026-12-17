@@ -283,7 +283,7 @@ export class World {
         if (s < sg.s0 + 1 || s > sg.s1 - 1) continue;
         const f = this.frame(s), y = P.steppedY(s);
         const yaw = Math.atan2(f.tx, f.tz);
-        // Per-era gate presence and condition come from each era's Data Pack (gates.keep / gates.states).
+        // Per-era gate presence and condition come from each era's Data Pack (gates.keep).
         let mask = 0;
         for (let e = 0; e < ERA_COUNT; e++) { const kp = packs[e].gates.keep; if (kp === 'all' || (kp === 'every3rd' ? gi % 3 === 0 : gi % 3 !== 1)) mask |= 1 << e; }
         gi++;

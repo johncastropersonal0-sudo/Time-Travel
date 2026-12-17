@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "textures": "node scripts/gen-textures.mjs",
     "test:textures": "node scripts/test-textures.mjs",
+    "test:packs": "node scripts/test-packs.mjs",
     "verify:visual": "node scripts/verify-visual.mjs"
   },
   "dependencies": {

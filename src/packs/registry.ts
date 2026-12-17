@@ -1,9 +1,10 @@
-import { SAFE_DEFAULTS, type EraDataPack, type PackId } from './schema';
-import { validatePack } from './validator';
+import { SAFE_BUILD, SAFE_DEFAULTS, type EraDataPack, type GateBuildPack, type JourneyPack, type PackId } from './schema';
+import { validateJourney, validatePack } from './validator';
 import { modernPack } from './modern.pack';
 import { edoPack } from './edo.pack';
 import { meijiPack } from './meiji.pack';
 import { futurePack } from './future.pack';
+import { journeyPack } from './journey.pack';
 
 export type PackState = 'idle' | 'opening' | 'ready' | 'fallback';
 export interface OpenResult { id: PackId; pack: EraDataPack; state: PackState; issues: string[] }
@@ -71,6 +72,15 @@ for (const id of ERA_ORDER) { const raw = loaders.get(id)!(); const r = finish(i
 
 /** Pack for era slot `i` (0..3); always returns something valid. */
 export function packAt(i: number): EraDataPack { return (cache.get(ERA_ORDER[((i % ERA_COUNT) + ERA_COUNT) % ERA_COUNT])?.pack) ?? lastKnownGood; }
+
+/** slot of a pack id, or -1 */
+export function eraSlot(id: PackId): number { return (ERA_ORDER as readonly string[]).indexOf(id); }
+
+/** The stages (null when the journey pack is unusable: the world then runs without them) and the gate-building settings. */
+const j = validateJourney(journeyPack, ERA_ORDER);
+if (j.issues.length) console.warn(`[packs] journey: ${j.pack ? 'repaired' : 'unusable, running without stages'}:`, j.issues.slice(0, 8));
+export const JOURNEY: JourneyPack | null = j.pack;
+export const GATE_BUILD: GateBuildPack = j.pack?.gateBuild ?? SAFE_BUILD;
 
 /** Bitmask (1 << slot) of the era slots whose pack satisfies `pred`. */
 export function eraBits(pred: (p: EraDataPack) => boolean): number {

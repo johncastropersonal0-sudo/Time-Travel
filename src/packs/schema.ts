@@ -1,15 +1,29 @@
 /**
- * Era Data Pack schema. A pack is plain data describing one era: labels, atmosphere, gate condition, overgrowth and
- * prop families. Packs are validated at open time (validator.ts) and merged with SAFE_DEFAULTS, so a broken or partial
- * pack can never leave the scene half-configured.
+ * Data-pack schema. Two kinds of pack drive the game, both plain data:
+ *  - EraDataPack (modern / edo / meiji / future .pack.ts): how one era looks, moves and reads.
+ *  - JourneyPack (journey.pack.ts): the stages in order, their clues and machines, and how gates are built between eras.
+ * Packs are validated when opened (validator.ts) and merged with SAFE_DEFAULTS, so a broken or partial pack can never leave the
+ * scene half-configured. `npm run test:packs` checks every built-in pack and every reference in it.
  */
 export type PackId = 'modern' | 'edo' | 'meiji' | 'future' | (string & {});
-export type GateState = 'intact' | 'weathered' | 'fractured' | 'tilted' | 'fallen';
-export const GATE_STATES: readonly GateState[] = ['intact', 'weathered', 'fractured', 'tilted', 'fallen'];
-export type GateKeep = 'all' | 'every3rd' | 'skipSecondOfThree';
-export type PropFamily = 'modern' | 'edo' | 'meiji';
-export type RailKind = 'steel' | 'wood' | 'iron';
-export type ValleyKind = 'city' | 'rural' | 'rail' | 'ruins';
+export interface Text { en: string; ja: string }
+
+/** places on the mountain that packs may refer to (built in World.ts) */
+export const LANDMARK_IDS = ['entrance', 'romon', 'honden', 'senbon', 'okusha', 'yotsutsuji', 'summit', 'koi'] as const;
+export type LandmarkId = (typeof LANDMARK_IDS)[number];
+
+// ====================== era pack ======================
+export const GATE_KEEPS = ['all', 'every3rd', 'skipSecondOfThree'] as const;
+export type GateKeep = (typeof GATE_KEEPS)[number];
+export const PROP_FAMILIES = ['modern', 'edo', 'meiji'] as const;
+export const RAIL_KINDS = ['steel', 'wood', 'iron'] as const;
+export const VALLEY_KINDS = ['city', 'rural', 'rail', 'ruins'] as const;
+export const MOTE_KINDS = ['none', 'dust', 'fireflies', 'ash', 'spores'] as const;
+export type MoteKind = (typeof MOTE_KINDS)[number];
+export const PLUME_KINDS = ['none', 'hearth', 'chimney', 'mist'] as const;
+export type PlumeKind = (typeof PLUME_KINDS)[number];
+export const TRAIN_KINDS = ['none', 'electric', 'steam'] as const;
+export type TrainKind = (typeof TRAIN_KINDS)[number];
 
 export interface Atmosphere {
   sunColor: number; sunIntensity: number; sunElevation: number;          // degrees above the horizon
@@ -24,14 +38,10 @@ export interface Atmosphere {
 }
 
 export interface GatePack {
-  /** which Senbon gates exist at all in this era (spacing/density) */
+  /** which gates stand at all in this era (a gate count change between two eras is animated, see JourneyPack.gateBuild) */
   keep: GateKeep;
-  /** relative weights per condition; normalised at use. Anything but intact/weathered is a "broken" gate. */
-  states: Record<GateState, number>;
-  tiltMaxDeg: number;      // lean of a 'tilted' gate (about one pillar base)
-  sagMeters: number;       // how far a leaning/fractured gate sinks into the ground
-  offsetMeters: number;    // lateral shove of a broken gate off its original line
-  clearance: number;       // collision radius multiplier for broken gates (<1 = more forgiving, no snagging)
+  /** gates stand in the ruined poses of src/data/gates.json */
+  ruined: boolean;
 }
 
 export interface Overgrowth {
@@ -41,11 +51,26 @@ export interface Overgrowth {
 }
 
 export interface PropsPack {
-  family: PropFamily;
+  family: (typeof PROP_FAMILIES)[number];
   lamps: 'lit' | 'dead';
-  rails: RailKind;
+  rails: (typeof RAIL_KINDS)[number];
   signs: boolean;
-  valley: ValleyKind;
+  valley: (typeof VALLEY_KINDS)[number];
+}
+
+/** one painted skyline ring around the valley; opacity 0 switches it off */
+export interface SkylineLayer { texture: string; distance: number; height: number; parallax: number; tint: number; opacity: number }
+export interface BackdropPack { far: SkylineLayer; near: SkylineLayer; haze: { color: number; amount: number } }
+
+/** everything that moves by itself while the era is showing; nothing here costs anything while another era is showing */
+export interface AmbiencePack {
+  leaves: { amount: number; scale: number; colors: [number, number, number, number] };
+  motes: { kind: MoteKind; day: number; night: number };                 // specks in the air around the player, share of the budget by day / after dark
+  plumes: { kind: PlumeKind; amount: number; color: number };            // smoke, steam or mist rising from the valley
+  train: TrainKind;                                                      // on the valley line
+  lights: { amount: number; color: number; beacon: boolean };            // windows in the valley after dark; red beacon on the tower
+  flicker: { depth: number; speed: number };                             // lamps along the path
+  sway: number;                                                          // hanging lanterns and beams in the wind
 }
 
 export interface EraDataPack {
@@ -59,9 +84,68 @@ export interface EraDataPack {
   gates: GatePack;
   overgrowth: Overgrowth;
   props: PropsPack;
+  /** 0..1: how far nature has taken over (drives plant growth and cracks) */
+  decay: number;
+  backdrop: BackdropPack;
+  ambience: AmbiencePack;
+  /** short note per landmark (E). Facts are stated cautiously; era scenery is an artistic reconstruction, see WORLD_NOTES.md */
+  notes: Record<LandmarkId, Text>;
 }
 
-/** Known-good baseline (the modern era). Every missing/invalid pack field falls back to these values. */
+// ====================== journey pack ======================
+/** `along` metres up the path from the landmark, `side` metres to the right of it (negative: left) */
+export interface Place { landmark: LandmarkId; along: number; side: number }
+export const CLUE_PROPS = ['ema', 'scroll', 'letter', 'relic'] as const;
+export interface CluePack {
+  id: string; prop: (typeof CLUE_PROPS)[number]; place: Place;
+  title: Text; text: Text;
+  /** where to look, shown until it is found */
+  hint: Text;
+  /** what it tells you, kept in the corner of the screen once found */
+  mark: string;
+}
+export type PuzzlePack =
+  /** turn every drum to the right face */
+  | { kind: 'dials'; options: string[]; prefix: string; start: number[]; answer: number[] }
+  /** strike the bells in the right order; a wrong one starts over */
+  | { kind: 'sequence'; options: string[]; answer: number[] }
+  /** put back the pieces the clues gave you: one socket per clue */
+  | { kind: 'parts'; options: string[] }
+  /** a single pull, no clues needed */
+  | { kind: 'pull' };
+export type PuzzleKind = PuzzlePack['kind'];
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'pull'];
+export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; puzzle: PuzzlePack }
+export interface StagePack {
+  id: string;
+  era: PackId;
+  title: Text; intro: Text;
+  /** R returns here, and a reloaded page starts here */
+  checkpoint: Place;
+  clues: CluePack[];
+  machine: MachinePack;
+  /** said while the machine runs */
+  solved: Text;
+  /** stage that follows; when it lies in another era the machine starts the time travel */
+  next: string;
+}
+
+/** Gates that exist in only one of the two eras are raised in build order going forward and taken down in exactly the reverse order going back. */
+export interface GateBuildPack {
+  /** seconds the whole time travel lasts */
+  seconds: number;
+  /** share of the timelapse one gate takes, and the share by which the farthest gate starts later */
+  duration: number; spread: number;
+  /** distance (m) over which the start times are spread, and random extra delay per gate */
+  spreadMeters: number; jitter: number;
+  /** metres around the player in which parts raise dust and knock */
+  effectMeters: number;
+}
+export interface JourneyPack { id: string; gateBuild: GateBuildPack; stages: StagePack[]; finale: { title: Text; text: Text } }
+
+// ====================== known-good baseline ======================
+const NOTE: Text = { en: 'Fushimi Inari Taisha.', ja: '伏見稲荷大社。' };
+/** The modern era. Every missing or invalid field of an era pack falls back to these values. */
 export const SAFE_DEFAULTS: EraDataPack = {
   id: 'modern',
   anchorYear: 2026, range: [2026, 2026],
@@ -78,7 +162,19 @@ export const SAFE_DEFAULTS: EraDataPack = {
     windSway: 0.6, aoDefault: true,
     lampColor: 0xffd9a0, lampIntensity: 4, glowColor: 0xffe2b0,
   },
-  gates: { keep: 'all', states: { intact: 1, weathered: 0, fractured: 0, tilted: 0, fallen: 0 }, tiltMaxDeg: 0, sagMeters: 0, offsetMeters: 0, clearance: 1 },
+  gates: { keep: 'all', ruined: false },
   overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, targetScale: 1, windScale: 1 },
   props: { family: 'modern', lamps: 'lit', rails: 'steel', signs: true, valley: 'city' },
+  decay: 0,
+  backdrop: {
+    far: { texture: 'skyline_modern_far.png', distance: 900, height: 130, parallax: 0.02, tint: 0x8fa2b4, opacity: 0.9 },
+    near: { texture: 'skyline_modern_near.png', distance: 780, height: 150, parallax: 0.04, tint: 0x6c8196, opacity: 0.95 },
+    haze: { color: 0xb9c7d2, amount: 0.55 },
+  },
+  ambience: {
+    leaves: { amount: 1, scale: 1, colors: [0xae7638, 0x8c6230, 0x73813f, 0xbf9c50] }, motes: { kind: 'none', day: 0, night: 0 },
+    plumes: { kind: 'none', amount: 0, color: 0xffffff }, train: 'none', lights: { amount: 0, color: 0xffffff, beacon: false }, flicker: { depth: 0, speed: 1 }, sway: 0,
+  },
+  notes: { entrance: NOTE, romon: NOTE, honden: NOTE, senbon: NOTE, okusha: NOTE, yotsutsuji: NOTE, summit: NOTE, koi: NOTE },
 };
+export const SAFE_BUILD: GateBuildPack = { seconds: 5, duration: 0.3, spread: 0.4, spreadMeters: 160, jitter: 0.06, effectMeters: 38 };

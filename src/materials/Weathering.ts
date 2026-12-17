@@ -29,7 +29,7 @@ export const sharedUniforms = {
   uLattice: { value: null as THREE.Texture | null },
   /** 1 with the sun high, falling toward ~0.3 as it sets: dims far-LOD trees (see WeatheringOpts.farDim) */
   uFarDim: { value: 1 },
-  /** overgrowth amount per era (src/data/eras.json `decay`, eased): drives how far grow-materials scale up in each era */
+  /** overgrowth amount per era (`decay` in the era packs, eased): drives how far grow-materials scale up in each era */
   uDecay: { value: new THREE.Vector4(0, 0.04, 0.01, 1) },
 };
 {
@@ -251,7 +251,7 @@ vLP += vec3(aWeathering * 37.0, aWeathering * 11.0, aWeathering * 53.0);
   #endif
   float wxGs = max(clamp(distance(wxGB, uEraOrigin) / uEraReach, 0.0, 1.0) * 0.5, 0.0);
   float wxGl = smoothstep(wxGs, wxGs + 0.45, uEraMix);
-  float wxG = mix(smoothstep(0.0, 1.0, uDecay[int(uEraA)]), smoothstep(0.0, 1.0, uDecay[int(uEraB)]), wxGl);   // overgrowth 0 -> 1 as this spot enters the Reclaimed Future (eras.json decay)
+  float wxG = mix(smoothstep(0.0, 1.0, uDecay[int(uEraA)]), smoothstep(0.0, 1.0, uDecay[int(uEraB)]), wxGl);   // overgrowth 0 -> 1 as this spot enters the Reclaimed Future (decay in the era packs)
   #ifdef WX_GROW_CLIMB
   transformed *= vec3(sqrt(wxG), wxG, sqrt(wxG));
   #else

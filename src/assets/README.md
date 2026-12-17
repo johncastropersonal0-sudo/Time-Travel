@@ -42,7 +42,6 @@ The skylines are dark silhouettes meant to be tinted and fogged in the game:
 ## Data and config files (edit these to tweak values)
 | File | What it holds |
 |---|---|
-| `src/data/eras.json` | per era: year, label, `decay` (0 to 1), shadow style, background layers and haze, interior style; transition timing |
 | `src/data/buildings.json` | enterable buildings (Honden, Rōmon, Okusha, summit shrine): interior size, per-era lights, floor, offerings, 2126 ruin details |
 | `src/config/overgrowth.js` | vine, plant and damage counts and rates, atmosphere (pollen, mist, shafts); trees are locked and never removed |
 | `src/config/shadows.js` | Low / Medium / High presets (default Medium), cast and receive flags per object class, contact blob sizes, per-era shadow look, interior shadow limits |
@@ -50,7 +49,7 @@ The skylines are dark silhouettes meant to be tinted and fogged in the game:
 ## Already in the project (not part of this upgrade)
 - `src/assets/manifest.json`: optional external models and textures read by `AssetManager`.
 - `src/assets/textures/sky.hdr`: CC0 HDR sky (Poly Haven "Forest Slope", by Andreas Mischok).
-- `src/packs/*.pack.ts`: the era data packs the game reads today. `eras.json` will be reconciled with them when wired.
+- `src/packs/*.pack.ts`: the data packs. One per era (look, movement, notes, skyline) and `journey.pack.ts` (stages, clues, machines, gate building). `npm run test:packs` checks them.
 
 ## Added in the one-pass build
 | File | Size | Purpose |
@@ -67,7 +66,6 @@ The skylines are dark silhouettes meant to be tinted and fogged in the game:
 ## Wired / not wired
 | Thing | Read by | Notes |
 |---|---|---|
-| `src/data/eras.json` | `Backdrop.ts` (layers, distance, height, tint, haze, parallax), `main.ts` (`decay` -> `uDecay`) | `interior.*`, `shadowStyle`, `transition.*` are not read |
 | `src/data/gates.json` | `GateRuins.ts` | all 13 variants, seeds, animation timing |
 | `src/data/kitsune.json` | `Kitsune.ts`, `Materials.ts` | body variation, tail grooves, bib, ruin chips/cracks |
 | `src/data/buildings.json` | `main.ts` (`defaults.transition.fadeSeconds` only) | hall layout and per-era props are coded in `Interiors.ts`; the rest of the file is a description, not read |

@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import erasData from '../data/eras.json';
+import { ERA_COUNT, packAt } from '../packs/registry';
+import type { SkylineLayer } from '../packs/schema';
 
 /**
  * Distant, era-specific background: two cheap parallax silhouette rings per era (far + near) drawn from the generated
  * `skyline_<era>_<far|near>.png` strips, with their distance, height, tint, opacity, haze and parallax read from
- * src/data/eras.json. The rings follow the camera (nearly, so there is a hint of parallax), are tinted toward the fog
+ * `backdrop` in the era packs. The rings follow the camera (nearly, so there is a hint of parallax), are tinted toward the fog
  * colour, depth-tested against the mountain and cross-fade with the era timelapse: looking back down the valley shows
  * Edo machiya roofs, Meiji brick and chimneys or the modern Kyoto skyline. An opacity of 0 switches a ring off: the Reclaimed Future
  * has real geometry instead (RuinedCity.ts).
  */
-interface LayerCfg { texture: string; distance: number; height: number; parallax: number; tint: string; opacity: number }
 interface Ring { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; era: number; parallax: number; base: number; haze: THREE.Color; hazeAmt: number; tint: THREE.Color }
 
 const BASE_Y = -16;
@@ -22,14 +22,10 @@ export class Backdrop {
 
   constructor() {
     this.group.name = 'backdrop';
-    const order = erasData.order as string[];
-    order.forEach((id, era) => {
-      const bg = (erasData.eras as Record<string, { background: { far: LayerCfg; near: LayerCfg; haze: { color: string; amount: number } } }>)[id].background;
-      for (const cfg of [bg.far, bg.near]) if (cfg.opacity > 0) this.addRing(era, cfg, bg.haze);
-    });
+    for (let era = 0; era < ERA_COUNT; era++) { const { far, near, haze } = packAt(era).backdrop; for (const l of [far, near]) if (l.opacity > 0) this.addRing(era, l, haze); }
   }
 
-  private addRing(era: number, cfg: LayerCfg, haze: { color: string; amount: number }): void {
+  private addRing(era: number, cfg: SkylineLayer, haze: { color: number; amount: number }): void {
     const tex = this.loader.load(`/textures/${cfg.texture}`);
     tex.wrapS = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const circ = 2 * Math.PI * cfg.distance;

@@ -1,4 +1,30 @@
-import { GATE_STATES, SAFE_DEFAULTS, type Atmosphere, type EraDataPack, type GateKeep, type GatePack, type GateState, type Overgrowth, type PropsPack } from './schema';
+import {
+  CLUE_PROPS, GATE_KEEPS, LANDMARK_IDS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
+  type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type SkylineLayer, type StagePack, type Text,
+} from './schema';
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Reads typed fields out of unknown data. Every field that is missing or wrong is replaced by the given default and reported; nothing throws. */
+class Reader {
+  readonly issues: string[] = [];
+  num(path: string, v: unknown, d: number, lo: number, hi: number): number {
+    if (typeof v === 'number' && Number.isFinite(v)) { if (v < lo || v > hi) this.issues.push(`${path} clamped to [${lo}, ${hi}]`); return Math.min(hi, Math.max(lo, v)); }
+    this.issues.push(v === undefined ? `${path} missing` : `${path} is not a finite number`);
+    return d;
+  }
+  hex(path: string, v: unknown, d: number): number { return this.num(path, v, d, 0, 0xffffff); }
+  str(path: string, v: unknown, d: string): string { if (typeof v === 'string' && v.trim()) return v.trim(); this.issues.push(`${path} missing or empty`); return d; }
+  bool(path: string, v: unknown, d: boolean): boolean { if (typeof v === 'boolean') return v; this.issues.push(`${path} missing or not boolean`); return d; }
+  pick<T extends string>(path: string, v: unknown, list: readonly T[], d: T): T {
+    if (typeof v === 'string' && (list as readonly string[]).includes(v)) return v as T;
+    this.issues.push(`${path} must be one of ${list.join('|')}`); return d;
+  }
+  sub(path: string, v: unknown): Obj { if (isObj(v)) return v; this.issues.push(`${path} missing`); return {}; }
+  list(path: string, v: unknown): unknown[] { if (Array.isArray(v)) return v; this.issues.push(`${path} is not a list`); return []; }
+  text(path: string, v: unknown, d: Text = { en: '', ja: '' }): Text { const t = this.sub(path, v); return { en: this.str(`${path}.en`, t.en, d.en), ja: this.str(`${path}.ja`, t.ja, d.ja) }; }
+}
 
 export interface ValidationResult {
   /** fully merged pack (always structurally valid when `usable`) */
@@ -9,87 +35,124 @@ export interface ValidationResult {
   usable: boolean;
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/**
- * Validates `raw` against the pack schema and merges it over `base`. Numbers are clamped to sane ranges, strings
- * trimmed, enums checked. Nothing here throws.
- */
+/** Validates `raw` against the era-pack schema and merges it over `base`. */
 export function validatePack(raw: unknown, base: EraDataPack = SAFE_DEFAULTS): ValidationResult {
-  const issues: string[] = [];
   if (!isObj(raw)) return { pack: base, issues: ['pack is not an object'], usable: false };
   if (typeof raw.id !== 'string' || !raw.id.trim()) return { pack: base, issues: ['pack has no string id'], usable: false };
+  const r = new Reader();
 
-  const num = (path: string, v: unknown, d: number, lo: number, hi: number): number => {
-    if (typeof v === 'number' && Number.isFinite(v)) { if (v < lo || v > hi) issues.push(`${path} clamped to [${lo}, ${hi}]`); return Math.min(hi, Math.max(lo, v)); }
-    if (v !== undefined) issues.push(`${path} is not a finite number`); else issues.push(`${path} missing`);
-    return d;
+  const a = r.sub('atmosphere', raw.atmosphere), ab = base.atmosphere;
+  const hexA = (k: keyof typeof ab): number => r.hex(`atmosphere.${k}`, a[k], ab[k] as number), numA = (k: keyof typeof ab, lo: number, hi: number): number => r.num(`atmosphere.${k}`, a[k], ab[k] as number, lo, hi);
+  const g = r.sub('gates', raw.gates), o = r.sub('overgrowth', raw.overgrowth), ob = base.overgrowth, p = r.sub('props', raw.props), pb = base.props;
+  const bd = r.sub('backdrop', raw.backdrop), bb = base.backdrop, hz = r.sub('backdrop.haze', bd.haze);
+  const layer = (k: 'far' | 'near'): SkylineLayer => {
+    const l = r.sub(`backdrop.${k}`, bd[k]), d = bb[k], at = `backdrop.${k}`;
+    return { texture: r.str(`${at}.texture`, l.texture, d.texture), distance: r.num(`${at}.distance`, l.distance, d.distance, 200, 3000), height: r.num(`${at}.height`, l.height, d.height, 10, 600),
+      parallax: r.num(`${at}.parallax`, l.parallax, d.parallax, 0, 1), tint: r.hex(`${at}.tint`, l.tint, d.tint), opacity: r.num(`${at}.opacity`, l.opacity, d.opacity, 0, 1) };
   };
-  const str = (path: string, v: unknown, d: string): string => {
-    if (typeof v === 'string' && v.trim()) return v.trim();
-    issues.push(`${path} missing or empty`); return d;
-  };
-  const hex = (path: string, v: unknown, d: number): number => num(path, v, d, 0, 0xffffff);
-  const bool = (path: string, v: unknown, d: boolean): boolean => { if (typeof v === 'boolean') return v; issues.push(`${path} missing or not boolean`); return d; };
-  const pick = <T extends string>(path: string, v: unknown, list: readonly T[], d: T): T => {
-    if (typeof v === 'string' && (list as readonly string[]).includes(v)) return v as T;
-    issues.push(`${path} must be one of ${list.join('|')}`); return d;
-  };
-  const sub = (path: string, v: unknown): Record<string, unknown> => { if (isObj(v)) return v; issues.push(`${path} missing`); return {}; };
-
-  const a = sub('atmosphere', raw.atmosphere), ab = base.atmosphere;
-  const atmosphere: Atmosphere = {
-    sunColor: hex('atmosphere.sunColor', a.sunColor, ab.sunColor), sunIntensity: num('atmosphere.sunIntensity', a.sunIntensity, ab.sunIntensity, 0, 6),
-    sunElevation: num('atmosphere.sunElevation', a.sunElevation, ab.sunElevation, 3, 80),
-    hemiSky: hex('atmosphere.hemiSky', a.hemiSky, ab.hemiSky), hemiGround: hex('atmosphere.hemiGround', a.hemiGround, ab.hemiGround),
-    hemiIntensity: num('atmosphere.hemiIntensity', a.hemiIntensity, ab.hemiIntensity, 0, 3),
-    fogColor: hex('atmosphere.fogColor', a.fogColor, ab.fogColor), fogDensity: num('atmosphere.fogDensity', a.fogDensity, ab.fogDensity, 0, 0.05),
-    mist: num('atmosphere.mist', a.mist, ab.mist, 0, 4), heightFog: num('atmosphere.heightFog', a.heightFog, ab.heightFog, 0, 1),
-    skyTurbidity: num('atmosphere.skyTurbidity', a.skyTurbidity, ab.skyTurbidity, 1, 20), skyRayleigh: num('atmosphere.skyRayleigh', a.skyRayleigh, ab.skyRayleigh, 0, 6),
-    exposure: num('atmosphere.exposure', a.exposure, ab.exposure, 0.2, 2), envIntensity: num('atmosphere.envIntensity', a.envIntensity, ab.envIntensity, 0, 3),
-    windSway: num('atmosphere.windSway', a.windSway, ab.windSway, 0, 3), aoDefault: bool('atmosphere.aoDefault', a.aoDefault, ab.aoDefault),
-    lampColor: hex('atmosphere.lampColor', a.lampColor, ab.lampColor), lampIntensity: num('atmosphere.lampIntensity', a.lampIntensity, ab.lampIntensity, 0, 20),
-    glowColor: hex('atmosphere.glowColor', a.glowColor, ab.glowColor),
-  };
-
-  const g = sub('gates', raw.gates), gb = base.gates, gs = isObj(g.states) ? g.states : (issues.push('gates.states missing'), {});
-  const states = {} as Record<GateState, number>;
-  let total = 0;
-  for (const k of GATE_STATES) { states[k] = num(`gates.states.${k}`, (gs as Record<string, unknown>)[k], gb.states[k], 0, 1000); total += states[k]; }
-  if (total <= 0) { issues.push('gates.states sum to zero; using defaults'); for (const k of GATE_STATES) states[k] = gb.states[k]; }
-  const gates: GatePack = {
-    keep: pick<GateKeep>('gates.keep', g.keep, ['all', 'every3rd', 'skipSecondOfThree'], gb.keep), states,
-    tiltMaxDeg: num('gates.tiltMaxDeg', g.tiltMaxDeg, gb.tiltMaxDeg, 0, 25), sagMeters: num('gates.sagMeters', g.sagMeters, gb.sagMeters, 0, 1),
-    offsetMeters: num('gates.offsetMeters', g.offsetMeters, gb.offsetMeters, 0, 2), clearance: num('gates.clearance', g.clearance, gb.clearance, 0.3, 1.5),
-  };
-
-  const o = sub('overgrowth', raw.overgrowth), ob = base.overgrowth;
-  const overgrowth: Overgrowth = {
-    weeds: num('overgrowth.weeds', o.weeds, ob.weeds, 0, 1), ferns: num('overgrowth.ferns', o.ferns, ob.ferns, 0, 1),
-    moss: num('overgrowth.moss', o.moss, ob.moss, 0, 1), vines: num('overgrowth.vines', o.vines, ob.vines, 0, 1),
-    targetScale: num('overgrowth.targetScale', o.targetScale, ob.targetScale, 0.3, 3), windScale: num('overgrowth.windScale', o.windScale, ob.windScale, 0, 3),
-  };
-
-  const p = sub('props', raw.props), pb = base.props;
-  const props: PropsPack = {
-    family: pick('props.family', p.family, ['modern', 'edo', 'meiji'] as const, pb.family),
-    lamps: pick('props.lamps', p.lamps, ['lit', 'dead'] as const, pb.lamps),
-    rails: pick('props.rails', p.rails, ['steel', 'wood', 'iron'] as const, pb.rails),
-    signs: bool('props.signs', p.signs, pb.signs),
-    valley: pick('props.valley', p.valley, ['city', 'rural', 'rail', 'ruins'] as const, pb.valley),
-  };
-
+  const m = r.sub('ambience', raw.ambience), mb = base.ambience, lv = r.sub('ambience.leaves', m.leaves), mo = r.sub('ambience.motes', m.motes), pl = r.sub('ambience.plumes', m.plumes), li = r.sub('ambience.lights', m.lights), fl = r.sub('ambience.flicker', m.flicker);
+  const lc = r.list('ambience.leaves.colors', lv.colors);
+  const n = r.sub('notes', raw.notes), notes = {} as Record<LandmarkId, Text>;
+  for (const id of LANDMARK_IDS) notes[id] = r.text(`notes.${id}`, n[id], base.notes[id]);
+  for (const k of Object.keys(n)) if (!(LANDMARK_IDS as readonly string[]).includes(k)) r.issues.push(`notes.${k} is not a landmark`);
   const rr = Array.isArray(raw.range) && raw.range.length === 2 ? raw.range : null;
-  if (!rr) issues.push('range missing');
+  if (!rr) r.issues.push('range missing');
+
   const pack: EraDataPack = {
     id: raw.id.trim(),
-    anchorYear: num('anchorYear', raw.anchorYear, base.anchorYear, 1, 9999),
-    range: [num('range[0]', rr?.[0], base.range[0], 1, 9999), num('range[1]', rr?.[1], base.range[1], 1, 9999)],
-    yearLabel: str('yearLabel', raw.yearLabel, base.yearLabel),
-    enTitle: str('enTitle', raw.enTitle, base.enTitle), jpTitle: str('jpTitle', raw.jpTitle, base.jpTitle),
-    locationLabel: str('locationLabel', raw.locationLabel, base.locationLabel), elevationLabel: str('elevationLabel', raw.elevationLabel, base.elevationLabel),
-    enNote: str('enNote', raw.enNote, base.enNote), jpNote: str('jpNote', raw.jpNote, base.jpNote),
-    atmosphere, gates, overgrowth, props,
+    anchorYear: r.num('anchorYear', raw.anchorYear, base.anchorYear, 1, 9999),
+    range: [r.num('range[0]', rr?.[0], base.range[0], 1, 9999), r.num('range[1]', rr?.[1], base.range[1], 1, 9999)],
+    yearLabel: r.str('yearLabel', raw.yearLabel, base.yearLabel),
+    enTitle: r.str('enTitle', raw.enTitle, base.enTitle), jpTitle: r.str('jpTitle', raw.jpTitle, base.jpTitle),
+    locationLabel: r.str('locationLabel', raw.locationLabel, base.locationLabel), elevationLabel: r.str('elevationLabel', raw.elevationLabel, base.elevationLabel),
+    enNote: r.str('enNote', raw.enNote, base.enNote), jpNote: r.str('jpNote', raw.jpNote, base.jpNote),
+    atmosphere: {
+      sunColor: hexA('sunColor'), sunIntensity: numA('sunIntensity', 0, 6), sunElevation: numA('sunElevation', 3, 80),
+      hemiSky: hexA('hemiSky'), hemiGround: hexA('hemiGround'), hemiIntensity: numA('hemiIntensity', 0, 3),
+      fogColor: hexA('fogColor'), fogDensity: numA('fogDensity', 0, 0.05), mist: numA('mist', 0, 4), heightFog: numA('heightFog', 0, 1),
+      skyTurbidity: numA('skyTurbidity', 1, 20), skyRayleigh: numA('skyRayleigh', 0, 6), exposure: numA('exposure', 0.2, 2), envIntensity: numA('envIntensity', 0, 3),
+      windSway: numA('windSway', 0, 3), aoDefault: r.bool('atmosphere.aoDefault', a.aoDefault, ab.aoDefault),
+      lampColor: hexA('lampColor'), lampIntensity: numA('lampIntensity', 0, 20), glowColor: hexA('glowColor'),
+    },
+    gates: { keep: r.pick('gates.keep', g.keep, GATE_KEEPS, base.gates.keep), ruined: r.bool('gates.ruined', g.ruined, base.gates.ruined) },
+    overgrowth: {
+      weeds: r.num('overgrowth.weeds', o.weeds, ob.weeds, 0, 1), ferns: r.num('overgrowth.ferns', o.ferns, ob.ferns, 0, 1),
+      moss: r.num('overgrowth.moss', o.moss, ob.moss, 0, 1), vines: r.num('overgrowth.vines', o.vines, ob.vines, 0, 1),
+      targetScale: r.num('overgrowth.targetScale', o.targetScale, ob.targetScale, 0.3, 3), windScale: r.num('overgrowth.windScale', o.windScale, ob.windScale, 0, 3),
+    },
+    props: {
+      family: r.pick('props.family', p.family, PROP_FAMILIES, pb.family), lamps: r.pick('props.lamps', p.lamps, ['lit', 'dead'] as const, pb.lamps),
+      rails: r.pick('props.rails', p.rails, RAIL_KINDS, pb.rails), signs: r.bool('props.signs', p.signs, pb.signs), valley: r.pick('props.valley', p.valley, VALLEY_KINDS, pb.valley),
+    },
+    decay: r.num('decay', raw.decay, base.decay, 0, 1),
+    backdrop: { far: layer('far'), near: layer('near'), haze: { color: r.hex('backdrop.haze.color', hz.color, bb.haze.color), amount: r.num('backdrop.haze.amount', hz.amount, bb.haze.amount, 0, 1) } },
+    ambience: {
+      leaves: { amount: r.num('ambience.leaves.amount', lv.amount, mb.leaves.amount, 0, 1), scale: r.num('ambience.leaves.scale', lv.scale, mb.leaves.scale, 0.2, 2),
+        colors: [0, 1, 2, 3].map((i) => r.hex(`ambience.leaves.colors[${i}]`, lc[i], mb.leaves.colors[i])) as [number, number, number, number] },
+      motes: { kind: r.pick('ambience.motes.kind', mo.kind, MOTE_KINDS, mb.motes.kind), day: r.num('ambience.motes.day', mo.day, mb.motes.day, 0, 1), night: r.num('ambience.motes.night', mo.night, mb.motes.night, 0, 1) },
+      plumes: { kind: r.pick('ambience.plumes.kind', pl.kind, PLUME_KINDS, mb.plumes.kind), amount: r.num('ambience.plumes.amount', pl.amount, mb.plumes.amount, 0, 1), color: r.hex('ambience.plumes.color', pl.color, mb.plumes.color) },
+      train: r.pick('ambience.train', m.train, TRAIN_KINDS, mb.train),
+      lights: { amount: r.num('ambience.lights.amount', li.amount, mb.lights.amount, 0, 1), color: r.hex('ambience.lights.color', li.color, mb.lights.color), beacon: r.bool('ambience.lights.beacon', li.beacon, mb.lights.beacon) },
+      flicker: { depth: r.num('ambience.flicker.depth', fl.depth, mb.flicker.depth, 0, 0.8), speed: r.num('ambience.flicker.speed', fl.speed, mb.flicker.speed, 0.1, 20) },
+      sway: r.num('ambience.sway', m.sway, mb.sway, 0, 2),
+    },
+    notes,
   };
-  return { pack, issues, usable: true };
+  return { pack, issues: r.issues, usable: true };
+}
+
+/**
+ * Validates the journey. Cosmetic problems are repaired and reported; a stage that could not be played (no such era, a puzzle without an
+ * answer, a `next` that leads nowhere) makes the whole journey unusable, and the game then simply runs without stages.
+ */
+export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack: JourneyPack | null; issues: string[] } {
+  if (!isObj(raw)) return { pack: null, issues: ['journey is not an object'] };
+  const r = new Reader(), broken: string[] = [], b = r.sub('gateBuild', raw.gateBuild), B = SAFE_BUILD;
+  const place = (at: string, v: unknown): Place => {
+    const o = r.sub(at, v);
+    if (!(LANDMARK_IDS as readonly unknown[]).includes(o.landmark)) broken.push(`${at}.landmark "${String(o.landmark)}" does not exist`);
+    return { landmark: o.landmark as LandmarkId, along: r.num(`${at}.along`, o.along, 0, -200, 300), side: r.num(`${at}.side`, o.side, 0, -40, 40) };
+  };
+  const ids = new Set<string>();
+  const id = (at: string, v: unknown): string => { const s = r.str(`${at}.id`, v, at); if (ids.has(s)) broken.push(`${at}.id "${s}" is used twice`); ids.add(s); return s; };
+  const puzzle = (at: string, v: unknown, clues: number): PuzzlePack => {
+    const o = r.sub(at, v), kind = r.pick(`${at}.kind`, o.kind, PUZZLE_KINDS, 'pull');
+    if (kind !== o.kind) broken.push(`${at}.kind is unknown`);
+    if (kind === 'pull') return { kind };
+    const options = r.list(`${at}.options`, o.options).map(String);
+    if (options.length < 2) broken.push(`${at} needs at least two options`);
+    if (kind === 'parts') { if (options.length !== clues) broken.push(`${at} has ${options.length} sockets for ${clues} clues`); return { kind, options }; }
+    const idx = (k: 'answer' | 'start'): number[] => r.list(`${at}.${k}`, o[k]).map(Number), answer = idx('answer');
+    const bad = (l: number[]): boolean => l.some((i) => !Number.isInteger(i) || i < 0 || i >= options.length);
+    if (!answer.length || bad(answer)) broken.push(`${at}.answer does not match its options`);
+    if (kind === 'sequence') return { kind, options, answer };
+    const start = idx('start');
+    if (start.length !== answer.length || bad(start)) broken.push(`${at}.start does not match its answer`);
+    if (start.every((s, i) => s === answer[i])) broken.push(`${at} starts solved`);
+    return { kind, options, prefix: typeof o.prefix === 'string' ? o.prefix : '', start, answer };
+  };
+  const stages: StagePack[] = r.list('stages', raw.stages).map((v, i) => {
+    const at = `stages[${i}]`, s = r.sub(at, v), era = r.str(`${at}.era`, s.era, '');
+    if (!eraIds.includes(era)) broken.push(`${at}.era "${era}" does not exist`);
+    const clues: CluePack[] = r.list(`${at}.clues`, s.clues).map((cv, k) => {
+      const ca = `${at}.clues[${k}]`, c = r.sub(ca, cv);
+      return { id: id(ca, c.id), prop: r.pick(`${ca}.prop`, c.prop, CLUE_PROPS, 'ema'), place: place(`${ca}.place`, c.place), title: r.text(`${ca}.title`, c.title), text: r.text(`${ca}.text`, c.text), hint: r.text(`${ca}.hint`, c.hint), mark: r.str(`${ca}.mark`, c.mark, '?') };
+    });
+    const ma = `${at}.machine`, mr = r.sub(ma, s.machine);
+    const machine: MachinePack = { id: id(ma, mr.id), place: place(`${ma}.place`, mr.place), title: r.text(`${ma}.title`, mr.title), text: r.text(`${ma}.text`, mr.text), hint: r.text(`${ma}.hint`, mr.hint), puzzle: puzzle(`${ma}.puzzle`, mr.puzzle, clues.length) };
+    return { id: id(at, s.id), era, title: r.text(`${at}.title`, s.title), intro: r.text(`${at}.intro`, s.intro), checkpoint: place(`${at}.checkpoint`, s.checkpoint), clues, machine, solved: r.text(`${at}.solved`, s.solved), next: r.str(`${at}.next`, s.next, '') };
+  });
+  if (!stages.length) broken.push('no stages');
+  else {                                                                  // following `next` from the first stage has to visit every stage and come back
+    const seen = new Set<string>(); let cur: StagePack | undefined = stages[0];
+    while (cur && !seen.has(cur.id)) { seen.add(cur.id); const nx: string = cur.next; cur = stages.find((s) => s.id === nx); if (!cur) broken.push(`next "${nx}" does not exist`); }
+    for (const s of stages) if (!seen.has(s.id)) broken.push(`stage "${s.id}" is never reached`);
+  }
+  const num = (k: keyof typeof B, lo: number, hi: number): number => r.num(`gateBuild.${k}`, b[k], B[k], lo, hi);
+  const gateBuild = { seconds: num('seconds', 1, 20), duration: num('duration', 0.05, 0.6), spread: num('spread', 0, 0.8), spreadMeters: num('spreadMeters', 10, 2000), jitter: num('jitter', 0, 0.3), effectMeters: num('effectMeters', 0, 120) };
+  const end = gateBuild.duration + gateBuild.spread + gateBuild.jitter;
+  if (end > 0.98) { r.issues.push(`gateBuild: the last gate would not be finished in time (${end.toFixed(2)}); spread shortened`); gateBuild.spread = Math.max(0, 0.98 - gateBuild.duration - gateBuild.jitter); }
+  const f = r.sub('finale', raw.finale);
+  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) } };
+  return { pack: broken.length ? null : pack, issues: [...broken, ...r.issues] };
 }

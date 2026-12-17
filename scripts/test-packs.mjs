@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/**
+ * npm run test:packs
+ * Checks every data pack without a browser: the built-in packs must open with nothing to repair, every reference in them (era, landmark,
+ * stage, texture) must exist, every puzzle must be solvable from its clues, and broken packs must be repaired or refused, never crash.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'vite';
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+const load = (f) => vite.ssrLoadModule(`/src/packs/${f}.ts`);
+let n = 0; const bad = [];
+const ok = (cond, what) => { n++; if (!cond) bad.push(what); };
+
+try {
+  const S = await load('schema'), V = await load('validator'), R = await load('registry');
+  const raw = { modern: (await load('modern.pack')).modernPack, edo: (await load('edo.pack')).edoPack, meiji: (await load('meiji.pack')).meijiPack, future: (await load('future.pack')).futurePack };
+
+  // ---- era packs ----
+  ok(R.ERA_ORDER.join() === Object.keys(raw).join(), 'era slots and pack files differ');
+  for (const [id, p] of Object.entries(raw)) {
+    const v = V.validatePack(p);
+    ok(v.usable && v.issues.length === 0, `${id}: ${v.issues.join('; ')}`);
+    ok(JSON.stringify(v.pack) === JSON.stringify(R.packAt(R.eraSlot(id))), `${id}: the opened pack differs from its file`);
+    ok(p.anchorYear >= p.range[0] && p.anchorYear <= p.range[1], `${id}: anchorYear lies outside its range`);
+    for (const k of ['far', 'near']) ok(existsSync(`public/textures/${p.backdrop[k].texture}`), `${id}: texture ${p.backdrop[k].texture} is missing`);
+    const known = (a, b, at) => { for (const k of Object.keys(a)) { ok(k in b, `${id}: unknown field ${at}${k}`); if (k in b && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) known(a[k], b[k], `${at}${k}.`); } };
+    known(p, S.SAFE_DEFAULTS, '');
+  }
+  // gate counts: forward in time gates are only ever added, so building and taking down are exact opposites
+  const stands = { all: () => true, every3rd: (i) => i % 3 === 0, skipSecondOfThree: (i) => i % 3 !== 1 };
+  const byYear = Object.values(raw).sort((a, b) => a.anchorYear - b.anchorYear);
+  for (let k = 1; k < byYear.length; k++) for (let i = 0; i < 3; i++) ok(!stands[byYear[k - 1].gates.keep](i) || stands[byYear[k].gates.keep](i), `gate ${i} of 3 stands in ${byYear[k - 1].id} but not later in ${byYear[k].id}`);
+  ok(Object.values(raw).filter((p) => p.gates.ruined).length === 1 && raw.future.gates.ruined, 'exactly the future has ruined gates (GateRuins.ts draws one ruined era)');
+  const g = JSON.parse(readFileSync('src/data/gates.json', 'utf8'));
+  ok(Object.keys(g.variants).length === 13 && Object.values(g.variants).every((v) => v.weight > 0), 'gates.json: 13 variants with a weight');
+
+  // ---- journey ----
+  const J = (await load('journey.pack')).journeyPack, j = V.validateJourney(J, R.ERA_ORDER);
+  ok(j.pack && j.issues.length === 0, `journey: ${j.issues.join('; ')}`);
+  ok(new Set(J.stages.map((s) => s.era)).size === R.ERA_ORDER.length, 'journey: an era has no stage');
+  for (const s of J.stages) {
+    const z = s.machine.puzzle;
+    if (z.kind === 'dials' || z.kind === 'sequence') {
+      ok(z.answer.length === s.clues.length, `${s.id}: ${s.clues.length} clues for ${z.answer.length} steps`);
+      z.answer.forEach((a, i) => ok(s.clues[i] && s.clues[i].mark.includes(z.options[a]), `${s.id}: clue ${i + 1} does not give "${z.options[a]}"`));
+    }
+    if (z.kind === 'parts') s.clues.forEach((c, i) => ok(c.mark.includes(z.options[i]), `${s.id}: piece ${i + 1} is not "${z.options[i]}"`));
+  }
+  const b = R.GATE_BUILD; ok(b.duration + b.spread + b.jitter <= 0.98, 'gateBuild: the last gate is not finished in time');
+
+  // ---- broken input ----
+  const quiet = (f) => { try { return f(); } catch (e) { bad.push(`threw: ${e.message}`); return {}; } };
+  for (const junk of [null, 7, 'x', [], {}, { id: '' }]) ok(quiet(() => V.validatePack(junk)).usable === false, `accepted ${JSON.stringify(junk)} as a pack`);
+  const part = quiet(() => V.validatePack({ id: 'x', atmosphere: { sunIntensity: NaN, fogDensity: 9 }, gates: { keep: 'most' }, ambience: { motes: { kind: 'bees' } } }));
+  ok(part.usable && part.issues.length > 20 && part.pack.atmosphere.sunIntensity === S.SAFE_DEFAULTS.atmosphere.sunIntensity && part.pack.atmosphere.fogDensity === 0.05 && part.pack.gates.keep === 'all' && part.pack.ambience.motes.kind === 'none', 'a partial pack is not repaired field by field');
+  const breakJ = (f) => { const c = structuredClone(J); f(c); return quiet(() => V.validateJourney(c, R.ERA_ORDER)).pack; };
+  ok(breakJ((c) => { c.stages[1].next = 'nowhere'; }) === null, 'accepted a stage that leads nowhere');
+  ok(breakJ((c) => { c.stages[2].era = 'taisho'; }) === null, 'accepted an unknown era');
+  ok(breakJ((c) => { c.stages[0].clues[0].place.landmark = 'moon'; }) === null, 'accepted an unknown landmark');
+  ok(breakJ((c) => { c.stages[0].machine.puzzle.answer = [9, 0, 0]; }) === null, 'accepted an answer outside the options');
+  ok(breakJ((c) => { c.stages[3].machine.puzzle.options.pop(); }) === null, 'accepted fewer sockets than pieces');
+  ok(breakJ((c) => { c.stages[1].clues[1].id = c.stages[1].clues[0].id; }) === null, 'accepted the same id twice');
+  ok(breakJ((c) => { c.stages[3].next = 'stage-modern'; }) === null, 'accepted a stage that is never reached');
+  ok(breakJ((c) => { c.gateBuild.spread = 0.8; })?.gateBuild.spread < 0.7, 'a too long gate build is not shortened');
+  const o = await R.openDataPack('no-such-era'); ok(o.state === 'fallback' && o.pack.id, 'an unknown era does not fall back');
+} catch (e) { bad.push(e.stack ?? String(e)); }
+await vite.close();
+if (bad.length) { console.error(`FAILED ${bad.length} of ${n} checks:`); for (const b of bad) console.error('  - ' + b); process.exit(1); }
+console.log(`PASS: ${n} checks on 4 era packs and the journey pack`);

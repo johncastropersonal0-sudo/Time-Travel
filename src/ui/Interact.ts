@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 import type { World } from '../world/World';
-import { LANDMARK_NOTES } from '../world/LandmarkNotes';
 import { ERA_DATA } from '../era/EraData';
+import { packAt } from '../packs/registry';
+import type { LandmarkId } from '../packs/schema';
 import type { EraId } from '../materials/Weathering';
 
 const LANTERN_REACH = 3.4;   // metres
@@ -72,9 +73,8 @@ export class Interactor {
   }
 
   private showNote(id: string): void {
-    const n = LANDMARK_NOTES[id]; if (!n) return;
     const lm = this.world.landmarks.find((l) => l.id === id)!;
-    const e = ERA_DATA[this.era], t = n[this.era], bi = this.bilingual();
+    const e = ERA_DATA[this.era], t = packAt(this.era).notes[id as LandmarkId], bi = this.bilingual();
     this.noteFor = id; this.noteTimer = 14;
     this.note.innerHTML = '';
     const h = document.createElement('div'); h.className = 'nh'; h.textContent = bi ? `${lm.en} · ${lm.ja}` : lm.en;

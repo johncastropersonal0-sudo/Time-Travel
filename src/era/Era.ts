@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ERA_BITS, setEraBlend, sharedUniforms, type EraId } from '../materials/Weathering';
 import type { EraProp } from '../world/EraProps';
 import type { Colliders } from '../core/Colliders';
-import { ERA_COUNT, ERA_ORDER, getOpenPack, markKnownGood, openDataPack, packAt, type PackState } from '../packs/registry';
+import { ERA_COUNT, ERA_ORDER, GATE_BUILD, getOpenPack, markKnownGood, openDataPack, packAt, type PackState } from '../packs/registry';
 
 /** Anything that can compact its instances to the gates present in the given era bits. */
 export interface EraGatePresence {
@@ -77,9 +77,6 @@ export interface EraHost {
   /** called when an era commits (e.g. to apply the pack's AO default) */
   onCommit?: (e: EraId) => void;
 }
-
-/** Duration of the era timelapse in seconds. */
-const TIMELAPSE_SECONDS = 5;
 
 /**
  * Single owner of era state. Transition guard: `state` is 'idle' or 'transitioning'; `travel()` is refused unless
@@ -167,7 +164,7 @@ export class EraTransitionManager {
   update(dt: number): void {
     if (this.state !== 'transitioning' || this.packState !== 'ready' || this.target === this.era) return;
     try {
-      this.t = Math.min(1, this.t + dt / TIMELAPSE_SECONDS);
+      this.t = Math.min(1, this.t + dt / GATE_BUILD.seconds);
       const k = 0.5 - 0.5 * Math.cos(Math.PI * this.t); // ease in/out
       this.progress = k;
       sharedUniforms.uEraMix.value = k;

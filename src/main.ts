@@ -9,7 +9,6 @@ import { PlanarReflection } from './world/Water';
 import { AudioEngine, type Surface } from './audio/Audio';
 import { SettingsPanel, type SettingsState } from './ui/Settings';
 import { setLodScale } from './world/Forest';
-import erasData from './data/eras.json';
 import { Backdrop } from './world/Backdrop';
 import buildingsData from './data/buildings.json';
 import * as THREE from 'three';
@@ -129,7 +128,7 @@ async function main(): Promise<void> {
   await world.build();
   setLoad(70, 'Planting forest and wildlife…');
   scene.add(world.group);
-  sharedUniforms.uDecay.value.set(...((erasData.order as string[]).map((id) => (erasData.eras as Record<string, { decay: number }>)[id].decay) as [number, number, number, number]));
+  sharedUniforms.uDecay.value.set(packAt(0).decay, packAt(1).decay, packAt(2).decay, packAt(3).decay);
   const pollen = new Pollen();
   scene.add(pollen.points);
   const backdrop = new Backdrop();
