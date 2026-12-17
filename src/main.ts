@@ -235,6 +235,7 @@ async function main(): Promise<void> {
   composer.addPass(ssr.pass);
   const finish = new FinishPass();             // god rays + bloom + tone mapping + grade + SMAA
   composer.addPass(finish);
+  if (journey) journey.opening.onBlur = (v) => { finish.soft = v; };
   let aoOn = true;
   const setAO = (on: boolean) => { aoOn = on; ao.enabled = on; plain.enabled = !on; setMsaa(); };
 

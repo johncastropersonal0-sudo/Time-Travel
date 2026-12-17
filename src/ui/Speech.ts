@@ -9,10 +9,11 @@ const CSS = `
 #say p{margin:0;font:500 16px/1.5 ui-serif,Georgia,serif}#say p+p{font-size:14px;opacity:.82;margin-top:2px}#say .rest{opacity:0}
 body.menu #say{opacity:0}
 `;
+const YOU = '232,222,200';
 const PACE = 34;                       // letters a second; the finished sentence stays for a moment that grows with its length
 
 /**
- * What the fire guardian says, letter by letter, in a panel at the bottom of the screen. Several lines are said one after the other.
+ * What the fire guardian says (and the player, in the opening), letter by letter, in a panel at the bottom of the screen. Several lines are said one after the other.
  * The whole sentence is in the page from the start (the part not said yet is transparent), so nothing moves and screen readers get it once.
  */
 export class Speech {
@@ -21,8 +22,8 @@ export class Speech {
   private queue: Say[] = []; private line: Say | null = null; private typed = 0; private hold = 0; private bi = true; private mouth = 0;
   /** the panel opens: the note at the same place has to go */
   onOpen: (() => void) | null = null;
-  /** a new line begins (its mood), one more letter that can be heard, and nothing is said any more */
-  onLine: ((mood: Mood) => void) | null = null; onLetter: ((mood: Mood) => void) | null = null; onEnd: ((mood: Mood) => void) | null = null;
+  /** a new line begins, one more letter of the guardian that can be heard, and nothing is said any more */
+  onLine: ((line: Say) => void) | null = null; onLetter: ((mood: Mood) => void) | null = null; onEnd: ((mood: Mood) => void) | null = null;
 
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -50,10 +51,10 @@ export class Speech {
   private next(): void {
     const l = this.queue.shift(); if (!l) { this.stop(); return; }
     this.line = l; this.typed = 0; this.hold = 1.5 + l.en.length * 0.035;
-    this.box.style.setProperty('--m', TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l.mood);
+    this.box.style.setProperty('--m', l.you ? YOU : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l);
   }
   private words(): void {
-    this.who.textContent = this.bi ? 'Fire guardian · 火の守り' : 'Fire guardian'; this.key.textContent = this.bi ? 'H · next 次へ' : 'H · next';
+    const you = this.line?.you; this.who.textContent = this.bi ? (you ? 'You · わたし' : 'Fire guardian · 火の守り') : you ? 'You' : 'Fire guardian'; this.key.textContent = this.bi ? 'H · next 次へ' : 'H · next';
     this.parts[0].full = this.line?.en ?? ''; this.parts[1].full = this.bi ? this.line?.ja ?? '' : ''; this.draw();
   }
   private draw(): void {
@@ -69,7 +70,7 @@ export class Speech {
     const was = Math.floor(this.typed); this.typed = Math.min(l.en.length, this.typed + dt * PACE); const n = Math.floor(this.typed);
     if (n === was) return this.mouth;
     const c = l.en.charCodeAt(n - 1) | 32, vowel = c === 97 || c === 101 || c === 105 || c === 111 || c === 117, letter = c >= 97 && c <= 122;
-    this.mouth = vowel ? 0.85 : letter ? 0.35 : 0.05; if (vowel) this.onLetter?.(l.mood);
+    this.mouth = l.you ? 0 : vowel ? 0.85 : letter ? 0.35 : 0.05; if (vowel && !l.you) this.onLetter?.(l.mood);
     this.draw();
     return this.mouth;
   }

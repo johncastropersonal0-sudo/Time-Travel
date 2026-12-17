@@ -9,11 +9,22 @@ export const journeyPack: JourneyPack = {
   id: 'closed-circle',
   gateBuild: { seconds: 6, duration: 0.3, spread: 0.4, spreadMeters: 150, jitter: 0.06, effectMeters: 38 },
   guardian: {
-    wake: [
-      { mood: 'worried', en: 'You are awake! I was afraid your light had gone out.', ja: '目が覚めた！もう灯が消えたのかと思ったよ。' },
-      { mood: 'calm', en: 'I am the fire guardian of this mountain. Time has come apart here, and I cannot mend it alone.', ja: 'わたしはこの山の火の守り。ここでは時がほどけてしまって、ひとりでは直せないんだ。' },
-      { mood: 'happy', en: 'Come, I know the way! Whenever you want a hint, press H.', ja: 'おいで、道は知っているよ！ヒントがほしいときは H を押して。' },
-    ],
+    opening: {
+      dark: [{ mood: 'worried', en: 'Hey… can you hear me? Please, open your eyes.', ja: 'ねえ…聞こえる？おねがい、目を開けて。' }],
+      lying: [
+        { mood: 'happy', en: 'You are awake! I was afraid your light had gone out.', ja: '目が覚めた！もう灯が消えたのかと思ったよ。' },
+        { you: true, mood: 'worried', en: 'My head… where am I?', ja: '頭が…ここは、どこ？' },
+        { mood: 'calm', en: 'On the mountain of Inari. Slowly now. Try to get up.', ja: '稲荷の山だよ。ゆっくり。起きてみて。' },
+      ],
+      risen: [
+        { mood: 'calm', en: 'There. I am the fire guardian of this mountain. And what is your name?', ja: 'よかった。わたしはこの山の火の守り。きみの名前は？' },
+        { you: true, mood: 'calm', en: 'My name? My name is…', ja: '名前？わたしの名前は…' },
+        { you: true, mood: 'worried', en: 'I do not know. I cannot remember my name. I cannot remember anything!', ja: 'わからない。名前が思い出せない。何も思い出せない！' },
+        { mood: 'sad', en: 'Then it took you as well. Time has come apart here, and your memories went with it.', ja: 'きみもか。ここでは時がほどけてしまって、きみの記憶もいっしょに散ったんだ。' },
+        { mood: 'calm', en: 'But nothing is lost for good. They lie scattered through four ages of this mountain. We can find them.', ja: 'でも、なくなったわけじゃない。この山の四つの時代に散らばっている。きっと見つかるよ。' },
+        { mood: 'happy', en: 'Come, I know the way! Whenever you want a hint, press H.', ja: 'おいで、道は知っているよ！ヒントがほしいときは H を押して。' },
+      ],
+    },
     back: [{ mood: 'happy', en: 'There you are again! Let us go on. Press H whenever you want a hint.', ja: 'おかえり！つづきから行こう。ヒントがほしいときは H を押して。' }],
     wrong: [
       { mood: 'worried', en: 'Hm, that is not it yet. Do not worry, nothing is broken.', ja: 'うーん、まだちがうみたい。だいじょうぶ、何もこわれていないよ。' },

@@ -251,7 +251,7 @@ One section at a time; each waits for the user's OK and is then committed. Undo 
 - [x] 1 Hills: approved by the user
 - [x] 2 World variety: approved by the user
 - [x] 3 Fire guardian: approved by the user (test keys 1-5 still in, dev server only)
-- [ ] 4 Opening cutscene
+- [x] 4 Opening cutscene: approved by the user
 - [ ] 5 Puzzles: five proposals; build none until the user picks
 
 **Agreed with the user**
@@ -323,3 +323,17 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 **Temporary:** keys 1-5 show the moods (a marked block in `src/main.ts`, dev server only). **Ask the user when they can be removed.**
 
 **For section 4:** the greeting (`guardian.wake` in the journey pack) is where the words of the opening go.
+
+## 4 Opening cutscene
+**Done**
+- `src/story/Opening.ts`: a new game starts black, with a heartbeat and the guardian's voice. Four slow blinks go from blurred to clear while you lie on your side at the great gate; the guardian leans in; you push yourself up, slip, kneel and stand; asked for your name you find that you remember nothing. The guardian explains that your memories are scattered through the four times (the reason for the puzzles of section 5). About 65 seconds when nobody presses anything.
+- Controls are locked: `Controller.scene` takes the camera, and every game key is held back except labels (L), sound (M), settings (O) and statistics (P). Space, E, H or a click goes on to the next sentence, Enter skips everything, Esc pauses. Finished or skipped, it ends in the same place: on your feet at the start, controls free.
+- It plays for a new game and after "Restart the journey", not for a saved one. The game is saved only when it is over, so a page closed in the middle starts with it again.
+- The blur is made in the last picture pass (`FinishPass.soft`) from the small pictures the bloom uses anyway. A first try with a CSS blur on the canvas cost up to twice the frame time, and the page reloaded itself once during it; it was removed.
+- With "Reduce motion" the head hardly tilts or swings.
+- The three sentences that greeted a new player in section 3 are now part of the opening.
+
+**Checks, all passing:** typecheck, build, `test:packs` (639), `verify:journey` (now first watches the whole opening, checks the locked controls, walks, looks and jumps after it, restarts, skips it and checks the same again), `verify:visual --gpu`. Separately: pause and go on, reload in the middle, reduced motion. Medium: 73 FPS while blurred, 86-88 clear.
+
+**Not checked:** how the heartbeat sounds.
+

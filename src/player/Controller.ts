@@ -25,6 +25,8 @@ export class Controller {
   onLockChange?: (locked: boolean) => void;
   /** developer panel only: no ground, no walls, and how many times faster */
   fly = false; boost = 1;
+  /** a cutscene holds the camera: it is called instead of walking, and the mouse does not turn the head */
+  scene: ((dt: number, camera: THREE.PerspectiveCamera) => void) | null = null;
   /** take the mouse (needs a click; the browser refuses right after Esc, then the next click works) */
   enter(): void { if (!this.locked) Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ }); }
 
@@ -39,7 +41,7 @@ export class Controller {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.scene) return;
       this.yaw -= e.movementX * 0.0022;
       this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - e.movementY * 0.0022));
     });
@@ -72,6 +74,7 @@ export class Controller {
   }
 
   update(dt: number): void {
+    if (this.scene) { this.vel.set(0, 0); this.scene(dt, this.camera); return; }
     const k = this.keys;
     const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
     const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);

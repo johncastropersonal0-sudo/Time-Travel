@@ -115,7 +115,7 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
   };
   /** a missing step repeats where to look */
   const help = (at: string, v: unknown, where: unknown): Text[] => { const l = r.list(at, v); return Array.from({ length: HELP_STEPS }, (_, i) => r.text(`${at}[${i}]`, l[i] ?? where)); };
-  const say = (at: string, v: unknown): Say[] => r.list(at, v).map((x, i) => ({ ...r.text(`${at}[${i}]`, x), mood: r.pick(`${at}[${i}].mood`, (isObj(x) ? x : {}).mood, MOODS, 'calm') }));
+  const say = (at: string, v: unknown): Say[] => r.list(at, v).map((x, i) => ({ ...r.text(`${at}[${i}]`, x), mood: r.pick(`${at}[${i}].mood`, (isObj(x) ? x : {}).mood, MOODS, 'calm'), you: isObj(x) && x.you === true }));
   const ids = new Set<string>();
   const id = (at: string, v: unknown): string => { const s = r.str(`${at}.id`, v, at); if (ids.has(s)) broken.push(`${at}.id "${s}" is used twice`); ids.add(s); return s; };
   const puzzle = (at: string, v: unknown, clues: number): PuzzlePack => {
@@ -155,7 +155,8 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
   const gateBuild = { seconds: num('seconds', 1, 20), duration: num('duration', 0.05, 0.6), spread: num('spread', 0, 0.8), spreadMeters: num('spreadMeters', 10, 2000), jitter: num('jitter', 0, 0.3), effectMeters: num('effectMeters', 0, 120) };
   const end = gateBuild.duration + gateBuild.spread + gateBuild.jitter;
   if (end > 0.98) { r.issues.push(`gateBuild: the last gate would not be finished in time (${end.toFixed(2)}); spread shortened`); gateBuild.spread = Math.max(0, 0.98 - gateBuild.duration - gateBuild.jitter); }
-  const f = r.sub('finale', raw.finale), gu = r.sub('guardian', raw.guardian), guardian = { wake: say('guardian.wake', gu.wake), back: say('guardian.back', gu.back), wrong: say('guardian.wrong', gu.wrong) };
+  const f = r.sub('finale', raw.finale), gu = r.sub('guardian', raw.guardian), op = r.sub('guardian.opening', gu.opening);
+  const guardian = { opening: { dark: say('guardian.opening.dark', op.dark), lying: say('guardian.opening.lying', op.lying), risen: say('guardian.opening.risen', op.risen) }, back: say('guardian.back', gu.back), wrong: say('guardian.wrong', gu.wrong) };
   const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) } };
   return { pack: broken.length ? null : pack, issues: [...broken, ...r.issues] };
 }

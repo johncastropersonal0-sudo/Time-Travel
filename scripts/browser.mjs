@@ -8,7 +8,8 @@ export const flag = (k) => process.argv.includes(`--${k}`);
 const freePort = () => new Promise((ok, no) => { const s = createServer(); s.listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); }); s.on('error', no); });
 const IGNORE = /GPU stall|ReadPixels|Automatic fallback to software WebGL|swiftshader/i;
 
-export async function openGame({ quality = 'low', gpu = false, size = '1280x720' } = {}) {
+/** `fresh`: a new game, which starts with the opening; otherwise the first stage has already begun */
+export async function openGame({ quality = 'low', gpu = false, size = '1280x720', fresh = false } = {}) {
   let chromium;
   try { ({ chromium } = await import('playwright')); } catch {
     console.error('This check needs Playwright, which is not installed.\n  Install it with:  npm i -D playwright && npx playwright install chromium\n  Alternative check (no browser): npm run typecheck && npm run test:packs && npm run build');
@@ -36,6 +37,7 @@ export async function openGame({ quality = 'low', gpu = false, size = '1280x720'
   page.on('pageerror', (e) => problems.push(`PAGE ERROR: ${e.message}`));
   page.on('console', (m) => { const t = m.text(); if (['error', 'warning'].includes(m.type()) && !IGNORE.test(t)) problems.push(`CONSOLE ${m.type().toUpperCase()}: ${t.slice(0, 300)}`); });
   page.on('requestfailed', (r) => problems.push(`REQUEST FAILED: ${r.url()}`));
+  if (!fresh) await page.addInitScript(() => { localStorage.getItem('fushimi.progress') ?? localStorage.setItem('fushimi.progress', '{"journey":"closed-circle","stage":"stage-modern","found":[]}'); });
   await page.goto(`${url}${url.includes('?') ? '&' : '?'}quality=${quality}&dyn=0&test`);
   await page.waitForFunction(() => window.__READY__ === true, null, { timeout: 300000 });
   await page.waitForTimeout(1500);

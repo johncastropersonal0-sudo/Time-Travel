@@ -11,6 +11,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
  *    skipped completely while the sun is behind the camera;
  *  - bloom: threshold + four blur levels starting at quarter resolution;
  *  - combine: frame + shafts (capped, the sky disc is far above display range) + bloom -> ACES -> sRGB -> grade and vignette;
+ *  - `soft` (the blurred eyes of the opening) uses the same small targets for the whole picture instead of the bloom, so it costs nothing extra;
  *  - SMAA on the finished 8-bit picture (its helper buffers are 8-bit too: the half-float defaults only cost memory traffic).
  * Every target is cleared before it is drawn, so tile-based GPUs (Apple, mobile) never load its old contents.
  */
@@ -39,6 +40,8 @@ function blurMaterial(radius: number): THREE.RawShaderMaterial {
 
 export class FinishPass extends Pass {
   rays = true; bloom = true; grade = true;
+  /** 0 sharp .. 20 very blurred. Going to or from 0 switches the bloom, so do it while the eyes are shut */
+  soft = 0;
   readonly sun = { uv: new THREE.Vector2(0.5, 0.7), tint: new THREE.Color(1, 0.8, 0.52), visible: 1, strength: 0.24 };
   time = 0;
   private quad = new FullScreenQuad();
@@ -65,21 +68,22 @@ export class FinishPass extends Pass {
       gl_FragColor = vec4(acc / 40.0 * uTint * uStrength * fall, 1.0);
     }`, { tDiffuse: { value: null }, uSunUV: { value: this.sun.uv }, uTint: { value: this.sun.tint }, uStrength: { value: 0 }, uTime: { value: 0 } });
   private bright = raw(/* glsl */`
-    uniform sampler2D tDiffuse, tShafts; uniform float uCap; uniform vec2 uTexel;
+    uniform sampler2D tDiffuse, tShafts; uniform float uCap, uFrom; uniform vec2 uTexel;
     vec3 bright(vec2 o) {
       vec3 c = min(texture2D(tDiffuse, vUv + o * uTexel).rgb + texture2D(tShafts, vUv + o * uTexel).rgb, vec3(uCap));
-      return c * smoothstep(2.0, 2.01, dot(c, vec3(0.2126, 0.7152, 0.0722)));
+      return c * smoothstep(uFrom, uFrom + 0.01, dot(c, vec3(0.2126, 0.7152, 0.0722)));
     }
     void main() { gl_FragColor = vec4((bright(vec2(-1.0)) + bright(vec2(1.0)) + bright(vec2(-1.0, 1.0)) + bright(vec2(1.0, -1.0))) * 0.25, 1.0); }`,
-    { tDiffuse: { value: null }, tShafts: { value: null }, uCap: { value: 3.2 }, uTexel: { value: new THREE.Vector2() } });
+    { tDiffuse: { value: null }, tShafts: { value: null }, uCap: { value: 3.2 }, uFrom: { value: 2 }, uTexel: { value: new THREE.Vector2() } });
   private combine = raw(/* glsl */`
-    uniform sampler2D tDiffuse, tShafts, tGlow, tB0, tB1, tB2, tB3; uniform float uCap, uBloom, uGrade;
+    uniform sampler2D tDiffuse, tShafts, tGlow, tB0, tB1, tB2, tB3; uniform float uCap, uBloom, uGrade; uniform vec2 uSoft;
     #include <tonemapping_pars_fragment>
     #include <colorspace_pars_fragment>
     void main() {
       vec4 t = texture2D(tDiffuse, vUv);
       vec3 c = min(t.rgb + texture2D(tShafts, vUv).rgb, vec3(uCap));
       c += (texture2D(tGlow, vUv).rgb + texture2D(tB0, vUv).rgb + texture2D(tB1, vUv).rgb + texture2D(tB2, vUv).rgb + texture2D(tB3, vUv).rgb) * uBloom;
+      if (uSoft.x > 0.0) c = mix(c, mix(texture2D(tB0, vUv).rgb, texture2D(tB1, vUv).rgb, uSoft.y), uSoft.x);
       c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb;
       // warm golden-hour grade: teal-green shadows, golden highlights, saturation, soft highlight knee, vignette
       vec3 g = c; float l = dot(g, vec3(0.299, 0.587, 0.114));
@@ -90,7 +94,7 @@ export class FinishPass extends Pass {
       gl_FragColor = vec4(mix(c, g, uGrade), t.a);
     }`, {
     tDiffuse: { value: null }, tShafts: { value: null }, tGlow: { value: null }, tB0: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null },
-    uCap: { value: 3.2 }, uBloom: { value: 0 }, uGrade: { value: 1 }, toneMappingExposure: { value: 1 },
+    uCap: { value: 3.2 }, uBloom: { value: 0 }, uSoft: { value: new THREE.Vector2() }, uGrade: { value: 1 }, toneMappingExposure: { value: 1 },
   });
 
   constructor() {
@@ -120,8 +124,9 @@ export class FinishPass extends Pass {
       this.draw(r, this.shaftMat, this.shafts); shafts = this.shafts.texture;
     }
     const c = this.combine.uniforms;
-    if (this.bloom) {
-      const b = this.bright.uniforms; b.tDiffuse.value = read.texture; b.tShafts.value = shafts; b.uCap.value = cap;
+    const soft = this.soft > 0; c.uSoft.value.set(Math.min(1, this.soft / 6), Math.min(1, Math.max(0, (this.soft - 6) / 14)));
+    if (this.bloom || soft) {
+      const b = this.bright.uniforms; b.tDiffuse.value = read.texture; b.tShafts.value = shafts; b.uCap.value = soft ? 3.2 : cap; b.uFrom.value = soft ? -1 : 2;
       this.draw(r, this.bright, this.glow); c.tGlow.value = this.glow.texture;
       let src = this.glow;
       this.levels.forEach(([h, v], i) => {
@@ -130,7 +135,7 @@ export class FinishPass extends Pass {
         u.tSrc.value = h.texture; u.uStep.value.set(0, 1 / h.height); this.draw(r, m, v);
         src = v; c[`tB${i}`].value = v.texture;
       });
-      c.uBloom.value = 0.324;
+      c.uBloom.value = soft ? 0 : 0.324;
     } else { c.uBloom.value = 0; c.tGlow.value = c.tB0.value = c.tB1.value = c.tB2.value = c.tB3.value = this.black; }
     c.tDiffuse.value = read.texture; c.tShafts.value = shafts; c.uCap.value = cap; c.uGrade.value = this.grade ? 1 : 0; c.toneMappingExposure.value = r.toneMappingExposure;
     this.draw(r, this.combine, this.ldr);

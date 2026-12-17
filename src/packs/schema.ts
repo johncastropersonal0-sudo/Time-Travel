@@ -98,8 +98,8 @@ export interface Place { landmark: LandmarkId; along: number; side: number }
 /** moods of the fire guardian (src/story/Guardian.ts draws them) */
 export const MOODS = ['calm', 'happy', 'worried', 'sad', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
-/** something the guardian says */
-export interface Say extends Text { mood: Mood }
+/** something the guardian says, in a mood; `you`: said by the player, while the guardian listens in that mood */
+export interface Say extends Text { mood: Mood; you?: boolean }
 export const CLUE_PROPS = ['ema', 'scroll', 'letter', 'relic'] as const;
 export interface CluePack {
   id: string; prop: (typeof CLUE_PROPS)[number]; place: Place;
@@ -150,8 +150,10 @@ export interface GateBuildPack {
   /** metres around the player in which parts raise dust and knock */
   effectMeters: number;
 }
-/** what the fire guardian says: at the very start, when a saved journey goes on, and after a wrong answer (first, second, third time) */
-export interface GuardianPack { wake: Say[]; back: Say[]; wrong: Say[] }
+/** what is said in the opening of a new game: while it is still black, lying on the ground, and after getting up */
+export interface OpeningPack { dark: Say[]; lying: Say[]; risen: Say[] }
+/** what the fire guardian says: in the opening, when a saved journey goes on, and after a wrong answer (first, second, third time) */
+export interface GuardianPack { opening: OpeningPack; back: Say[]; wrong: Say[] }
 export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text } }
 
 // ====================== known-good baseline ======================

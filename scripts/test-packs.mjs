@@ -52,7 +52,7 @@ try {
     const give = z.kind === 'parts' ? z.options : z.answer?.map((a) => z.options[a]) ?? []; let at = -1;
     ok(give.every((a) => (at = s.machine.help.at(-1).en.indexOf(a, at + 1)) >= 0), `${s.machine.id}: the last hint does not give the answer`);
   }
-  for (const k of ['wake', 'back', 'wrong']) ok(J.guardian[k].length > 0 && J.guardian[k].every((l) => S.MOODS.includes(l.mood)), `guardian: nothing to say for "${k}"`);
+  for (const [k, l] of Object.entries({ ...J.guardian.opening, back: J.guardian.back, wrong: J.guardian.wrong })) ok(l.length > 0 && l.every((x) => S.MOODS.includes(x.mood)), `guardian: nothing to say for "${k}"`);
   const b = R.GATE_BUILD; ok(b.duration + b.spread + b.jitter <= 0.98, 'gateBuild: the last gate is not finished in time');
 
   // ---- the journey played through by its rules (src/story/StageLogic.ts), once round and back to the start ----

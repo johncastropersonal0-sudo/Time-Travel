@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * npm run verify:journey
- * Plays the whole journey with the keyboard: stands in front of every clue, presses E, works every machine, and waits for the
+ * Watches the opening of a new game and skips it once, then plays the whole journey with the keyboard: stands in front of every clue, presses E, works every machine, and waits for the
  * time travel it starts. FAILS (exit code 1) if a sealed machine moves, a clue cannot be read, a stage does not end in the next
  * era, the number of standing gates is wrong, the progress is not saved, or the game reports an error. Then it travels back and
  * forth in quick succession and checks that nothing is left half built and nothing piles up in memory.
@@ -12,7 +12,7 @@
  */
 import { arg, finish, flag, openGame } from './browser.mjs';
 
-const { page, problems, hook: D, close } = await openGame({ quality: arg('quality', 'low'), gpu: !flag('software'), size: arg('size', '960x540') });
+const { page, problems, hook: D, close } = await openGame({ quality: arg('quality', 'low'), gpu: !flag('software'), size: arg('size', '960x540'), fresh: true });
 const fail = (m) => { problems.push(m); console.log('  FAIL', m); };
 const wait = (ms) => page.waitForTimeout(ms);
 const LONG = flag('software') ? 900000 : 90000;
@@ -27,10 +27,30 @@ const checkGates = async (where) => { const g = await D('gates'), { era } = awai
 // the instructions panel comes first; the title of the stage waits until it is closed
 const on = (id) => page.evaluate((id) => { const e = document.getElementById(id); return !!e && +getComputedStyle(e).opacity > 0.9 && getComputedStyle(e).display !== 'none'; }, id);
 if (await on('card')) fail('the stage title shows behind the instructions panel');
-await page.mouse.click(480, 270); await page.waitForFunction(() => !document.body.classList.contains('menu'), null, { timeout: 5000 }).catch(() => fail('a click does not start the game'));
-// the fire guardian greets a new visitor, gives three different hints on H, and one by itself after half a minute without progress
+const enter = async () => { await page.mouse.click(480, 270); await page.waitForFunction(() => !document.body.classList.contains('menu'), null, { timeout: 5000 }).catch(() => fail('a click does not start the game')); };
+const opening = async () => (await D('story')).opening, over = (ms) => page.waitForFunction(() => !window.__DEBUG_CAMERA__.story().opening, null, { timeout: ms });
+/** metres walked with W held for a moment, and whether the mouse and the jump work */
+const walked = async () => { const a = await D('state'); await page.keyboard.down('KeyW'); await wait(1200); await page.keyboard.up('KeyW'); const b = await D('state'); return Math.hypot(b.x - a.x, b.z - a.z); };
+const free = async (after) => {
+  const m = await walked(); if (m < 1) fail(`after the opening was ${after} W moves only ${m.toFixed(2)} m`);
+  const a = await D('state'); await page.mouse.move(300, 300); await page.mouse.move(420, 300); await wait(200); const b = await D('state'); if (a.yaw === b.yaw) fail(`after the opening was ${after} the mouse does not turn the view`);
+  await page.keyboard.press('Space'); await wait(120); if ((await D('state')).grounded) fail(`after the opening was ${after} Space does not jump`); await wait(1200);
+  if (await page.evaluate(() => document.body.classList.contains('opening') || getComputedStyle(document.getElementById('lids')).display !== 'none')) fail(`after the opening was ${after} it still covers the screen`);
+};
+// a new game starts with the opening: controls locked, it ends by itself, it can be skipped, and both leave the player free
+if (!(await opening())) fail('a new game does not start with the opening');
+await enter();
+if (await page.evaluate(() => localStorage.getItem('fushimi.progress'))) fail('the game is saved before the opening is over: a reload would skip it');
+{ const m = await walked(), w = (await D('weather')).id; await page.keyboard.press('KeyV'); await page.keyboard.press('KeyR'); await wait(100); if (m > 0.01 || (await D('weather')).id !== w) fail('the controls are not locked during the opening'); }
+const t0 = Date.now(), heard = new Set(); while (await opening() && Date.now() - t0 < LONG) { heard.add((await D('story')).guardian.says); await wait(250); }
+if (await opening()) fail('the opening does not end'); else console.log(`  the opening ends by itself after ${((Date.now() - t0) / 1000).toFixed(0)} s, ${heard.size - 1} sentences`);
+await free('finished');
+await page.keyboard.press('KeyO'); await page.click('#s-restart'); await enter();
+if (!(await opening())) fail('restarting the journey does not start the opening');
+await wait(1500); await page.keyboard.press('Enter'); await over(1000).catch(() => fail('Enter does not skip the opening')); await free('skipped'); console.log('  the opening can be skipped; walking, looking and jumping work after both');
+if (!(await page.evaluate(() => localStorage.getItem('fushimi.progress')))) fail('the new game is not saved after the opening');
+// the fire guardian gives three different hints on H, and one by itself after half a minute without progress
 const guardian = async () => (await D('story')).guardian, ask = async () => { await page.keyboard.press('KeyH'); await wait(200); return guardian(); };
-if (!(await guardian()).says) fail('the guardian does not speak at the start of a new game');
 await page.waitForFunction(() => +getComputedStyle(document.getElementById('card')).opacity > 0.9, null, { timeout: LONG }).catch(() => fail('the stage title never shows'));
 
 const plan = await D('plan'), stands = await D('stands');
