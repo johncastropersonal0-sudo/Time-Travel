@@ -158,7 +158,7 @@ Now: ${ERA_DATA[era.era].name.en}, ${this.place}, x ${p.x.toFixed(0)} z ${p.z.to
     if (has(/\b(stop|don t|no) fly\w*|\bland\b|^walk$/)) { controller.fly = false; return ok('Back on your feet.'); }
     if (has(/\bfly\w*\b/)) { this.wake(); controller.fly = true; return ok('You can fly. Space is up, C is down.'); }
     const x = /\b(\d+)\s?(x|×|times)(\s|$)/.exec(s);
-    if (x || has(/\b(fast\w*|slower|speed)\b/)) { const ks = [1, 3, 8, 10, 50, 100], i = ks.findIndex((k) => k >= controller.boost); controller.boost = x ? Math.min(100, Math.max(1, +x[1])) : has(/\bfast\w*\b/) ? ks[Math.min(5, i + 1)] : 1; return ok(controller.boost === 1 ? 'Normal speed.' : `You are ${controller.boost} times as fast.`); }
+    if (x || has(/\b(fast\w*|slower|speed)\b/)) { const ks = [1, 3, 8, 10, 50, 100, 500], i = ks.findIndex((k) => k >= controller.boost); controller.boost = x ? Math.min(500, Math.max(1, +x[1])) : has(/\bfast\w*\b/) ? ks[Math.min(6, i + 1)] : 1; return ok(controller.boost === 1 ? 'Normal speed.' : `You are ${controller.boost} times as fast.`); }
     // ---- the journey
     if (journey && JOURNEY) {
       if (has(/\bskip\b/)) { const on = journey.opening.active; this.wake(); return on ? ok('Opening skipped.') : tell('There is nothing to skip just now.'); }
