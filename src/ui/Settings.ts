@@ -76,7 +76,7 @@ ${chk('s-motion', 'Reduce motion', this.state.reducedMotion, 'Fewer falling leav
     this.weatherSel.addEventListener('change', () => this.hooks.onWeather(this.weatherSel.value as WeatherId));
     q('#s-close').addEventListener('click', () => this.close());
     this.root.addEventListener('mousedown', (e) => { if (e.target === this.root) this.close(); });
-    // keep the game's key handlers (WASD, T, M ...) from firing while a control has focus; Escape / O close the panel
+    // keep the game's key handlers (WASD, E, M ...) from firing while a control has focus; Escape / O close the panel
     this.root.addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyO') { this.close(); } e.stopPropagation(); });
     document.documentElement.classList.toggle('reduce-motion', this.state.reducedMotion);
   }

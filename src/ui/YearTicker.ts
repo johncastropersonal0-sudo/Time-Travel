@@ -3,7 +3,7 @@ import type { EraId } from '../materials/Weathering';
 
 /**
  * Time readout. Two elements:
- *  - #year (top, small, clickable): always shows the settled era label and dims while a timelapse runs.
+ *  - #year (top, small): always shows the settled era label and dims while a timelapse runs.
  *  - #clock (dead centre, pointer-events: none): appears for the duration of a timelapse. The year ticks
  *    year-by-year from the old era's anchor to the new one (forward or backward) with a direction-tinted
  *    rewind/advance effect (vignette, converging or expanding rings, a sweeping scan band, split-colour digits),

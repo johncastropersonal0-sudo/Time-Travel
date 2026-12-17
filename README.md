@@ -19,14 +19,13 @@ npm run verify:visual -- --quick --quality=low --size=640x360   # screenshots to
 |---|---|
 | click | lock the pointer |
 | W A S D, Shift, C, Space | move, brisk walk, crouch, jump |
-| 1–8 | teleport to the landmarks (8 = koi garden) |
-| R | reset position |
-| T / B (or click the year at the top after Esc) | time travel forward / backward |
+| E (or click) | inspect a clue, use a machine, light a lantern, read a note |
+| R | back to the start of the current stage |
 | V | weather and light: Overcast → Morning → Golden hour → Sunset → Twilight → Rain → … (independent of the era) |
 | F | water reflection: planar mirror → screen-space (SSR) → environment map |
 | M | mute audio (audio starts on the first click / key press) |
 | O | settings: quality tier, dynamic resolution, reflections, weather, volume, reduce motion |
-| P or F3 | performance stats; H JP / EN labels; Q ambient occlusion; E light a lantern / read a note; G gate-variant overlay |
+| P or F3 | performance stats; H JP / EN labels; Q ambient occlusion |
 
 ## Quality tiers
 `High / Medium / Low` are chosen at start-up from GPU / device hints (`src/core/Quality.ts`), can be forced with `?quality=low|medium|high` or the settings panel, and lower their render size (then the tier) automatically when the game falls below 70 FPS or the screen's own refresh rate, whichever is lower. `?dyn=0` turns off dynamic resolution. A tier controls pixel ratio, MSAA samples, sun-shadow map size, ambient occlusion, god rays, bloom, planar water, tree LOD distances, ground-cover draw distance and particle / wildlife counts.

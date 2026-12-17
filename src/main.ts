@@ -25,64 +25,16 @@ import { AssetManager } from './core/AssetManager';
 import { World, BOUNDS, type Landmark } from './world/World';
 import { Controller } from './player/Controller';
 import { HUD } from './ui/HUD';
-import { sharedUniforms, type EraId } from './materials/Weathering';
+import { sharedUniforms } from './materials/Weathering';
 import { LeafFall } from './world/LeafFall';
 import { EraTransitionManager, LightingRig } from './era/Era';
 import { eraLabel } from './era/EraData';
-import { openDataPack, packAt, packLoadState } from './packs/registry';
-import type { PackId } from './packs/schema';
+import { packAt } from './packs/registry';
 import { YearTicker } from './ui/YearTicker';
 import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
-import { GateDebug } from './ui/GateDebug';
-import { VARIANTS } from './world/GateRuins';
 
-declare global {
-  interface Window {
-    __DEBUG_CAMERA__: {
-      landmarks: () => string[];
-      teleport: (target: string | number) => void;
-      gateCounts: () => Record<string, number>;
-      gateVariants: () => number;
-      foxes: () => { x: number; y: number; z: number; yaw: number }[];
-      pinFlies: (x: number, y: number, z: number, on?: boolean) => void;
-      flyProbe: () => { meshes: string[]; centers: number[][]; now: number[][]; amt: number };
-      nearTrees: (x: number, z: number, n?: number) => { x: number; y: number; z: number; d: number }[];
-      show: (name: string, on: boolean) => number;
-      shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
-      quality: (name?: TierName | 'auto') => { tier: TierName; scale: number; why: string };
-      shadowStats: () => { renders: number; frames: number };
-      weather: (id?: WeatherId) => { id: WeatherId; wet: number; rain: number };
-      reflection: (mode?: 'planar' | 'ssr' | 'env') => { mode: 'planar' | 'ssr' | 'env'; active: boolean; ssr: boolean };
-      garden: () => { x: number; y: number; z: number; r: number; rot: number; koi: number; walkY: number };
-      audio: () => { started: boolean; running: boolean; muted: boolean };
-      wildlife: () => { birds: number; butterflies: number; koi: number };
-      koiProbe: (i: number) => number[];
-      settings: (open?: boolean) => SettingsState & { open: boolean };
-      halls: () => { x: number; y: number; z: number; yaw: number; sc: number; amt: number }[];
-      setPose: (x: number, y: number, z: number, yaw: number, pitch: number) => void;
-      ground: (x: number, z: number) => number;
-      breakdown: (top?: number) => { name: string; tris: number; draws: number }[];
-      placeAt: (x: number, z: number, yaw: number, pitch?: number) => void;
-      sim: (yaw: number, seconds: number, opts?: { sprint?: boolean; jumpEvery?: number; strafe?: number }) => { x: number; y: number; z: number; minClear: number; fell: number; distMoved: number; stuckFrames: number };
-      stats: () => Record<string, unknown>;
-      setYawPitch: (yaw: number, pitch: number) => void;
-      setEra: (era: 'modern' | 'edo' | 'meiji' | 'future' | number) => void;
-      openPack: (id: string) => Promise<{ state: string; issues: string[] }>;
-      packState: (id: string) => string;
-      travel: (dir: 1 | -1) => boolean;
-      eraState: () => { era: number; target: number; active: boolean; state: string; packState: string; progress: number; mix: number };
-      jump: () => void;
-      advance: (seconds: number) => void;
-      fx: (name: 'rays' | 'bloom' | 'grade' | 'ao' | 'shadow', on: boolean) => void;
-      report: () => Record<string, number>;
-      texHistogram: () => Record<string, number>;
-      perf: () => { cpuMs: number; renderMs: number; avgMs: number; low1Ms: number; geometries: number; textures: number; textureMB: number; programs: number };
-      state: () => { x: number; y: number; z: number; eyeY: number; yaw: number; pitch: number; groundY: number; grounded: boolean };
-    };
-    __READY__?: boolean;
-  }
-}
+declare global { interface Window { __READY__?: boolean } }
 
 const SYNC = new URLSearchParams(location.search).has('sync');
 
@@ -186,7 +138,6 @@ async function main(): Promise<void> {
   scene.add(fx.points);
   world.ruins.onImpact = (x, y, z, s) => fx.burst(x, y, z, s);
   world.interiors.onImpact = (x, y, z, s) => fx.burst(x, y, z, s);
-  const gateDebug = new GateDebug(world.ruins);
   const leafFall = new LeafFall(world.mats.leafTex);
   scene.add(leafFall.mesh);
   // ---- weather (V), garden water + koi, planar reflection, wildlife, audio ----
@@ -244,19 +195,12 @@ async function main(): Promise<void> {
   const info = document.getElementById('info')!;
   controller.onLockChange = (l) => { info.style.display = l ? 'none' : 'block'; };
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyT' && !e.repeat) era.travel(1, camera.position);   // forward timelapse; ignored while one is running
-    if (e.code === 'KeyB' && !e.repeat) era.travel(-1, camera.position);  // backward timelapse
-    if (e.code === 'KeyV' && !e.repeat) { weather.next(); setWeather(weather.id); settings.setWeather(weather.id); }   // weather / light cycle (G is the gate overlay)
+    if (e.code === 'KeyV' && !e.repeat) { weather.next(); setWeather(weather.id); settings.setWeather(weather.id); }   // weather / light cycle
     if (e.code === 'KeyF' && !e.repeat) { const cur = settings.state.reflection, m = cur === 'planar' ? 'ssr' : cur === 'ssr' ? 'env' : 'planar'; settings.sync({ reflection: m }); reflAuto = true; toast(`Water reflections: ${m === 'planar' ? 'Planar (real-time mirror)' : m === 'ssr' ? (aoOn ? 'Screen-space (SSR)' : 'Screen-space (SSR) — needs AO (Q), using the environment map for now') : 'Environment map'}`); }
     if (e.code === 'KeyM' && !e.repeat) { audio.start(); const m = audio.toggleMute(); settings.sync({ muted: m }); toast(m ? 'Audio muted' : 'Audio on'); }
     if (e.code === 'KeyO' && !e.repeat) settings.toggle();
     if (e.code === 'KeyE' && !e.repeat) interact.activate();
   });
-  // clicking the top year readout steps backward through the eras (needs the cursor, i.e. pointer unlocked; B does the same while locked)
-  const yearEl = document.getElementById('year')!;
-  yearEl.addEventListener('click', (ev) => { ev.stopPropagation(); era.travel(-1, camera.position); });
-  yearEl.setAttribute('role', 'button'); yearEl.tabIndex = 0;   // keyboard users: focus it and press Enter / Space to travel back
-  yearEl.addEventListener('keydown', (ev) => { if (ev.code === 'Enter' || ev.code === 'Space') { ev.preventDefault(); ev.stopPropagation(); era.travel(-1, camera.position); } });
   addEventListener('mousedown', () => { if (document.pointerLockElement) interact.activate(); });
 
   // ---- post: MSAA HDR target -> subtle bloom -> ACES output ----
@@ -325,102 +269,13 @@ async function main(): Promise<void> {
     else if (k === 'reducedMotion') applyMotion();
   }
   function setWeather(id: WeatherId): void { weather.set(id); rig.reapply(); toast(`${weather.label.en} · ${weather.label.ja}  (${weather.label.kelvin})`); }
-  const find = (t: string | number): Landmark | undefined =>
-    typeof t === 'number' ? world.landmarks[t - 1] : world.landmarks.find((l) => l.id === t);
-  const teleport = (t: string | number) => { const l = find(t); if (l) controller.teleport(l.x, l.z, l.yaw); };
-  addEventListener('keydown', (e) => {
-    const m = /^Digit([1-8])$/.exec(e.code);
-    if (m && !e.repeat) teleport(Number(m[1]));
-  });
-  const eraIdx = (e: 'modern' | 'edo' | 'meiji' | 'future' | number): EraId => (typeof e === 'number' ? e : ({ modern: 0, edo: 1, meiji: 2, future: 3 } as const)[e]) as EraId;
-  window.__DEBUG_CAMERA__ = {
-    landmarks: () => world.landmarks.map((l) => l.id),
-    gateCounts: () => ({ ...world.ruins.counts }),
-    gateVariants: () => VARIANTS.length,
-    foxes: () => world.kitsune.map((k) => ({ ...k })),
-    flyProbe: () => wildlife.probe(),
-    pinFlies: (x, y, z, on = true) => wildlife.pin(x, y, z, on),
-    nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
-    show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { o.visible = on; n++; } }); return n; },
-    shadowPreset: (name) => applyShadowPreset(name),
-    quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: tierName, scale: adaptive.scale, why: tierWhy }; },
-    weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },
-    reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); reflAuto = true; } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
-    garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },
-    audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted }),
-    koiProbe: (i: number) => koi.probe(i),
-    wildlife: () => ({ birds: wildlife.birdCount(), butterflies: wildlife.butterflyCount(), koi: koi.count }),
-    settings: (open) => { if (open === true) settings.open(); else if (open === false) settings.close(); return { ...settings.state, open: settings.isOpen }; },
-    shadowStats: () => ({ renders: shadowRenders, frames: shadowFrames }),
-    halls: () => world.interiors.halls.map((h) => ({ x: h.ox, y: h.oy, z: h.oz, yaw: h.yaw, sc: h.sc, amt: h.amt })),
-    ground: (x, z) => world.walkAt(x, z),
-    // what the camera would draw right now, grouped by mesh name (frustum + visibility + layer test): where the triangles / draw calls go
-    breakdown: (top = 25) => {
-      camera.updateMatrixWorld(); const fm = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), fr = new THREE.Frustum().setFromProjectionMatrix(fm);
-      const acc = new Map<string, { tris: number; draws: number }>(), sph = new THREE.Sphere();
-      scene.traverseVisible((o) => {
-        const m = o as THREE.Mesh;
-        if (!(m.isMesh || (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments) || !o.layers.test(camera.layers)) return;
-        const g = m.geometry; if (!g) return;
-        if (m.frustumCulled) {
-          const im = m as THREE.InstancedMesh;
-          if (im.isInstancedMesh) { if (!im.boundingSphere) im.computeBoundingSphere(); sph.copy(im.boundingSphere!).applyMatrix4(m.matrixWorld); }
-          else { if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld); }
-          if (!fr.intersectsSphere(sph)) return;
-        }
-        const inst = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
-        const base = g.index ? g.index.count / 3 : (g.attributes.position?.count ?? 0) / 3;
-        const per = (g as THREE.InstancedBufferGeometry).isInstancedBufferGeometry ? (g as THREE.InstancedBufferGeometry).instanceCount : inst;
-        const e = acc.get(m.name || o.type) ?? { tris: 0, draws: 0 }; e.tris += base * per; e.draws += 1; acc.set(m.name || o.type, e);
-      });
-      return [...acc.entries()].map(([name, v]) => ({ name, tris: Math.round(v.tris), draws: v.draws })).sort((a, b) => b.tris - a.tris).slice(0, top);
-    },
-    placeAt: (x, z, yaw, pitch = 0) => { controller.teleport(x, z, yaw); controller.pitch = pitch; camera.updateMatrixWorld(); },
-    // deterministic walking test (fixed 60 Hz, no rendering): hold W (+Shift, optional strafe, optional periodic jumps) along `yaw` for `seconds`
-    sim: (yaw, seconds, opts = {}) => {
-      controller.yaw = yaw; controller.pitch = 0;
-      const keys = ['KeyW']; if (opts.sprint) keys.push('ShiftLeft'); if (opts.strafe) keys.push(opts.strafe > 0 ? 'KeyD' : 'KeyA');
-      controller.holdKeys(keys);
-      const x0 = controller.pos.x, z0 = controller.pos.z;
-      let minClear = 1e9, fell = 0, stuck = 0, lx = x0, lz = z0, t = 0, nextJump = opts.jumpEvery ?? 0;
-      for (let i = 0; i < seconds * 60; i++, t += 1 / 60) {
-        if (nextJump > 0 && t >= nextJump) { controller.jump(); nextJump += opts.jumpEvery ?? 0; }
-        controller.update(1 / 60); era.update(1 / 60); world.update(1 / 60, camera.position); sharedUniforms.uTime.value += 1 / 60;
-        const g = world.walkAt(controller.pos.x, controller.pos.z);
-        minClear = Math.min(minClear, controller.eyeY - g);
-        if (controller.pos.y < g - 2) fell++;
-        if (Math.hypot(controller.pos.x - lx, controller.pos.z - lz) < 1e-4) stuck++;
-        lx = controller.pos.x; lz = controller.pos.z;
-      }
-      controller.holdKeys([]);
-      return { x: controller.pos.x, y: controller.pos.y, z: controller.pos.z, minClear, fell, distMoved: Math.hypot(controller.pos.x - x0, controller.pos.z - z0), stuckFrames: stuck };
-    },
-    setPose: (x, y, z, yaw, pitch) => { controller.pos.set(x, y, z); controller.yaw = yaw; controller.pitch = pitch; controller.eyeY = y + 1.7; },
-    teleport,
-    stats: () => ({ torii: world.toriiCount, lanterns: world.lanterns.length, trees: world.forest.trees.length, lod: world.forest.stats(), colliders: world.colliders.count, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
-    setYawPitch: (yaw, pitch) => { controller.yaw = yaw; controller.pitch = pitch; },
-    setEra: (e) => era.setImmediate(eraIdx(e)),
-    openPack: async (id) => { const r = await openDataPack(id as PackId); return { state: r.state, issues: r.issues }; },
-    packState: (id) => packLoadState(id as PackId),
-    travel: (dir) => era.travel(dir, camera.position),
-    eraState: () => ({ era: era.era, target: era.target, active: era.active, state: era.state, packState: era.packState, progress: era.progress, mix: sharedUniforms.uEraMix.value }),
-    jump: () => controller.jump(),
-    advance: (sec) => { for (let t = 0; t < sec; t += 1 / 60) { controller.update(1 / 60); era.update(1 / 60); world.update(1 / 60, camera.position); sharedUniforms.uTime.value += 1 / 60; } },
-    fx: (n, on) => { if (n === 'shadow') sun.castShadow = on; else if (n === 'ao') setAO(on); else finish[n] = on; },
-    report: () => world.triangleReport(),
-    texHistogram: () => {
-      const seen = new Set<THREE.Texture>(), h: Record<string, number> = {};
-      scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const mm of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(mm)) { const t = v as THREE.Texture; if (t && (t as { isTexture?: boolean }).isTexture && !seen.has(t)) { seen.add(t); const im = t.image as { width?: number; height?: number } | null; if (im?.width) { const k = `${im.width}x${im.height}`; h[k] = (h[k] ?? 0) + 1; } } } });
-      return h;
-    },
-    perf: () => {
-      // rough GPU texture memory of every texture reachable from a scene material (RGBA8, +1/3 for mips)
-      const seen = new Set<THREE.Texture>(); let bytes = 0;
-      scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const mm of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(mm)) { const t = v as THREE.Texture; if (t && (t as { isTexture?: boolean }).isTexture && !seen.has(t)) { seen.add(t); const im = t.image as { width?: number; height?: number } | null; if (im?.width) bytes += im.width * im.height! * 4 * (t.generateMipmaps ? 1.33 : 1); } } });
-      return { cpuMs: hud.cpuMs, renderMs: hud.renderMs, avgMs: hud.avgMs, low1Ms: hud.low1Ms, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, textureMB: bytes / 1048576, programs: renderer.info.programs?.length ?? 0 };
-    },
-    state: () => ({ x: controller.pos.x, y: controller.pos.y, z: controller.pos.z, eyeY: controller.eyeY, yaw: controller.yaw, pitch: controller.pitch, groundY: world.groundAt(controller.pos.x, controller.pos.z), grounded: controller.grounded }),
-  };
+  // automated checks only: never part of a production build, and absent from normal play (see src/dev/testHook.ts)
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('test')) {
+    (await import('./dev/testHook')).installTestHook({
+      world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive,
+      onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
+    });
+  }
 
   addEventListener('resize', () => {
     applyRes();
@@ -523,7 +378,6 @@ async function main(): Promise<void> {
       audio.update(dt, audioState);
     }
     fx.update(dt, innerHeight);
-    gateDebug.update(camera);
     // sun -> view space (leaf translucency) and screen space (god rays)
     camera.updateMatrixWorld();
     sharedUniforms.uSunView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);

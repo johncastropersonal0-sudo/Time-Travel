@@ -51,9 +51,10 @@ export class Controller {
   jump(): void { if (this.grounded && !this.crouch) { this.vy = JUMP_V; this.grounded = false; } }
 
   setStart(x: number, z: number, yaw: number): void { this.startX = x; this.startZ = z; this.startYaw = yaw; this.reset(); }
-  reset(): void { this.teleport(this.startX, this.startZ, this.startYaw); }
+  reset(): void { this.place(this.startX, this.startZ, this.startYaw); }
 
-  teleport(x: number, z: number, yaw?: number): void {
+  /** stand the player on the ground at (x, z): start position, R reset */
+  place(x: number, z: number, yaw?: number): void {
     this.pos.set(x, this.world.walkAt(x, z), z);
     this.vel.set(0, 0);
     this.vy = 0; this.grounded = true;

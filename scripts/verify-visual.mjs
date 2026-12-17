@@ -57,7 +57,7 @@ page.on('console', (m) => { const t = m.text(); if (['error', 'warning'].include
 page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) problems.push(`REQUEST FAILED: ${r.url()}`); });
 
 const sep = url.includes('?') ? '&' : '?';
-await page.goto(`${url}${sep}quality=${quality}&dyn=0`);
+await page.goto(`${url}${sep}quality=${quality}&dyn=0&test`);
 await page.waitForFunction(() => window.__READY__ === true, null, { timeout: 300000 });
 await page.waitForTimeout(1500);
 await page.evaluate(() => { document.getElementById('info')?.remove(); });
