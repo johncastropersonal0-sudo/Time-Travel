@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sharedUniforms } from '../materials/Weathering';
 
 /**
- * Kitsunebi: the small cold flames that mark what matters in a stage, and the one that drifts ahead to show the way. One Points draw
+ * Kitsunebi: the small cold flames that mark what matters in a stage (the fire guardian, Guardian.ts, shows the way). One Points draw
  * call; the flicker is in the shader. `warm` turns a flame from fox blue to the amber of something that has been dealt with.
  */
 export class Foxfire {

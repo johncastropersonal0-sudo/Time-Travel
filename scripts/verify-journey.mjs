@@ -28,15 +28,30 @@ const checkGates = async (where) => { const g = await D('gates'), { era } = awai
 const on = (id) => page.evaluate((id) => { const e = document.getElementById(id); return !!e && +getComputedStyle(e).opacity > 0.9 && getComputedStyle(e).display !== 'none'; }, id);
 if (await on('card')) fail('the stage title shows behind the instructions panel');
 await page.mouse.click(480, 270); await page.waitForFunction(() => !document.body.classList.contains('menu'), null, { timeout: 5000 }).catch(() => fail('a click does not start the game'));
+// the fire guardian greets a new visitor, gives three different hints on H, and one by itself after half a minute without progress
+const guardian = async () => (await D('story')).guardian, ask = async () => { await page.keyboard.press('KeyH'); await wait(200); return guardian(); };
+if (!(await guardian()).says) fail('the guardian does not speak at the start of a new game');
 await page.waitForFunction(() => +getComputedStyle(document.getElementById('card')).opacity > 0.9, null, { timeout: LONG }).catch(() => fail('the stage title never shows'));
 
 const plan = await D('plan'), stands = await D('stands');
+{
+  const help = [];
+  for (let i = 0; i < 12 && help.length < 3; i++) { const { says } = await ask(); if (says && says !== help.at(-1)) help.push(says); }
+  if (new Set(help).size !== 3) fail(`H gives ${new Set(help).size} different hints, 3 expected`);
+  const on1 = await page.textContent('#say'); await page.keyboard.press('KeyL'); await wait(200); const off = await page.textContent('#say'); await page.keyboard.press('KeyL');
+  if (!/[ぁ-ん]/.test(on1) || /[ぁ-ん]/.test(off)) fail('L does not switch the Japanese on and off');
+}
 for (const [n, stage] of plan.entries()) {
   const next = plan[(n + 1) % plan.length], s = await D('story'), machine = stands.find((x) => x.id === stage.machine);
   if (s.stage !== stage.id || s.era !== stage.era) fail(`expected ${stage.id} in era ${stage.era}, found ${s.stage} in era ${s.era}`);
+  if (n === 1) await page.waitForFunction(() => window.__DEBUG_CAMERA__.story().guardian.says, null, { timeout: LONG }).then(() => console.log('  the guardian gives a hint by itself')).catch(() => fail('no hint although nothing happened for half a minute'));
   if (stage.clues.length) { await face(s.parts[0], machine.yaw, 2.4); await press(); if ((await D('story')).phase !== 'idle' || JSON.stringify((await D('story')).state) !== JSON.stringify(s.state)) fail(`${stage.machine} moved while still sealed`); }
   for (const c of s.clues) { await face(c.at, stands.find((x) => x.id === c.id).yaw, 1.9); await press(); if (!(await D('story')).found.includes(c.id)) fail(`could not read ${c.id}`); }
   await face(s.parts[0], machine.yaw, 2.4);
+  if (stage.id === 'stage-edo') {                                          // a wrong bell: the guardian says so and gives a hint
+    const { parts } = await D('story'); await turn(parts[1]); await press(); const g = await guardian();
+    if (!g.says || g.mood !== 'worried') fail(`after a wrong bell the guardian is ${g.mood} and says "${g.says}"`);
+  }
   for (const part of stage.solution) { const { parts } = await D('story'); await turn(parts[part]); await press(); }
   if (next.era !== stage.era) await page.waitForFunction(() => window.__DEBUG_CAMERA__.eraState().active, null, { timeout: LONG }).catch(() => fail(`${stage.machine} started no time travel`));
   await page.waitForFunction((id) => { const t = window.__DEBUG_CAMERA__.story(); return t.stage === id && t.phase === 'idle'; }, next.id, { timeout: LONG }).catch(() => fail(`${stage.id} did not lead to ${next.id}`));

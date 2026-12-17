@@ -250,7 +250,7 @@ One section at a time; each waits for the user's OK and is then committed. Undo 
 
 - [x] 1 Hills: approved by the user
 - [x] 2 World variety: approved by the user
-- [ ] 3 Fire guardian (base colour **bright blue**, not orange; worried paler, sad darker, happy gold, angry red)
+- [x] 3 Fire guardian: approved by the user (test keys 1-5 still in, dev server only)
 - [ ] 4 Opening cutscene
 - [ ] 5 Puzzles: five proposals; build none until the user picks
 
@@ -302,3 +302,24 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 **Seen once, not repeated:** during one High test the browser lost its graphics connection and the game reloaded itself. Six more sessions and 60 quick jumps between villages and eras did not bring it back.
 
 **Not possible yet:** the buildings on the hills cannot be entered.
+
+## 3 Fire guardian
+**Done**
+- `src/story/Guardian.ts`: our own flame spirit in the style of the user's picture: round head, soft glowing eyes, a mouth, flames on the head, thin arms, a body that thins out into smoke. One quad (two triangles) drawn by one shader; a mood is a set of 24 numbers and 4 colours, and a change of mood eases all of them (about 0.7 s).
+- Calm bright blue, happy gold with a bouncing body and waving arms, worried pale blue with a trembling flame and hands at its cheeks, sad dark blue and small with hanging flames, angry red with a tall flame and sharp eyes. It blinks, looks where it wants to go, and its body trails behind when it flies.
+- It replaces the small drifting guide flame. It floats ahead on the path, waits beside the thing to find, and comes in front of the visitor to speak. The small flames over clues and machines stay.
+- `src/ui/Speech.ts`: its words appear letter by letter in a panel tinted by the mood, with a soft breathy sound per syllable (`Audio.voice`); no recorded voice.
+- It speaks at the start of a new game (three sentences) and when a saved journey goes on (one).
+- Hints: `H`, a wrong answer, or 30 seconds without getting closer or finding anything. Three steps per clue and machine (51 texts, English and Japanese, in `journey.pack.ts`); the last step of a machine is the answer. By itself it gives each step once and then stays quiet; `H` always works.
+- A wrong answer: a wrong bell, or drums left on a wrong setting for 6 seconds. The first time it is worried, then sad, then angry (at the machine, not at the player).
+- `H` is the hint key, `L` switches Japanese on and off. Both are shown in the stage panel at the top right and on the start panel.
+
+**Checks, all passing:** typecheck, build (no test keys, passcode or test hook in it), `test:packs` (637, now also the hints), `verify:journey` (now also the greeting, three different hints on H, L, the hint after half a minute, a wrong bell), `verify:visual --gpu` (40 pictures, 1900 trees in every era). Separately: drums left wrong three times, and coming back to a saved game.
+
+**Speed:** with the guardian close up or far away the frame rate is the same within 4 %: Medium 77-107 FPS, Low 142-175. High was not measured again.
+
+**Not checked:** how its voice sounds (nobody has listened to it yet).
+
+**Temporary:** keys 1-5 show the moods (a marked block in `src/main.ts`, dev server only). **Ask the user when they can be removed.**
+
+**For section 4:** the greeting (`guardian.wake` in the journey pack) is where the words of the opening go.

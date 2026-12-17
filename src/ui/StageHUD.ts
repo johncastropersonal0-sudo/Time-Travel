@@ -11,6 +11,8 @@ const CSS = `
 #stage li.got{opacity:1}#stage li.got::before{content:'●';color:#f2a65a}
 #stage .go{display:flex;gap:9px;align-items:center;border-top:1px solid rgba(255,235,200,.18);padding-top:7px}
 #stage .ar{flex:none;width:20px;height:20px;display:grid;place-items:center;color:#8fdcff;font-size:17px;line-height:1;will-change:transform}
+#stage .ks{display:flex;gap:14px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,235,200,.18);font-size:11.5px}
+#stage .ks b{display:inline-block;min-width:16px;margin-right:6px;padding:0 4px;border:1px solid rgba(143,220,255,.7);border-bottom-width:2px;border-radius:4px;font-weight:600;text-align:center;color:#8fdcff}
 #stage .di{color:#8fdcff;white-space:nowrap;font-variant-numeric:tabular-nums}
 #card{position:fixed;left:50%;top:21%;transform:translate(-50%,8px);width:min(600px,84vw);text-align:center;color:#f7ead0;text-shadow:0 1px 14px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .7s,transform .7s;z-index:24}
 #card.on{opacity:1;transform:translate(-50%,0)}
@@ -51,6 +53,8 @@ export class StageHUD {
     const w = this.el('div', '', '', go); this.el('div', '', h.en, w); if (bi) this.el('div', 'sj', h.ja, w).style.marginLeft = '0';
     if (what) this.el('div', '', what.en, w).style.marginTop = '4px';
     this.dist = this.el('div', 'di', '', w); this.lastDist = -2;
+    const ks = this.el('div', 'ks', '', b), key = (k: string, what: string): void => { const d = this.el('div', '', '', ks); this.el('b', '', k, d); d.append(what); };
+    key('H', bi ? 'hint ヒント' : 'hint'); key('L', bi ? '日本語 off' : '日本語 on');
   }
   /** the machine is running: nothing to look for */
   working(): void { this.box.classList.remove('on'); }

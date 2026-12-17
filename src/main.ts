@@ -31,6 +31,7 @@ import { sharedUniforms } from './materials/Weathering';
 import { EraTransitionManager, LightingRig } from './era/Era';
 import { eraLabel } from './era/EraData';
 import { JOURNEY, packAt } from './packs/registry';
+import { MOODS } from './packs/schema';
 import { YearTicker } from './ui/YearTicker';
 import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
@@ -199,7 +200,7 @@ async function main(): Promise<void> {
   const interact = new Interactor(world, bilingual);
   // the journey: stages, clues and machines from the journey pack; without a usable pack the mountain can still be walked
   journey = JOURNEY && new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text)));
-  if (journey) { scene.add(journey.group); interact.story = journey; }
+  if (journey) { const j = journey; scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
@@ -212,6 +213,7 @@ async function main(): Promise<void> {
     if (e.code === 'KeyM' && !e.repeat) { audio.start(); const m = audio.toggleMute(); settings.sync({ muted: m }); toast(m ? 'Audio muted' : 'Audio on'); }
     if (e.code === 'KeyO' && !e.repeat) settings.toggle();
     if (e.code === 'KeyE' && !e.repeat) interact.activate();
+    if (e.code === 'KeyH' && !e.repeat && !e.metaKey && !e.ctrlKey) journey?.ask();
   });
   addEventListener('mousedown', () => { if (document.pointerLockElement) interact.activate(); });
 
@@ -295,6 +297,13 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV && import.meta.env.VITE_DEV_PASSCODE) {
     (await import('./dev/DevPanel')).installDevPanel(String(import.meta.env.VITE_DEV_PASSCODE), { world, era, controller, camera, journey, rig, setWeather: (id) => { setWeather(id); settings.setWeather(id); } });
   }
+
+  // TEMPORARY, dev server only, remove when the owner says so: keys 1-5 show the five moods of the fire guardian
+  if (import.meta.env.DEV) addEventListener('keydown', (e) => {
+    const mood = MOODS[Number(e.code.replace('Digit', '')) - 1]; if (!mood || e.repeat) return;
+    toast('Test keys: 1 calm · 2 happy · 3 worried · 4 sad · 5 angry', 6);
+    journey?.speech.say([{ mood, en: `This is how I look when I am ${mood}.`, ja: `テスト：${mood}` }, { mood, en: 'Press 1 to 5 to see my other moods, as often as you like.', ja: '1 から 5 でほかの表情。' }]);
+  });
 
   addEventListener('resize', () => {
     applyRes();

@@ -1,6 +1,6 @@
 import {
-  CLUE_PROPS, GATE_KEEPS, LANDMARK_IDS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
-  type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type SkylineLayer, type StagePack, type Text,
+  CLUE_PROPS, GATE_KEEPS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
+  type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
 } from './schema';
 
 type Obj = Record<string, unknown>;
@@ -113,6 +113,9 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
     if (!(LANDMARK_IDS as readonly unknown[]).includes(o.landmark)) broken.push(`${at}.landmark "${String(o.landmark)}" does not exist`);
     return { landmark: o.landmark as LandmarkId, along: r.num(`${at}.along`, o.along, 0, -200, 300), side: r.num(`${at}.side`, o.side, 0, -40, 40) };
   };
+  /** a missing step repeats where to look */
+  const help = (at: string, v: unknown, where: unknown): Text[] => { const l = r.list(at, v); return Array.from({ length: HELP_STEPS }, (_, i) => r.text(`${at}[${i}]`, l[i] ?? where)); };
+  const say = (at: string, v: unknown): Say[] => r.list(at, v).map((x, i) => ({ ...r.text(`${at}[${i}]`, x), mood: r.pick(`${at}[${i}].mood`, (isObj(x) ? x : {}).mood, MOODS, 'calm') }));
   const ids = new Set<string>();
   const id = (at: string, v: unknown): string => { const s = r.str(`${at}.id`, v, at); if (ids.has(s)) broken.push(`${at}.id "${s}" is used twice`); ids.add(s); return s; };
   const puzzle = (at: string, v: unknown, clues: number): PuzzlePack => {
@@ -136,10 +139,10 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
     if (!eraIds.includes(era)) broken.push(`${at}.era "${era}" does not exist`);
     const clues: CluePack[] = r.list(`${at}.clues`, s.clues).map((cv, k) => {
       const ca = `${at}.clues[${k}]`, c = r.sub(ca, cv);
-      return { id: id(ca, c.id), prop: r.pick(`${ca}.prop`, c.prop, CLUE_PROPS, 'ema'), place: place(`${ca}.place`, c.place), title: r.text(`${ca}.title`, c.title), text: r.text(`${ca}.text`, c.text), hint: r.text(`${ca}.hint`, c.hint), mark: r.str(`${ca}.mark`, c.mark, '?') };
+      return { id: id(ca, c.id), prop: r.pick(`${ca}.prop`, c.prop, CLUE_PROPS, 'ema'), place: place(`${ca}.place`, c.place), title: r.text(`${ca}.title`, c.title), text: r.text(`${ca}.text`, c.text), hint: r.text(`${ca}.hint`, c.hint), help: help(`${ca}.help`, c.help, c.hint), mark: r.str(`${ca}.mark`, c.mark, '?') };
     });
     const ma = `${at}.machine`, mr = r.sub(ma, s.machine);
-    const machine: MachinePack = { id: id(ma, mr.id), place: place(`${ma}.place`, mr.place), title: r.text(`${ma}.title`, mr.title), text: r.text(`${ma}.text`, mr.text), hint: r.text(`${ma}.hint`, mr.hint), puzzle: puzzle(`${ma}.puzzle`, mr.puzzle, clues.length) };
+    const machine: MachinePack = { id: id(ma, mr.id), place: place(`${ma}.place`, mr.place), title: r.text(`${ma}.title`, mr.title), text: r.text(`${ma}.text`, mr.text), hint: r.text(`${ma}.hint`, mr.hint), help: help(`${ma}.help`, mr.help, mr.hint), puzzle: puzzle(`${ma}.puzzle`, mr.puzzle, clues.length) };
     return { id: id(at, s.id), era, title: r.text(`${at}.title`, s.title), intro: r.text(`${at}.intro`, s.intro), checkpoint: place(`${at}.checkpoint`, s.checkpoint), clues, machine, solved: r.text(`${at}.solved`, s.solved), next: r.str(`${at}.next`, s.next, '') };
   });
   if (!stages.length) broken.push('no stages');
@@ -152,7 +155,7 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
   const gateBuild = { seconds: num('seconds', 1, 20), duration: num('duration', 0.05, 0.6), spread: num('spread', 0, 0.8), spreadMeters: num('spreadMeters', 10, 2000), jitter: num('jitter', 0, 0.3), effectMeters: num('effectMeters', 0, 120) };
   const end = gateBuild.duration + gateBuild.spread + gateBuild.jitter;
   if (end > 0.98) { r.issues.push(`gateBuild: the last gate would not be finished in time (${end.toFixed(2)}); spread shortened`); gateBuild.spread = Math.max(0, 0.98 - gateBuild.duration - gateBuild.jitter); }
-  const f = r.sub('finale', raw.finale);
-  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) } };
+  const f = r.sub('finale', raw.finale), gu = r.sub('guardian', raw.guardian), guardian = { wake: say('guardian.wake', gu.wake), back: say('guardian.back', gu.back), wrong: say('guardian.wrong', gu.wrong) };
+  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) } };
   return { pack: broken.length ? null : pack, issues: [...broken, ...r.issues] };
 }

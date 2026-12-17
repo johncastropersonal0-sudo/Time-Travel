@@ -3,9 +3,12 @@
 A first-person recreation of Fushimi Inari Taisha in Three.js (WebGL 2) in four eras: Modern, Edo, Meiji and an imagined Reclaimed Future (~2126). One mountain, one coordinate space, four material / prop / lighting layers. Almost everything is generated in code; the koi, butterfly and lantern models were supplied.
 
 ## The journey
-You do not choose the era. The mountain is climbed once, in five stages: **Modern → Edo → Meiji → 2126 → Modern**. In each stage, follow the blue foxfire to the clues, read them, then work the machine they belong to. Solving it starts the time travel: gates are built as time runs forward and taken down, by the same animation in reverse, as it runs back. A machine stays sealed until every clue of its stage has been read. Progress is saved in the browser; `O` → *Restart the journey* begins again.
+You do not choose the era. The mountain is climbed once, in five stages: **Modern → Edo → Meiji → 2126 → Modern**. In each stage, follow the fire guardian to the clues (a small blue flame burns over each), read them, then work the machine they belong to. Solving it starts the time travel: gates are built as time runs forward and taken down, by the same animation in reverse, as it runs back. A machine stays sealed until every clue of its stage has been read. Progress is saved in the browser; `O` → *Restart the journey* begins again.
 
 Stages, clues, puzzles and texts are data: `src/packs/journey.pack.ts`. Everything that belongs to one era (light, number of gates, decay, skyline, moving things in the air and the valley, notes) is in `src/packs/<era>.pack.ts`. `npm run test:packs` checks all of them.
+
+## The fire guardian
+A blue flame spirit that floats ahead to show the way and comes closer to speak (`src/story/Guardian.ts`, its words in `src/ui/Speech.ts` and the journey pack). It greets you, and gives hints when you press `H`, after a wrong answer, and by itself after 30 seconds without getting any further. Each thing to find or solve has three hints; the third one of a machine is the answer. Five moods, each easing into the next: calm (bright blue), happy (gold), worried (pale blue), sad (dark blue), angry (red).
 
 ## Run
 ```
@@ -40,7 +43,9 @@ Where the first stairs end, before the thousand gates, a paved path turns off to
 | F | water reflection: planar mirror → screen-space (SSR) → environment map |
 | M | mute audio (audio starts on the first click / key press) |
 | O | settings: quality tier, dynamic resolution, reflections, weather, volume, reduce motion |
-| P or F3 | performance stats; H JP / EN labels; Q ambient occlusion |
+| H | ask the fire guardian for a hint; while it speaks: go on to the next sentence |
+| L | Japanese / English labels |
+| P or F3 | performance stats; Q ambient occlusion |
 
 ## Quality tiers
 `High / Medium / Low` are chosen at start-up from GPU / device hints (`src/core/Quality.ts`), can be forced with `?quality=low|medium|high` or the settings panel, and lower their render size (then the tier) automatically when the game falls below 70 FPS or the screen's own refresh rate, whichever is lower. `?dyn=0` turns off dynamic resolution. A tier controls pixel ratio, MSAA samples, sun-shadow map size, ambient occlusion, god rays, bloom, planar water, tree LOD distances, ground-cover draw distance, particle / wildlife counts, the number of lamp lights, clear coat on lacquer, and how early far-away things switch to coarser copies. A device that had to be stepped down starts on the lower tier for the next three days instead of stuttering its way down again; choosing a tier in the settings forgets that.

@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Landmark } from '../world/World';
 
-/** Performance HUD (P) + bilingual location line (H). */
+/** Performance HUD (P) + bilingual location line (L). */
 export class HUD {
   private stats = document.getElementById('hud')!;
   private loc = document.getElementById('loc')!;
@@ -23,7 +23,7 @@ export class HUD {
       if (e.repeat) return;
       if (e.code === 'KeyP' || e.code === 'F3') { this.show = !this.show; this.stats.style.display = this.show ? 'block' : 'none'; }
       if (e.code === 'F3') e.preventDefault();
-      if (e.code === 'KeyH') this.bilingual = !this.bilingual;
+      if (e.code === 'KeyL') this.bilingual = !this.bilingual;
     });
   }
 

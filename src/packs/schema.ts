@@ -95,12 +95,19 @@ export interface EraDataPack {
 // ====================== journey pack ======================
 /** `along` metres up the path from the landmark, `side` metres to the right of it (negative: left) */
 export interface Place { landmark: LandmarkId; along: number; side: number }
+/** moods of the fire guardian (src/story/Guardian.ts draws them) */
+export const MOODS = ['calm', 'happy', 'worried', 'sad', 'angry'] as const;
+export type Mood = (typeof MOODS)[number];
+/** something the guardian says */
+export interface Say extends Text { mood: Mood }
 export const CLUE_PROPS = ['ema', 'scroll', 'letter', 'relic'] as const;
 export interface CluePack {
   id: string; prop: (typeof CLUE_PROPS)[number]; place: Place;
   title: Text; text: Text;
   /** where to look, shown until it is found */
   hint: Text;
+  /** what the guardian says when asked: three steps, each more exact than the last */
+  help: Text[];
   /** what it tells you, kept in the corner of the screen once found */
   mark: string;
 }
@@ -115,7 +122,9 @@ export type PuzzlePack =
   | { kind: 'pull' };
 export type PuzzleKind = PuzzlePack['kind'];
 export const PUZZLE_KINDS: readonly PuzzleKind[] = ['dials', 'sequence', 'parts', 'pull'];
-export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; puzzle: PuzzlePack }
+/** `help`: as for a clue; the last step gives the answer */
+export interface MachinePack { id: string; place: Place; title: Text; text: Text; hint: Text; help: Text[]; puzzle: PuzzlePack }
+export const HELP_STEPS = 3;
 export interface StagePack {
   id: string;
   era: PackId;
@@ -141,7 +150,9 @@ export interface GateBuildPack {
   /** metres around the player in which parts raise dust and knock */
   effectMeters: number;
 }
-export interface JourneyPack { id: string; gateBuild: GateBuildPack; stages: StagePack[]; finale: { title: Text; text: Text } }
+/** what the fire guardian says: at the very start, when a saved journey goes on, and after a wrong answer (first, second, third time) */
+export interface GuardianPack { wake: Say[]; back: Say[]; wrong: Say[] }
+export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text } }
 
 // ====================== known-good baseline ======================
 const NOTE: Text = { en: 'Fushimi Inari Taisha.', ja: '伏見稲荷大社。' };

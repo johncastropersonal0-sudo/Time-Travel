@@ -4,11 +4,13 @@ import type { EraTransitionManager } from '../era/Era';
 import type { AudioEngine } from '../audio/Audio';
 import type { Controller } from '../player/Controller';
 import type { World } from '../world/World';
-import type { CluePack, JourneyPack, Place, StagePack, Text } from '../packs/schema';
+import { HELP_STEPS, type CluePack, type JourneyPack, type Mood, type Place, type Say, type StagePack, type Text } from '../packs/schema';
 import { eraSlot } from '../packs/registry';
 import type { Aimable } from '../ui/Interact';
+import { Speech } from '../ui/Speech';
 import type { StageHUD } from '../ui/StageHUD';
 import { Foxfire } from './Foxfire';
+import { Guardian } from './Guardian';
 import { Inscriptions } from './Inscriptions';
 import { buildClue, buildMachine, RELIC_Y, type ClueProp, type Machine } from './Props';
 import { StageLogic } from './StageLogic';
@@ -17,6 +19,8 @@ const SAVE = 'fushimi.progress';
 const REACH = 3.4, AIM_CLUE = 0.86, AIM_PART = 0.93;      // metres; cosines of the aiming cones
 const RUN_BEFORE = 1.7;                                    // seconds the solved machine runs before time starts to move
 const SHOW = 95;                                           // metres from which the stands are drawn
+const STUCK = 30;                                          // seconds without getting any further before the guardian helps by itself
+const LEFT = 6;                                            // seconds after the last turn of a drum: a wrong setting now counts as an answer
 
 interface Stand { stage: number; era: EraId; s: number; root: THREE.Group; at: THREE.Vector3; yaw: number }
 interface ClueStand extends Stand { clue: CluePack; prop: ClueProp }
@@ -27,11 +31,14 @@ const T = (en: string, ja: string): Text => ({ en, ja });
 /**
  * Plays the journey pack: puts its clues and machines into the world, lets the player read and work them, and when a machine is solved
  * starts the time travel to the next stage's era by itself. All stands are built once, belong to their era, and are hidden while it is
- * not showing; only the foxfire, the panel and what can be used follow the current stage. The rules are in StageLogic.ts.
+ * not showing; only the foxfire, the panel and what can be used follow the current stage. The fire guardian shows the way and gives hints:
+ * when asked (H), after a wrong answer, and when the visitor has been stuck for half a minute. The rules are in StageLogic.ts.
  */
 export class Journey implements Aimable {
   readonly group = new THREE.Group();
   readonly logic: StageLogic;
+  readonly guardian: Guardian;
+  readonly speech = new Speech();
   private clues: ClueStand[] = [];
   private machines: MachineStand[] = [];
   private ins = new Inscriptions();
@@ -42,13 +49,18 @@ export class Journey implements Aimable {
   private clock = 0; private run = 0; private retries = 0; private time = 0;
   private aimed = { kind: 'none' as 'none' | 'clue' | 'part', index: -1 };
   private label: Text = T('', ''); private labelKey = '';
-  private guideAcc = 1; private guide = new THREE.Vector3(); private wisp = new THREE.Vector3(); private targetS = 0; private walkS = 0;
-  private tmp = new THREE.Vector3();
+  private guideAcc = 1; private guide = new THREE.Vector3(); private targetS = 0; private walkS = 0;
+  /** hints: for what, and how many steps were given; wrong answers in this stage */
+  private helpFor = ''; private helped = 0; private fails = 0;
+  /** seconds without getting further, the closest so far to the next thing (metres of path), seconds since a drum was turned (-1: none) */
+  private still = 0; private nearest = 1e9; private turned = -1; private newcomer = false;
+  /** the title of the stage waits until the guardian has finished its greeting */
+  private titled = false;
 
   constructor(pack: JourneyPack, private world: World, private era: EraTransitionManager, private player: Controller, private audio: AudioEngine, private hud: StageHUD) {
     this.group.name = 'journey';
     let saved: string | null = null; try { saved = localStorage.getItem(SAVE); } catch { /* storage may be unavailable */ }
-    this.logic = new StageLogic(pack, saved);
+    this.logic = new StageLogic(pack, saved); this.newcomer = !saved;
     const own = <M extends THREE.Material>(m: M): M => { this.owned.push(m); return m; };
     const mats = {
       ...world.matMap(), ink: this.ins.material,
@@ -65,8 +77,11 @@ export class Journey implements Aimable {
       world.colliders.addObb(at.at.x, at.at.z, machine.foot[0], machine.foot[1], at.yaw, 1 << era);
     });
     world.colliders.setEra(this.era.era);
-    this.fire = new Foxfire(Math.max(...pack.stages.map((s) => s.clues.length)) + 2);
-    this.group.add(this.fire.points);
+    this.fire = new Foxfire(Math.max(...pack.stages.map((s) => s.clues.length)) + 1);
+    this.guardian = new Guardian(world);
+    this.group.add(this.fire.points, this.guardian.mesh);
+    this.speech.onLine = (m) => this.guardian.feel(m, 600); this.speech.onEnd = (m) => this.guardian.feel(m, 1.2);      // the mood lasts as long as the sentence and a little longer
+    this.speech.onLetter = (m) => audio.voice(m);
   }
 
   /** put a prop beside the path, facing the visitor who comes up; moved a little if something already stands there */
@@ -90,11 +105,36 @@ export class Journey implements Aimable {
   begin(): void {
     const st = this.logic.stage, e = eraSlot(st.era) as EraId;
     if (e !== this.era.era) this.era.setImmediate(e);
-    this.checkpoint(st, true); this.arrive(false);
+    this.checkpoint(st, true); this.arrive(false, this.newcomer ? this.logic.pack.guardian.wake : this.logic.pack.guardian.back); this.newcomer = false;
   }
 
   /** the instructions panel opens or closes */
   menu(open: boolean): void { this.hud.hold = open; }
+
+  // ---------------------------------------------------------------- the fire guardian
+  /** H: the rest of what it is saying, or the next, more exact hint */
+  ask(): void { if (this.phase !== 'idle' || this.hud.hold || this.speech.skip()) return; this.tell('calm'); }
+  private tell(mood: Mood, first: readonly Say[] = []): void {
+    const L = this.logic, c = L.nextClue, m = L.stage.machine, what = c ?? m;
+    if (this.helpFor !== what.id) { this.helpFor = what.id; this.helped = 0; }
+    const h = what.help[Math.min(this.helped, HELP_STEPS - 1)]; this.helped++; this.still = 0;
+    this.audio.flare(); this.speech.say([...first, { mood, en: h.en, ja: h.ja }]);
+  }
+  /** a wrong answer: it says so, each time in another mood, and gives the next hint */
+  private wrong(): void { const w = this.logic.pack.guardian.wrong; this.tell('calm', w.length ? [w[Math.min(this.fails, w.length - 1)]] : []); this.fails++; }
+  /** nothing new found and no metre closer for half a minute, or a wrong setting left standing */
+  private watch(dt: number): void {
+    const L = this.logic;
+    if (this.hud.hold || this.speech.busy) { this.still = 0; return; }
+    if (this.turned >= 0 && (this.turned += dt) > LEFT) { this.turned = -1; this.wrong(); return; }
+    const d = Math.abs(this.targetS - this.walkS);
+    if (d < this.nearest - 3) { this.nearest = d; this.still = 0; }
+    if ((this.still += dt) < STUCK) return;
+    this.still = 0;
+    if (L.stage.clues.length && (this.helpFor !== (L.nextClue ?? L.stage.machine).id || this.helped < HELP_STEPS)) this.tell('worried');   // at most once per step; the free walk at the end is left alone
+  }
+  private progress(): void { this.still = 0; this.nearest = 1e9; this.turned = -1; this.guideAcc = 1; }
+
 
   /** developer panel: straight to a stage */
   jump(index: number): void {
@@ -108,7 +148,7 @@ export class Journey implements Aimable {
 
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run') return;
-    this.logic.enter(0); this.store();
+    this.logic.enter(0); this.store(); this.newcomer = true;
     for (const m of this.machines) m.machine.reset();
     this.begin();
   }
@@ -120,13 +160,16 @@ export class Journey implements Aimable {
   private store(): void { try { localStorage.setItem(SAVE, this.logic.save()); } catch { /* storage may be unavailable */ } }
 
   /** the stage that is on now has just begun */
-  private arrive(closing: boolean): void {
+  private arrive(closing: boolean, words: readonly Say[] = []): void {
     const st = this.logic.stage, L = this.logic.pack, wait = this.phase === 'travel' ? 2 : 0.6; this.phase = 'idle'; this.run = 0; this.aimed.kind = 'none'; this.labelKey = '';
     this.clues.filter((c) => c.stage === this.logic.index).forEach((c, i) => this.fire.place(i, c.at.x, c.at.y + c.prop.aim.y + 0.85, c.at.z));
-    const m = this.machines[this.logic.index]; this.fire.place(this.fire.count - 2, m.at.x, m.at.y + m.machine.top, m.at.z);
-    this.wisp.copy(this.player.pos).y += 1.4; this.guideAcc = 1;
+    const m = this.machines[this.logic.index]; this.fire.place(this.fire.count - 1, m.at.x, m.at.y + m.machine.top, m.at.z);
+    this.fails = 0; this.helpFor = ''; this.progress();
+    const p = this.player.pos, y = this.player.yaw; this.guardian.put(p.x - 3 * Math.sin(y), p.y + 1.6, p.z - 3 * Math.cos(y)); this.guardian.feel('calm'); this.guardian.show(true);
+    this.speech.stop(); if (words.length) this.speech.say(words); else this.guardian.feel(this.era.era === 3 ? 'sad' : 'happy', this.era.era === 3 ? 14 : 6);
     this.hud.stage(st, this.logic.index + 1, L.stages.length, this.logic.found);
-    if (closing) this.hud.card(L.finale.title, L.finale.text, 11, wait); else this.hud.card(st.title, st.intro, 9, wait);
+    this.titled = words.length > 0;
+    if (closing) this.hud.card(L.finale.title, L.finale.text, 11, wait); else if (this.titled) this.hud.hideCard(); else this.hud.card(st.title, st.intro, 9, wait);
     this.store();
   }
 
@@ -176,24 +219,25 @@ export class Journey implements Aimable {
     const L = this.logic, i = this.aimed.index;
     if (this.aimed.kind === 'clue') {
       const c = this.clues[i], fresh = c.stage === L.index && L.read(c.clue.id);
-      this.hud.read(c.clue.title, c.clue.text, c.clue.mark);
+      this.hud.read(c.clue.title, c.clue.text, c.clue.mark); this.titled = false;
       if (!fresh) return;
-      this.audio.cue('read'); this.store();
+      this.audio.cue('read'); this.store(); this.progress(); this.guardian.feel('happy', 5);
       this.hud.stage(L.stage, L.index + 1, L.pack.stages.length, L.found);
       return;
     }
     const m = this.machines[L.index], r = L.use(i);
     if (r === 'nothing') return;
-    if (r === 'sealed') { this.hud.read(L.stage.machine.title, T('It does not move. Find and read the clues of this time first.', '動かない。まず、この時代の手がかりを見つけて読もう。'), ''); this.audio.cue('sealed'); return; }
+    if (r === 'sealed') { this.hud.read(L.stage.machine.title, T('It does not move. Find and read the clues of this time first.', '動かない。まず、この時代の手がかりを見つけて読もう。'), ''); this.audio.cue('sealed'); this.guardian.feel('worried', 5); return; }
     m.machine.poke(i);
     this.audio.cue(r === 'solved' ? 'solved' : r === 'wrong' ? 'wrong' : L.stage.machine.puzzle.kind === 'sequence' ? 'ring' : r === 'place' ? 'place' : 'turn', i);
-    if (r === 'wrong') this.hud.read(L.stage.machine.title, T('The note falls flat. Begin again with the first bell.', '音が濁った。はじめの鈴からもう一度。'), '');
+    this.progress();
+    if (r === 'wrong') this.wrong(); else if (r === 'turn') this.turned = 0;
     if (r !== 'solved') return;
     this.finish();
   }
   /** the machine starts: in a moment it carries the player to the next stage */
   private finish(): void {
-    const s = this.logic.stage; this.phase = 'run'; this.clock = 0; this.store();
+    const s = this.logic.stage; this.phase = 'run'; this.clock = 0; this.store(); this.speech.stop(); this.turned = -1; this.guardian.feel('happy', 600);
     this.hud.card(s.machine.title, s.solved, 5); this.hud.working();
   }
 
@@ -221,7 +265,12 @@ export class Journey implements Aimable {
       const m = this.machines[i]; if (!this.reveal(m, a, b, out, into, cam)) continue;
       m.machine.update(dt, i === L.index ? L.state : i < L.index ? m.done : m.rest, i === L.index ? this.run : 0);
     }
-    this.flames(dt, px);
+    this.flames(px); this.lead(dt);
+    const talk = this.speech.update(dt, bilingual, this.hud.hold);
+    if (this.titled && !this.speech.busy) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
+    if (this.phase === 'idle') this.watch(dt);
+    this.guardian.show(this.phase === 'idle' || this.phase === 'run');
+    this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy, talk);
     this.hud.update(dt, bilingual, this.phase === 'idle' ? Math.abs(this.targetS - this.walkS) : -1, Math.atan2(this.guide.x - cam.x, cam.z - this.guide.z) + yaw);
   }
   private reveal(s: Stand, a: EraId, b: EraId, out: number, into: number, cam: THREE.Vector3): boolean {
@@ -231,23 +280,19 @@ export class Journey implements Aimable {
     return s.root.visible;
   }
 
-  /** flames over the clues and the machine, and the one that shows the way along the path */
-  private flames(dt: number, px: number): void {
-    const L = this.logic, idle = this.phase === 'idle', M = this.fire.count - 2, G = M + 1, n = L.stage.clues.length; this.fire.resize(px);
+  /** flames over the clues and the machine */
+  private flames(px: number): void {
+    const L = this.logic, idle = this.phase === 'idle', M = this.fire.count - 1, n = L.stage.clues.length; this.fire.resize(px);
     for (let i = 0; i < M; i++) { const on = i < n && idle, read = on && L.found.has(L.stage.clues[i].id); this.fire.set(i, read ? 0.2 : 0.58, on ? (read ? (L.stage.clues[i].prop === 'relic' ? 0 : 0.4) : 1) : 0, read ? 1 : 0); }
     this.fire.set(M, 0.34 + 0.5 * this.run + (L.sealed ? 0 : 0.2), this.phase === 'travel' || this.phase === 'fade' ? 0 : L.sealed ? 0.28 : 1 + this.run, 0);
-    this.guideAcc += dt;
-    if (this.guideAcc > 0.2) {                                                                                   // five times a second: where along the path the next thing is
-      this.guideAcc = 0; this.walkS = this.world.path.nearest(this.player.pos.x, this.player.pos.z).s;
-      const c = L.nextClue, t = c ? this.clues.find((x) => x.clue === c)! : this.machines[L.index]; this.targetS = t.s;
-      const d = t.s - this.walkS;
-      if (Math.abs(d) < 9) this.guide.set(t.at.x, t.at.y + 1.6, t.at.z);
-      else { const f = this.world.frame(this.walkS + Math.sign(d) * 10, 0); this.guide.set(f.x, this.world.walkAt(f.x, f.z) + 1.35, f.z); }
-    }
-    const far = this.tmp.subVectors(this.guide, this.wisp).length(); if (far > 60) this.wisp.copy(this.guide); else this.wisp.addScaledVector(this.tmp, Math.min(1, dt * 1.6));
-    const near = Math.abs(this.targetS - this.walkS) < 9 ? 0 : 1, sway = this.time;
-    if (near && idle) this.fire.place(G, this.wisp.x + 0.35 * Math.sin(sway * 0.9), this.wisp.y + 0.12 * Math.sin(sway * 1.7), this.wisp.z + 0.35 * Math.cos(sway * 0.7));
-    this.fire.set(G, 0.24, near && idle ? 0.75 : 0, 0);
+  }
+  /** where the guardian floats: ten metres further along the path towards the next thing, and beside it once the visitor is there */
+  private lead(dt: number): void {
+    this.guideAcc += dt; if (this.guideAcc <= 0.2) return;                                                       // five times a second
+    const L = this.logic; this.guideAcc = 0; this.walkS = this.world.path.nearest(this.player.pos.x, this.player.pos.z).s;
+    const c = L.nextClue, t = c ? this.clues.find((x) => x.clue === c)! : this.machines[L.index], d = t.s - this.walkS; this.targetS = t.s;
+    if (Math.abs(d) < 9) { const r = c ? 1 : this.machines[L.index].machine.foot[0] + 0.75; this.guide.set(t.at.x + Math.cos(t.yaw) * r, t.at.y + 1.6, t.at.z - Math.sin(t.yaw) * r); }
+    else { const f = this.world.frame(this.walkS + Math.sign(d) * 10, 0); this.guide.set(f.x, this.world.walkAt(f.x, f.z) + 1.45, f.z); }
   }
 
   // ---------------------------------------------------------------- from one stage to the next
@@ -266,9 +311,10 @@ export class Journey implements Aimable {
   }
 
   /** for the automated checks (src/dev/testHook.ts) */
-  probe(): { stage: string; index: number; era: number; phase: string; found: string[]; state: number[]; sealed: boolean; clues: { id: string; at: number[] }[]; parts: number[][] } {
-    const L = this.logic;
+  probe(): { stage: string; index: number; era: number; phase: string; found: string[]; state: number[]; sealed: boolean; clues: { id: string; at: number[] }[]; parts: number[][]; guardian: { mood: Mood; settled: boolean; visible: boolean; at: number[]; says: string } } {
+    const L = this.logic, g = this.guardian;
     return {
+      guardian: { mood: g.mood, settled: g.settled(), visible: g.visible, at: g.place.toArray(), says: this.speech.text },
       stage: L.stage.id, index: L.index, era: this.era.era, phase: this.phase, found: [...L.found], state: [...L.state], sealed: L.sealed,
       clues: this.clues.filter((c) => c.stage === L.index).map((c) => ({ id: c.clue.id, at: [c.at.x, c.at.y + c.prop.aim.y, c.at.z] })),
       parts: this.machines[L.index].aims.map((a) => a.toArray()),
@@ -280,5 +326,5 @@ export class Journey implements Aimable {
     return [...this.clues.map((c) => of(c.clue.id, c, false)), ...this.machines.map((m, i) => of(this.logic.pack.stages[i].machine.id, m, true))];
   }
 
-  dispose(): void { this.fire.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
+  dispose(): void { this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }

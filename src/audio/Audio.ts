@@ -5,6 +5,8 @@
  * (called from the first click / key press); `M` mutes everything with a short fade. Every one-shot source is disconnected
  * when it ends, so nothing accumulates; `dispose()` tears the whole graph down.
  */
+import type { Mood } from '../packs/schema';
+
 export type Surface = 'stone' | 'earth' | 'gravel';
 
 export interface AudioState {
@@ -15,6 +17,9 @@ export interface AudioState {
   /** 0..1 fraction of the climb (the forest gets windier higher up) */ altitude: number;
   /** 0..1 night / twilight darkness (crickets-free: just quieter birds / hyoshigi) */ night: number;
 }
+
+/** middle note of the guardian's voice, Hz */
+const VOICE: Record<Mood, number> = { calm: 392, happy: 523, worried: 440, sad: 262, angry: 220 };
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -164,6 +169,16 @@ export class AudioEngine {
     else if (kind === 'sealed') { this.burst(t, 260, 1, 'lowpass', 0.22, 0.14); this.burst(t + 0.16, 240, 1, 'lowpass', 0.16, 0.14); }
     else [523, 659, 784, 1047].forEach((f, i) => bell(t + i * 0.13, f, 0.08, 2.8));
   }
+
+  private lastVoice = 0;
+  /** the fire guardian's voice: one soft breathy note per syllable, higher or lower with its mood; no words */
+  voice(mood: Mood): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running' || ctx.currentTime - this.lastVoice < 0.1) return;
+    const t = (this.lastVoice = ctx.currentTime), f = VOICE[mood] * [1, 1.125, 1.25, 1.5][Math.floor(Math.random() * 4)];
+    this.tone(t, f, 0.028, 0.16); this.tone(t, f * 2, 0.007, 0.1); this.burst(t, f * 3, 1.2, 'bandpass', 0.016, 0.12);
+  }
+  /** it flares up: comes to speak, or appears */
+  flare(): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.burst(ctx.currentTime, 620, 0.7, 'lowpass', 0.14, 0.5); this.burst(ctx.currentTime + 0.05, 2400, 0.9, 'bandpass', 0.03, 0.35); }
 
   dispose(): void {
     for (const s of this.sources) { try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }

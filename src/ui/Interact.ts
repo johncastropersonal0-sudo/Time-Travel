@@ -23,6 +23,8 @@ export class Interactor {
   private note = document.getElementById('note')!;
   private lastPrompt = '';
   private action: 'none' | 'lantern' | 'note' | 'story' = 'none';
+  /** a note opens: whatever is said at the same place has to stop */
+  onNote: (() => void) | null = null;
   /** asked before lanterns and notes */
   story: Aimable | null = null;
   private asked: Text | null = null; private askedBi = false; private askedText = '';
@@ -100,7 +102,7 @@ export class Interactor {
     this.write(title, sub, text);
   }
   private write(title: Text, sub: string, t: Text): void {
-    const bi = this.bilingual();
+    const bi = this.bilingual(); this.onNote?.();
     this.note.innerHTML = '';
     const h = document.createElement('div'); h.className = 'nh'; h.textContent = bi ? `${title.en} · ${title.ja}` : title.en;
     const s = document.createElement('div'); s.className = 'ns'; s.textContent = sub;
@@ -110,5 +112,5 @@ export class Interactor {
     this.note.style.opacity = '1';
   }
 
-  private hideNote(): void { if (this.noteFor) { this.noteFor = ''; this.note.style.opacity = '0'; } }
+  hideNote(): void { if (this.noteFor) { this.noteFor = ''; this.note.style.opacity = '0'; } }
 }

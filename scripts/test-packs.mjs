@@ -47,7 +47,12 @@ try {
       z.answer.forEach((a, i) => ok(s.clues[i] && s.clues[i].mark.includes(z.options[a]), `${s.id}: clue ${i + 1} does not give "${z.options[a]}"`));
     }
     if (z.kind === 'parts') s.clues.forEach((c, i) => ok(c.mark.includes(z.options[i]), `${s.id}: piece ${i + 1} is not "${z.options[i]}"`));
+    // the guardian's hints: three different steps, and the last one of a machine gives the whole answer in order
+    for (const x of [...s.clues, s.machine]) ok(x.help.length === S.HELP_STEPS && new Set(x.help.map((h) => h.en)).size === S.HELP_STEPS && new Set(x.help.map((h) => h.ja)).size === S.HELP_STEPS, `${x.id}: needs ${S.HELP_STEPS} different hints`);
+    const give = z.kind === 'parts' ? z.options : z.answer?.map((a) => z.options[a]) ?? []; let at = -1;
+    ok(give.every((a) => (at = s.machine.help.at(-1).en.indexOf(a, at + 1)) >= 0), `${s.machine.id}: the last hint does not give the answer`);
   }
+  for (const k of ['wake', 'back', 'wrong']) ok(J.guardian[k].length > 0 && J.guardian[k].every((l) => S.MOODS.includes(l.mood)), `guardian: nothing to say for "${k}"`);
   const b = R.GATE_BUILD; ok(b.duration + b.spread + b.jitter <= 0.98, 'gateBuild: the last gate is not finished in time');
 
   // ---- the journey played through by its rules (src/story/StageLogic.ts), once round and back to the start ----
