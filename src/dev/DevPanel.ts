@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { EraTransitionManager } from '../era/Era';
+import type { EraTransitionManager, LightingRig } from '../era/Era';
 import type { EraId } from '../materials/Weathering';
 import { ERA_DATA } from '../era/EraData';
 import { JOURNEY } from '../packs/registry';
@@ -9,11 +9,11 @@ import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
 import type { World } from '../world/World';
 
 /**
- * The owner's developer panel (Ctrl + Shift + D): eras, places, stages, flying, speed, weather. It is loaded only by the dev server, and only
+ * The owner's developer panel (Ctrl + Shift + D): eras, places, stages, flying, speed, weather, fog. It is loaded only by the dev server, and only
  * when `.env.local` (git-ignored) holds VITE_DEV_PASSCODE; it opens after that passcode has been typed. A built game does not contain it.
  */
 export interface DevContext {
-  world: World; era: EraTransitionManager; controller: Controller; camera: THREE.Camera; journey: Journey | null; setWeather: (id: WeatherId) => void;
+  world: World; era: EraTransitionManager; controller: Controller; camera: THREE.Camera; journey: Journey | null; rig: LightingRig; setWeather: (id: WeatherId) => void;
 }
 const OPENED = 'fushimi.dev';          // this browser tab only: survives a reload, gone when the tab is closed
 
@@ -29,7 +29,7 @@ body.bare #hud,body.bare #stage,body.bare #year,body.bare #prompt,body.bare #loc
 `;
 
 export function installDevPanel(passcode: string, ctx: DevContext): void {
-  const { world, era, controller, camera, journey, setWeather } = ctx;
+  const { world, era, controller, camera, journey, rig, setWeather } = ctx;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
   let timer = 0;
@@ -48,7 +48,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     box.replaceChildren(); el('h2', 'Developer panel'); el('div', 'Ctrl + Shift + D hides it').className = 'm';
     let instant = false;
     const eras = row('Time');
-    for (const e of [1, 2, 0, 3] as EraId[]) button(eras, ERA_DATA[e].name.en, () => { if (instant) { era.setImmediate(e); world.setFuture(e === 3); } else era.travelTo(e, camera.position); });
+    for (const e of [1, 2, 0, 3] as EraId[]) button(eras, ERA_DATA[e].name.en, () => { if (instant) era.setImmediate(e); else era.travelTo(e, camera.position); });
     button(eras, 'skip animation', (b) => { instant = !instant; b.classList.toggle('on', instant); });
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
@@ -66,6 +66,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     w.addEventListener('change', () => { setWeather(w.value as WeatherId); w.blur(); });
     const show = row('Picture');
     button(show, 'hide all text', (b) => { b.classList.toggle('on', document.body.classList.toggle('bare')); }).classList.toggle('on', document.body.classList.contains('bare'));
+    button(show, 'remove fog', (b) => { rig.noFog = !rig.noFog; rig.reapply(); b.classList.toggle('on', rig.noFog); }).classList.toggle('on', rig.noFog);
     el('h3', 'Position'); const at = el('div'); at.className = 'm';
     clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}`; }, 250);
   };

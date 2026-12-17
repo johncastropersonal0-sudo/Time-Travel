@@ -14,7 +14,7 @@ import { ATLAS_COLS, ATLAS_ROWS, crownTexture, facadeAtlas, ivyTexture, noiseTex
  * Nothing here casts or receives shadows, and all of it is drawn in the Reclaimed Future only.
  */
 export interface CityHost {
-  futureHeight(x: number, z: number): number;
+  heightAt(x: number, z: number): number;
   bounds: { x0: number; x1: number; z0: number; z1: number };
   /** spots on the slopes behind the walkable rim (FutureEdge) to clothe with broadleaf growth */
   woodland: { x: number; z: number; h: number }[];
@@ -171,7 +171,7 @@ export class RuinedCity {
 
   constructor(private host: CityHost) {
     this.group.name = 'ruined-city';
-    this.gy = (x, z) => host.futureHeight(x, z);
+    this.gy = (x, z) => host.heightAt(x, z);
     const { color, aux } = facadeAtlas(), noise = noiseTexture();
     this.ivy = ivyTexture();
     this.disposables.push(color, aux, noise, this.ivy);

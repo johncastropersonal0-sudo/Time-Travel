@@ -1,14 +1,15 @@
 import { GATES, Garden, gardenPoint } from './Garden';
-import { GardenTrail } from './GardenTrail';
+import { DECK, GardenTrail } from './GardenTrail';
 import * as THREE from 'three';
 import { MountainPath, type Nearest } from './MountainPath';
+import { Relief, SOUTH, type Terrace } from './Relief';
 import type { AssetManager } from '../core/AssetManager';
 import { applyPBRSet, patchWeathering } from '../materials/Weathering';
 import { createMaterials, type Mats } from '../materials/Materials';
 import { Colliders } from '../core/Colliders';
 import { GeoBuilder } from '../core/Geo';
 import { buildKitsuneMeshes } from './Kitsune';
-import { fbm, mulberry32, smooth, vnoise } from '../core/noise';
+import { mulberry32, smooth, vnoise } from '../core/noise';
 import { ToriiGroup, buildOtorii, makeInscriptionAtlas, type ToriiInstance } from './Torii';
 import { Interiors } from './Interiors';
 import { ContactBlobs, type BlobSpot } from './ContactBlobs';
@@ -30,16 +31,15 @@ import { ERA_GROUND } from '../materials/Materials';
 export interface Landmark { id: string; en: string; ja: string; x: number; z: number; yaw: number; s: number; aside?: boolean }
 
 export const BOUNDS = { x0: -340, x1: 150, z0: -760, z1: 90 };
-/** Reclaimed Future only: the walkable margin beyond BOUNDS. The natural barrier (bamboo, rock faces, fallen cedars, collapsed walls) stands near FAR - 12. */
+/** the walkable margin of open hills beyond BOUNDS. In the Reclaimed Future a natural barrier (bamboo, rock faces, fallen cedars, collapsed walls) stands near FAR - 12. */
 export const FAR = 240;
-/** valley floor level the Reclaimed Future ground never sinks below (the old valley plane lies 0.8 m beneath it) */
-export const FLOOR_Y = -13.2;
 const STEP_HEIGHT = 0.45; // max climbable ledge for the controller
 const STAIR_DEPTH = 1.1;  // stone block thickness so no gap shows under treads
 
 /** One persistent mountain: heightfield terrain + stair/landing instancing along the shared path. */
 export class World {
   readonly path = new MountainPath();
+  private relief!: Relief;
   readonly group = new THREE.Group();
   readonly landmarks: Landmark[] = [];
   readonly pond = new THREE.Vector3();
@@ -53,7 +53,8 @@ export class World {
   eraProps: EraProp[] = [];
   valley!: ValleySites;
   torii!: ToriiGroup;
-  private pads: { x: number; z: number; r: number; blend: number; y: number }[] = [];
+  /** levelled shelves: nothing is planted within `r`; the ground is level within `flat` and eases back over `blend` metres */
+  private pads: { x: number; z: number; r: number; flat: number; blend: number; y: number }[] = [];
   private disposables: { dispose(): void }[] = [];
   mats!: Mats;
   forest!: Forest;
@@ -71,48 +72,11 @@ export class World {
   }
 
   // ---------- height model ----------
-  private baseHeight(x: number, z: number, n = this.path.nearest(x, z), withPond = true, withEdge = true): number {
-    const hw = n.hw;
-    let h = n.py - 0.6 + 0.3 * smooth(hw, hw + 2, n.d);
-    // Hillside rises on the inland side and falls away on the south-east side, opening the Kyoto valley vista.
-    const sv = n.d > 1e-3 ? ((x - n.px) * 0.6 + (z - n.pz) * 0.8) / Math.sqrt((x - n.px) ** 2 + (z - n.pz) ** 2) : 0;
-    const wall = 1 - 1.95 * smooth(0.15, 0.7, sv);
-    h += wall * 70 * Math.tanh((Math.max(0, n.d - hw - 1.5) * 0.45) / 70);
-    if (withEdge) { const edge = Math.min(x - BOUNDS.x0, BOUNDS.x1 - x, z - BOUNDS.z0, BOUNDS.z1 - z); h -= 150 * smooth(46, 0, edge); }
-    h += fbm(x * 0.018, z * 0.018, 4) * 16 * smooth(hw + 4, hw + 45, n.d);
-    h += fbm(x * 0.13, z * 0.13, 3) * 1.1 * smooth(hw + 3, hw + 16, n.d);
-    if (withPond) {
-      for (const p of this.pads) h += (p.y - h) * (1 - smooth(p.r, p.r + p.blend, Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2)));
-      h = this.trail.shape(x, z, h, smooth(hw + 0.2, hw + 2.6, n.d));
-    }
-    return h;
-  }
-
-  // ---------- Reclaimed Future ground ----------
-  /** while true (the Reclaimed Future is showing) the ground is the extended, unwalled terrain and the controller may roam out to the natural barrier */
-  private futureMode = false;
-  get future(): boolean { return this.futureMode; }
-  setFuture(on: boolean): void { this.futureMode = on; }
-  /** distance outside the authored rectangle (0 inside) */
-  outside(x: number, z: number): number { return Math.hypot(Math.max(BOUNDS.x0 - x, 0, x - BOUNDS.x1), Math.max(BOUNDS.z0 - z, 0, z - BOUNDS.z1)); }
-  /**
-   * Reclaimed-Future terrain: the same mountain without the edge fall-off, sunk no lower than the valley floor, with rolling grassland
-   * on the low ground and a ridge that rises around the walkable area (the far treelines stand on it). Toward the city (south) the
-   * ridge stays low so the skyline stays visible. Deterministic; shared by the mesh, the colliders and the vegetation.
-   */
-  futureHeight(x: number, z: number, n = this.path.nearest(x, z)): number {
-    let h = this.baseHeight(x, z, n, true, false);
-    const k = 3, d = h - FLOOR_Y;
-    h = FLOOR_Y + 0.5 * (d + Math.sqrt(d * d + k * k));                                   // smooth max with the valley floor
-    const low = 1 - smooth(0, 28, h - FLOOR_Y), city = 1 - smooth(300, 420, z);           // rolling grassland on low ground, flat where the city stands
-    h += fbm(x * 0.017 + 7, z * 0.017 - 3, 3) * 11 * low * city + fbm(x * 0.09, z * 0.09, 2) * 0.9 * low;
-    const out = this.outside(x, z);
-    if (out > 0) {
-      const amp = 1 - 0.86 * smooth(0, 160, z - BOUNDS.z1);
-      h += amp * (30 * smooth(130, FAR - 14, out) + 62 * smooth(FAR - 18, FAR + 12, out) + 70 * smooth(FAR + 12, 560, out));
-      h += amp * smooth(FAR - 30, FAR + 40, out) * fbm(x * 0.05 - 11, z * 0.05 + 5, 3) * 20;
-    }
-    return h;
+  /** the land, the same in every era: the hills, the levelled shelves of the shrines and the garden, and the bed of the side path */
+  private landAt(x: number, z: number, n = this.path.nearest(x, z)): number {
+    let h = this.relief.height(x, z, n);
+    for (const p of this.pads) h += (p.y - h) * (1 - smooth(p.flat, p.flat + p.blend, Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2)));
+    return this.trail.shape(x, z, h, smooth(n.hw + 0.2, n.hw + 2.6, n.d));
   }
 
   /** Walkable surface height: stepped stair/landing tops on the path, terrain elsewhere. */
@@ -121,7 +85,7 @@ export class World {
     const n = this.path.nearest(x, z, this.near);
     if (n.d < n.hw) return this.path.steppedY(n.s);
     const t = this.trail.top(x, z); if (t > -Infinity) return t;
-    return this.futureMode ? this.futureHeight(x, z, n) : this.baseHeight(x, z, n);
+    return this.landAt(x, z, n);
   }
 
   /** >0 on the valley (south-east) side of the path. */
@@ -131,7 +95,7 @@ export class World {
   }
 
   /** Terrain-only height (used for placing props off the path). */
-  terrainAt(x: number, z: number): number { return this.baseHeight(x, z); }
+  terrainAt(x: number, z: number): number { return this.landAt(x, z, this.path.nearest(x, z, this.near)); }
 
   nearPad(x: number, z: number, margin: number): boolean {
     return this.pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + margin);
@@ -161,6 +125,11 @@ export class World {
     for (const f of this.floors) { const dx = x - f.cx, dz = z - f.cz; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > g) g = f.y; }
     return g;
   }
+  /** where the player's feet go: `walkAt` plus a short ramp at the edge of the stairs and landings, so you can step onto the path from the hills */
+  footAt(x: number, z: number): number {
+    const g = this.walkAt(x, z), n = this.path.nearest(x, z, this.near), off = n.d - n.hw;
+    return off > 0 && off < 1.2 ? Math.max(g, this.path.steppedY(n.s) - 0.1 - 0.4 * off) : g;
+  }
   /** 1 while inside a room (with the room's floor under the feet), else 0 */
   insideRoom(x: number, z: number): boolean {
     for (const r of this.rooms) { const dx = x - r.cx, dz = z - r.cz; if (Math.abs(dx * r.c - dz * r.s) < r.hx && Math.abs(dx * r.s + dz * r.c) < r.hz) return true; }
@@ -186,19 +155,17 @@ export class World {
     at('okusha', 'Okusha Inner Shrine', '奥社奉拝所', seg('okusha').s0 + 10, 'right');
     at('yotsutsuji', 'Yotsutsuji Viewpoint', '四ツ辻', seg('yotsutsuji').s0 + 20);
     at('summit', 'Ichinomine Summit', '一ノ峰', seg('summit').s0 + 12);
-    // layout pads (levelled shelves cut into the hillside)
     const pad = (s: number, lat: number, r: number, blend: number) => {
       const f = this.frame(s, lat);
-      this.pads.push({ x: f.x, z: f.z, r, blend, y: P.smoothY(s) - 0.3 });
+      this.pads.push({ x: f.x, z: f.z, r, flat: r, blend, y: P.smoothY(s) - 0.3 });
     };
     pad(c0 + 34, -26, 14, 10);                       // honden shelf
     pad(seg('okusha').s0 + 10, 13, 10, 9);            // okusha shelf
     // Zen koi garden shelf (fictional) beside the honden-rise
     const hr = seg('honden-rise'), sm = (hr.s0 + hr.s1) / 2, f = this.frame(sm, 46);
-    this.pond.set(f.x, 0, f.z);
-    const py = this.baseHeight(f.x, f.z, undefined, false);
-    this.pond.y = py;
-    this.pads.push({ x: f.x, z: f.z, r: 24, blend: 14, y: py });
+    const py = 39.4; this.pond.set(f.x, py, f.z);
+    this.pads.push({ x: f.x, z: f.z, r: 24, flat: 21.8, blend: 7, y: py });
+    this.relief = new Relief(P, [...this.pads.map((p): Terrace => [p.x, p.z, p.flat + 1, p.y]), [DECK.x, DECK.z, 9, DECK.y], [108, -96, 14, 15]]);   // the last one: the land falls away in front of the lookout
     this.landmarks.push({ id: 'koi', en: 'Zen Koi Garden (fictional)', ja: '錦鯉の庭（創作）', x: f.x, z: f.z, yaw: Math.atan2(f.rx, f.rz), s: sm, aside: true });
     // the side path starts in the gap between the last gate of the first stairs and the first of the Senbon tunnel
     const s0 = seg('senbon').s0 + 1.2, a = this.frame(s0, 1.6), rot = Math.atan2(f.rx, f.rz) + Math.PI, G = GATES;
@@ -212,7 +179,6 @@ export class World {
     const [granite, forest] = await Promise.all([this.assets.getTextureSet('granite'), this.assets.getTextureSet('forest')]);
     this.mats = await createMaterials(this.assets);
     this.group.add(this.buildTerrain(forest));
-    this.group.add(this.buildFutureTerrain(forest));
     try { this.lanternModel = await loadLanternModel(import.meta.env.BASE_URL + 'models/lantern/'); } catch (err) { console.info('lantern model not loaded, using the built-in lantern:', err); }
     this.buildStairs(granite);
     this.populate();
@@ -247,6 +213,8 @@ export class World {
   private populate(): void {
     const P = this.path, seg = (n: string) => P.segs.find((x) => x.name === n)!;
     const rand = mulberry32(31337), c0 = this.c0, m = this.mats;
+    // before 2126 the valley beyond the foot of the mountain is scenery, made to be seen from afar; deep, so that nobody coming back from 2126 is locked out
+    this.colliders.addObb((BOUNDS.x0 + BOUNDS.x1) / 2, 266, 500, 64, 0, 7);
     // --- Ōtorii at the plaza end ---
     {
       const u = 3.0, s = seg('plaza').s0 + 26, f = this.frame(s);
@@ -385,10 +353,10 @@ export class World {
     // only drawn while an era with overgrowth is showing (the instances are scale 0 elsewhere, so drawing them would be wasted work)
     this.eraProps.push({ obj: tg.group, mask: eraBits((p) => p.overgrowth.weeds + p.overgrowth.ferns + p.overgrowth.moss + p.overgrowth.vines > 0) });
     // the far rim of the Reclaimed Future: bamboo, rock faces, fallen cedars, collapsed walls and layered treelines (no tree is touched)
-    this.edge = new FutureEdge({ futureHeight: (x, z) => this.futureHeight(x, z), colliders: this.colliders, mats: m, bounds: BOUNDS, far: FAR });
+    this.edge = new FutureEdge({ heightAt: (x, z) => this.terrainAt(x, z), colliders: this.colliders, mats: m, bounds: BOUNDS, far: FAR });
     this.group.add(this.edge.group); this.disposables.push(this.edge);
     this.eraProps.push({ obj: this.edge.group, mask: 8 });
-    const city = new RuinedCity({ futureHeight: (x, z) => this.futureHeight(x, z), bounds: BOUNDS, woodland: this.edge.woodland });
+    const city = new RuinedCity({ heightAt: (x, z) => this.terrainAt(x, z), bounds: BOUNDS, woodland: this.edge.woodland });
     this.group.add(city.group); this.disposables.push(city);
     this.eraProps.push({ obj: city.group, mask: eraBits((p) => p.props.valley === 'ruins') });
     // contact shadows under statues, lanterns, gate pillars and street lights
@@ -432,70 +400,34 @@ export class World {
     }
   }
 
-  private buildTerrain(forest: import('../materials/ProceduralPBR').PBRSet): THREE.Mesh {
-    const step = 2.5;
-    const nx = Math.round((BOUNDS.x1 - BOUNDS.x0) / step) + 1;
-    const nz = Math.round((BOUNDS.z1 - BOUNDS.z0) / step) + 1;
-    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
-    let vi = 0;
-    for (let j = 0; j < nz; j++) {
-      for (let i = 0; i < nx; i++, vi++) {
-        const x = BOUNDS.x0 + i * step, z = BOUNDS.z0 + j * step;
-        const n = this.path.nearest(x, z);
-        pos[vi * 3] = x; pos[vi * 3 + 1] = this.baseHeight(x, z, n); pos[vi * 3 + 2] = z;
-        uv[vi * 2] = x / 6; uv[vi * 2 + 1] = z / 6;
-        const earth = Math.max(1 - smooth(n.hw + 0.5, n.hw + 5, n.d), 1 - smooth(0.4, 3.6, this.trail.distance(x, z, 4)));
-        const v = 0.62 + 0.3 * (vnoise(x * 0.07, z * 0.07));
-        col[vi * 3] = v * (0.9 + 0.35 * earth); col[vi * 3 + 1] = v * (1.06 - 0.11 * earth); col[vi * 3 + 2] = v * (0.78 - 0.03 * earth);
-      }
-    }
-    const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
-    let k = 0;
-    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-      idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeVertexNormals();
-    g.computeBoundingSphere();
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
-    applyPBRSet(m, forest, 0.55);
-    patchWeathering(m, { worldUV: 1 / 6, instanced: false, moss: 0.8, weather: 0.2, era: ERA_GROUND, mask: 7 });   // not drawn in the Reclaimed Future: its own unwalled terrain replaces it
-    const mesh = new THREE.Mesh(g, m);
-    mesh.receiveShadow = true;
-    mesh.name = 'terrain';
-    this.disposables.push(g, m);
-    this.eraProps.push({ obj: mesh, mask: 7 });
-    return mesh;
-  }
-
   /**
-   * Reclaimed-Future terrain: three nested patches (2.5 m inside the authored area, 5 m out to the natural barrier, 20 m out to 1.4 km) built from
-   * `futureHeight`, so there is no edge fall-off and no void. Each patch ends in a short skirt so no seam can show. Drawn only in the Reclaimed Future.
+   * Terrain: nested patches (2.5 m inside the authored area, 5 m out to the end of the walkable land, 20 m out to 1.4 km), the same ground in
+   * every era. Each patch ends in a short skirt so no seam can show. South of SOUTH the old eras have their valley floor; the Reclaimed
+   * Future has one more patch there, under the ruined city.
    */
-  private buildFutureTerrain(forest: import('../materials/ProceduralPBR').PBRSet): THREE.Group {
-    const grp = new THREE.Group(); grp.name = 'future-terrain';
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
-    applyPBRSet(m, forest, 0.55);
-    patchWeathering(m, { worldUV: 1 / 6, instanced: false, moss: 0.8, weather: 0.2, era: ERA_GROUND, mask: 8 });
+  private buildTerrain(forest: import('../materials/ProceduralPBR').PBRSet): THREE.Group {
+    const grp = new THREE.Group(); grp.name = 'terrain';
+    const ground = (mask: number): THREE.MeshStandardMaterial => {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+      applyPBRSet(m, forest, 0.55); this.disposables.push(m);
+      patchWeathering(m, { worldUV: 1 / 6, instanced: false, moss: 0.8, weather: 0.2, era: ERA_GROUND, mask });
+      return m;
+    };
+    const all = ground(15), future = ground(8);
     type R = { x0: number; x1: number; z0: number; z1: number };
-    const patch = (r: R, step: number, hole: R | null, drop: number, analyticNormals: boolean, name: string): void => {
+    const patch = (r: R, step: number, hole: R | null, drop: number, analyticNormals: boolean, name: string, m = all): THREE.Mesh => {
       const nx = Math.ceil((r.x1 - r.x0) / step), nz = Math.ceil((r.z1 - r.z0) / step), W = nx + 1;
       const used = new Uint8Array(nx * nz), vid = new Int32Array(W * (nz + 1)).fill(-1);
       const pos: number[] = [], col: number[] = [], uv: number[] = [], nrm: number[] = [], idx: number[] = [];
       const inHole = (x: number, z: number): boolean => !!hole && x > hole.x0 + 1e-3 && x < hole.x1 - 1e-3 && z > hole.z0 + 1e-3 && z < hole.z1 - 1e-3;
       const vert = (i: number, j: number): number => {
         const k = j * W + i; if (vid[k] >= 0) return vid[k];
-        const x = r.x0 + i * step, z = r.z0 + j * step, n = this.path.nearest(x, z), h = this.futureHeight(x, z, n) - drop;
+        const x = r.x0 + i * step, z = r.z0 + j * step, n = this.path.nearest(x, z), h = this.landAt(x, z, n) - drop;
         const earth = Math.max(1 - smooth(n.hw + 0.5, n.hw + 5, n.d), 1 - smooth(0.4, 3.6, this.trail.distance(x, z, 4))), v = 0.62 + 0.3 * vnoise(x * 0.07, z * 0.07);
         const id = pos.length / 3; vid[k] = id;
         pos.push(x, h, z); uv.push(x / 6, z / 6);
         col.push(v * (0.9 + 0.35 * earth), v * (1.06 - 0.11 * earth), v * (0.78 - 0.03 * earth));
-        if (analyticNormals) { const e = 1.5, dx = this.futureHeight(x + e, z) - this.futureHeight(x - e, z), dz = this.futureHeight(x, z + e) - this.futureHeight(x, z - e); const l = Math.hypot(dx, 2 * e, dz); nrm.push(-dx / l, 2 * e / l, -dz / l); }
+        if (analyticNormals) { const e = 1.5, dx = this.landAt(x + e, z) - this.landAt(x - e, z), dz = this.landAt(x, z + e) - this.landAt(x, z - e); const l = Math.hypot(dx, 2 * e, dz); nrm.push(-dx / l, 2 * e / l, -dz / l); }
         return id;
       };
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -533,15 +465,15 @@ export class World {
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = name;
       grp.add(mesh); this.disposables.push(g);
+      return mesh;
     };
     const A: R = { ...BOUNDS };
     const B: R = { x0: BOUNDS.x0 - FAR, x1: BOUNDS.x1 + FAR, z0: BOUNDS.z0 - FAR, z1: BOUNDS.z1 + FAR };
-    const C: R = { x0: BOUNDS.x0 - 1400, x1: BOUNDS.x1 + 1400, z0: BOUNDS.z0 - 1400, z1: BOUNDS.z1 + 1400 };
-    patch(A, 2.5, null, 0, false, 'future-terrain-a');
-    patch(B, 5, A, 0, true, 'future-terrain-b');
-    patch(C, 20, B, 0.5, true, 'future-terrain-c');
-    this.disposables.push(m);
-    this.eraProps.push({ obj: grp, mask: 8 });
+    const C: R = { x0: BOUNDS.x0 - 1400, x1: BOUNDS.x1 + 1400, z0: SOUTH - 2480, z1: SOUTH }, S: R = { ...C, z0: SOUTH, z1: BOUNDS.z1 + 1400 };
+    patch(A, 2.5, null, 0, false, 'terrain-near');
+    patch(B, 5, A, 0, true, 'terrain-mid');
+    patch(C, 20, B, 0.5, true, 'terrain-far');
+    this.eraProps.push({ obj: patch(S, 20, null, 0.5, true, 'terrain-south', future), mask: 8 });
     return grp;
   }
 

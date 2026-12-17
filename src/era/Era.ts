@@ -32,6 +32,8 @@ export class LightingRig {
   /** weather modifiers (src/world/Weather.ts) layered on top of the era pack; main.ts calls `reapply()` while they ease */
   weather: WeatherMod = neutralMod();
   reapply(): void { this.apply(...this.last); }
+  /** developer panel only: the fog switched off */
+  noFog = false;
   /** 0 outside .. 1 inside a hall (smoothed by main.ts) and how ruined the hall is; dims sun/sky/env and lifts exposure so interiors read as lamp-lit rooms */
   private inside = 0; private ruin = 0; private last: [EraId, EraId, number] = [0, 0, 0];
   setInterior(k: number, ruin: number): void {
@@ -58,7 +60,7 @@ export class LightingRig {
     this.hemi.intensity = L(A.hemiIntensity, B.hemiIntensity, t) * W.hemiMul * (1 - this.inside * (0.55 - 0.25 * this.ruin));
     const fog = this.scene.fog as THREE.FogExp2;
     this.col(fog.color, A.fogColor, B.fogColor, t); fog.color.lerp(W.fogTint, W.fogTintK);
-    fog.density = packFogDensity(L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside), L(A.heightFog, B.heightFog, t));
+    fog.density = this.noFog ? 0 : packFogDensity(L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside), L(A.heightFog, B.heightFog, t));
     this.renderer.toneMappingExposure = L(A.exposure, B.exposure, t) * W.exposureMul * (1 + 0.3 * this.inside);
     this.scene.environmentIntensity = L(A.envIntensity, B.envIntensity, t) * W.envMul * (1 - this.inside * (0.78 - 0.45 * this.ruin));
     this.skyU.turbidity.value = L(A.skyTurbidity, B.skyTurbidity, t) + W.turbAdd;

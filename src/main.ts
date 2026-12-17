@@ -292,7 +292,7 @@ async function main(): Promise<void> {
 
   // the owner's panel (src/dev/DevPanel.ts): dev server only, and only where .env.local holds the passcode
   if (import.meta.env.DEV && import.meta.env.VITE_DEV_PASSCODE) {
-    (await import('./dev/DevPanel')).installDevPanel(String(import.meta.env.VITE_DEV_PASSCODE), { world, era, controller, camera, journey, setWeather: (id) => { setWeather(id); settings.setWeather(id); } });
+    (await import('./dev/DevPanel')).installDevPanel(String(import.meta.env.VITE_DEV_PASSCODE), { world, era, controller, camera, journey, rig, setWeather: (id) => { setWeather(id); settings.setWeather(id); } });
   }
 
   addEventListener('resize', () => {
@@ -320,7 +320,6 @@ async function main(): Promise<void> {
     era.update(dt);
     if (weather.update(dt)) rig.reapply();                       // weather modifiers are still easing: re-blend lights, fog and sky
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = '0'; }
-    world.setFuture(era.active ? (era.era === 3 || era.target === 3) : era.era === 3);
     if (era.active && !wasActive) audio.bell(era.dir === 1);     // resonant bell + wind shimmer as a time wave starts
     wasActive = era.active;
     // entering / leaving a hall: smoothly dim the sun, sky and environment and lift exposure (and back out again)

@@ -124,7 +124,7 @@ export class StaticDetail {
     for (const o of all.slice()) {
       const r = sphereOf(o).radius; if (r < 150) continue;
       if ((o as THREE.InstancedMesh).isInstancedMesh ? !/^(boulders|lanterns)$/.test(o.name) : !o.geometry.index || triCount(o.geometry) < 4000) continue;
-      tile(o, /terrain/.test(o.name) ? Math.max(170, r / 3) : 70); for (const k of o.children) if (k.name === o.name && (k as THREE.Mesh).isMesh && !all.includes(k as THREE.Mesh)) all.push(k as THREE.Mesh);
+      tile(o, /terrain/.test(o.name) ? (r > 700 ? r / 1.6 : Math.max(170, r / 3)) : 70); for (const k of o.children) if (k.name === o.name && (k as THREE.Mesh).isMesh && !all.includes(k as THREE.Mesh)) all.push(k as THREE.Mesh);
     }
     // the largest scale any user draws a geometry at decides how coarse it may get
     const scale = new Map<THREE.BufferGeometry, number>(), m4 = new THREE.Matrix4();

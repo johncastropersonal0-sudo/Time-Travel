@@ -4,6 +4,8 @@ import { BOUNDS, FAR, type World } from '../world/World';
 const EYE_STAND = 1.7, EYE_CROUCH = 0.9;
 const PLAYER_R = 0.28;
 const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
+/** how far out onto the open hills you may walk (the Reclaimed Future has a natural barrier of bamboo, rock and fallen cedars there) */
+const ROAM = FAR - 8;
 const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
 /** (forward, right) offsets in metres sampled for camera clearance */
 const CLEAR_TAPS = [0, 0, 0.35, 0, 0.7, 0, 0.45, 0.4, 0.45, -0.4, 0, 0.45, 0, -0.45, -0.3, 0];
@@ -60,7 +62,7 @@ export class Controller {
 
   /** stand the player on the ground at (x, z): start position, R reset */
   place(x: number, z: number, yaw?: number): void {
-    this.pos.set(x, this.world.walkAt(x, z), z);
+    this.pos.set(x, this.world.footAt(x, z), z);
     this.vel.set(0, 0);
     this.vy = 0; this.grounded = true;
     if (yaw !== undefined) this.yaw = yaw;
@@ -87,21 +89,19 @@ export class Controller {
       this.pos.x += this.vel.x * dt; this.pos.z += this.vel.y * dt; this.pos.y += up * speed * dt; this.eyeY = this.pos.y + EYE_STAND; this.grounded = false; this.vy = 0; this.apply();
       return;
     }
-    if (!this.world.future) this.pullInside();
     const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     const cur = this.pos.y, lim = this.world.maxStep();
     const stuck = this.world.colliders.hit(this.pos.x, this.pos.z, PLAYER_R, cur);
     const ok = (x: number, z: number) => {
-      const inset = this.world.future ? -(FAR - 8) : 44;   // the Reclaimed Future has no wall: you may roam out to its natural barrier (bamboo, rock, fallen cedars)
-      if (x < BOUNDS.x0 + inset || x > BOUNDS.x1 - inset || z < BOUNDS.z0 + inset || z > BOUNDS.z1 - inset) return false;
+      if (x < BOUNDS.x0 - ROAM || x > BOUNDS.x1 + ROAM || z < BOUNDS.z0 - ROAM || z > BOUNDS.z1 + ROAM) return false;
       if (!stuck && this.world.colliders.hit(x, z, PLAYER_R, cur)) return false;
-      return this.world.walkAt(x, z) - cur <= lim;
+      return this.world.footAt(x, z) - cur <= lim;
     };
     if (ok(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
     else if (ok(nx, this.pos.z)) { this.pos.x = nx; this.vel.y = 0; }
     else if (ok(this.pos.x, nz)) { this.pos.z = nz; this.vel.x = 0; }
     else this.vel.set(0, 0);
-    const g = this.world.walkAt(this.pos.x, this.pos.z);
+    const g = this.world.footAt(this.pos.x, this.pos.z);
     if (this.grounded) {
       if (g < this.pos.y - 0.45) { this.grounded = false; this.vy = 0; } else this.pos.y = g;
     }
@@ -114,13 +114,6 @@ export class Controller {
     const target = this.pos.y + (this.crouch ? EYE_CROUCH : EYE_STAND);
     this.eyeY += (target - this.eyeY) * (1 - Math.exp(-(this.grounded ? 14 : 40) * dt));
     this.apply();
-  }
-
-  /** leaving the Reclaimed Future while standing in its extension: step back inside the authored area (its ground no longer exists) */
-  private pullInside(): void {
-    const m = 44, x = Math.min(Math.max(this.pos.x, BOUNDS.x0 + m), BOUNDS.x1 - m), z = Math.min(Math.max(this.pos.z, BOUNDS.z0 + m), BOUNDS.z1 - m);
-    if (x === this.pos.x && z === this.pos.z) return;
-    this.pos.x = x; this.pos.z = z; this.pos.y = this.world.walkAt(x, z); this.vel.set(0, 0); this.vy = 0; this.grounded = true; this.eyeY = this.pos.y + (this.crouch ? EYE_CROUCH : EYE_STAND);
   }
 
   /**

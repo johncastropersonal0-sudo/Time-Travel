@@ -55,17 +55,16 @@ export class Journey implements Aimable {
       board: own(new THREE.MeshStandardMaterial({ color: 0xb98f5c, roughness: 0.82 })), iron: own(new THREE.MeshStandardMaterial({ color: 0x2b2927, metalness: 0.75, roughness: 0.5 })),
       jewel: own(new THREE.MeshStandardMaterial({ color: 0xbfe8df, emissive: 0x3fae9c, emissiveIntensity: 0.9, roughness: 0.18 })),
     };
-    const wasFuture = world.future;
     pack.stages.forEach((st, i) => {
       const era = eraSlot(st.era) as EraId;
-      world.setFuture(era === 3); world.colliders.setEra(era);
+      world.colliders.setEra(era);
       for (const clue of st.clues) { const prop = buildClue(clue, this.ins, mats); this.clues.push({ clue, prop, ...this.stand(i, era, clue.place, prop.root, 0.5) }); }
       const machine = buildMachine(st.era, st.machine.puzzle, this.ins, mats), p = st.machine.puzzle, at = this.stand(i, era, st.machine.place, machine.root, machine.foot[0]);
       machine.root.updateMatrixWorld(true);
       this.machines.push({ ...at, machine, aims: machine.aims.map((a) => a.clone().applyMatrix4(machine.root.matrixWorld)), rest: p.kind === 'dials' ? p.start : p.kind === 'parts' ? p.options.map(() => 0) : [], done: p.kind === 'dials' ? p.answer : p.kind === 'parts' ? p.options.map(() => 1) : [] });
       world.colliders.addObb(at.at.x, at.at.z, machine.foot[0], machine.foot[1], at.yaw, 1 << era);
     });
-    world.setFuture(wasFuture); world.colliders.setEra(this.era.era);
+    world.colliders.setEra(this.era.era);
     this.fire = new Foxfire(Math.max(...pack.stages.map((s) => s.clues.length)) + 2);
     this.group.add(this.fire.points);
   }
@@ -116,7 +115,6 @@ export class Journey implements Aimable {
 
   private checkpoint(st: StagePack, move: boolean): void {
     const lm = this.world.landmarks.find((l) => l.id === st.checkpoint.landmark)!, f = this.world.frame(lm.s + st.checkpoint.along, st.checkpoint.side);
-    this.world.setFuture(this.era.era === 3);
     this.player.setStart(f.x, f.z, Math.atan2(-f.tx, -f.tz), move);
   }
   private store(): void { try { localStorage.setItem(SAVE, this.logic.save()); } catch { /* storage may be unavailable */ } }

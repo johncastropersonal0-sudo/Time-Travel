@@ -244,3 +244,42 @@ Senbon spacing 1.36 -> 0.95 m, mid-stairs 5.5 -> 1.3 m, upper-stairs 7.5 -> 2.8 
 - The panel exists only on the dev server of a computer that has the passcode file. A passcode inside a published web page could be read by anyone, so the built game has no panel instead.
 
 **Measured** (Medium, frame cap off): the new views run at 75-157 FPS; the fork and the path in 2126 are the heaviest.
+
+# Five changes: hills, variety, fire guardian, opening, puzzles (asked 2026-12-17)
+One section at a time; each waits for the user's OK and is then committed. Undo point before the work: commit `74c6a52`.
+
+- [x] 1 Hills: approved by the user
+- [ ] 2 World variety (at least 5 hut designs, scenery in every direction, varied backdrop)
+- [ ] 3 Fire guardian (base colour **bright blue**, not orange; worried paler, sad darker, happy gold, angry red)
+- [ ] 4 Opening cutscene
+- [ ] 5 Puzzles: five proposals; build none until the user picks
+
+**Agreed with the user**
+- The mountain keeps its height; only the land beside the path changes. All 1900 trees stay and only move up or down with the ground.
+- H becomes the hint key and the JP / EN switch moves to L. **Both must be shown in the user interface.**
+- The guardian replaces the small drifting guide flame. Text and soft sounds, no recorded voice; our own design.
+- Keys 1-5 test the emotions, on the dev server only. **Remind the user to say when they can be removed** (at the end of section 3 and at the very end).
+
+## 1 Hills
+**The problem:** the height of the ground came from the nearest point of the path. Where the nearest point jumped from one loop of the path to another, the ground jumped too: walls of up to 86 degrees. The map also ended in a 150 m drop.
+
+**Done**
+- `src/world/Relief.ts`: one land for all four eras. It joins the loops of the path, the shrine shelves, the koi garden, the lookout and the valley with the gentlest possible surface, solved once at load (about 0.1 s), with low, wide swells on top.
+- The hills go on to all sides instead of ending in a cliff, and you may walk 232 m further out in every era (before: only in 2126). In the old eras the south stops about 110 m after the entrance: the valley beyond is scenery made for a distance.
+- You can step from the hills onto the landings of the path without jumping. The handrails beside the stairs stay solid.
+- One terrain mesh for all eras instead of two.
+
+**Measured**
+| | before | after |
+|---|---|---|
+| ground of 16 degrees or less | about 10 % | 79 % |
+| ground steeper than 30 degrees | 27 % | 0.1 % |
+| steepest large slope | 86 degrees | about 30 degrees |
+
+The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the koi garden, where the path itself climbs steeply.
+
+**Speed:** measured one after the other against the old version under the same load: Medium 72-117 FPS now, 73-113 before; High at full picture size 31-55 now, 33-55 before. High as it is played (automatic picture size) 60-98; in 2126 it lowered itself to Medium on the warm Mac.
+
+**Checks, all passing:** typecheck, build, `test:packs` (612), `verify:journey`, `verify:visual --gpu` (40 pictures, 1900 trees in every era). 640 test walks over the hills (54 km): no falls; the only stops were at solid things such as trees. All trees stand exactly on the ground; the drawn ground and the ground things stand on differ by less than 6 cm in 99 % of places.
+
+**Still open:** the land near the summit rises at 20-25 degrees, because the mountain keeps its height. The plain huts and the repeating skyline are section 2.

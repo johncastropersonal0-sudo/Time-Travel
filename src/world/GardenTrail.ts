@@ -16,7 +16,7 @@ const HW = 1.1, ROW = 0.56;
 /** the ground is level this far from the middle (the terrain mesh has 2.5 m cells), then eases back into the hillside */
 const FLAT = 3.4, BLEND = 4.6, SINK = 0.14;
 /** the lookout: a paved terrace above the valley. Local -z looks out over the edge. */
-const DECK = { x: 92.5, z: -184.6, y: 38.8, yaw: Math.PI + 0.1, hx: 4.75, hz: 3.35 };
+export const DECK = { x: 92.5, z: -184.6, y: 38.8, yaw: Math.PI + 0.1, hx: 4.75, hz: 3.35 };
 
 export interface TrailHost {
   mats: Mats; colliders: Colliders;

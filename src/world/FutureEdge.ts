@@ -15,7 +15,7 @@ import type { Colliders } from '../core/Colliders';
  * Everything here is separate from the 1,900 cedars (none of them is touched) and casts no shadows.
  */
 export interface EdgeHost {
-  futureHeight(x: number, z: number): number;
+  heightAt(x: number, z: number): number;
   colliders: Colliders;
   mats: Mats;
   bounds: { x0: number; x1: number; z0: number; z1: number };
@@ -195,7 +195,7 @@ export class FutureEdge {
 
   private buildBarrier(at: (s: number, lat: number) => { x: number; z: number; nx: number; nz: number; south: number }, L: number, rand: () => number): void {
     const { w } = this, mats = w.mats;
-    const gy = (x: number, z: number): number => w.futureHeight(x, z);
+    const gy = (x: number, z: number): number => w.heightAt(x, z);
     const Y = new THREE.Vector3(0, 1, 0);
 
     // ---- materials: era-masked (mask 8) so the wave never shows them in other eras ----
@@ -283,7 +283,7 @@ export class FutureEdge {
         const p = at(s + rand() * gap, lat + (rand() - 0.5) * gap * 2);
         if (ri >= 2 && p.south > 0.25) continue;                                            // keep the view to the city open
         if (ri >= 3 && p.south > 0.05) continue;
-        const y = w.futureHeight(p.x, p.z), sc = hgt * (0.7 + rand() * 0.6);
+        const y = w.heightAt(p.x, p.z), sc = hgt * (0.7 + rand() * 0.6);
         items.push({ x: p.x, y: y - 1.2, z: p.z, yaw: rand() * 3.14, sx: sc * 0.42, sy: sc, sz: sc * 0.42, c: tone(rand, base[0], base[1], base[2], 0.18) });
       }
       total += items.length;

@@ -171,8 +171,8 @@ export function installTestHook(ctx: TestContext): void {
     stands: () => journey?.stands() ?? [],
     plan: () => (JOURNEY?.stages ?? []).map((s) => ({ id: s.id, era: eraSlot(s.era), clues: s.clues.map((c) => c.id), machine: s.machine.id, solution: solution(s.machine) })),
     reach: (e) => {
-      const was = world.future, P = world.path, C = world.colliders, G = 0.4, e0 = world.landmarks[0], seen = new Map<number, number>(), q: number[] = [];
-      world.setFuture(e === 3); C.setEra(e);
+      const P = world.path, C = world.colliders, G = 0.4, e0 = world.landmarks[0], seen = new Map<number, number>(), q: number[] = [];
+      C.setEra(e);
       const goals = [...(journey?.stands() ?? []).filter((s) => s.era === e), { id: 'koi', era: e, at: [garden.pondCenter.x, garden.pondCenter.y, garden.pondCenter.z] }, { id: 'lookout', era: e, at: [world.trail.lookout.x, 0, world.trail.lookout.z] }].map((s) => ({ id: s.id, x: s.at[0], z: s.at[2], d: 1e9 }));
       const key = (i: number, j: number): number => (i + 8192) * 16384 + (j + 8192), lim = world.maxStep();
       const start = [Math.round(e0.x / G), Math.round(e0.z / G)]; seen.set(key(start[0], start[1]), world.walkAt(e0.x, e0.z)); q.push(start[0], start[1]);
@@ -188,7 +188,7 @@ export function installTestHook(ctx: TestContext): void {
           seen.set(k, y); q.push(i + di, j + dj);
         }
       }
-      world.setFuture(was); C.setEra(era.era);
+      C.setEra(era.era);
       return goals.map((g) => ({ id: g.id, d: +g.d.toFixed(2) }));
     },
     gates: () => ({ drawn: world.torii.drawn, expected: [0, 1, 2, 3].map((e) => world.torii.fx.count(e)) }),
