@@ -74,7 +74,7 @@ for (const [n, stage] of plan.entries()) {
     await turn(parts[1]); await press();                                      // pulled back: the same as before
     if (JSON.stringify((await D('story')).state) !== JSON.stringify(s.state)) fail('pulling a lever twice does not undo it');
   }
-  for (const part of stage.solution) { const { parts } = await D('story'); await turn(parts[part]); await press(); }
+  for (const part of stage.solution) { const { parts } = await D('story'); await face(parts[part], machine.yaw, 2.2); await press(); }   // each part is walked up to: the broken pieces lie metres away
   if (next.era !== stage.era) await page.waitForFunction(() => window.__DEBUG_CAMERA__.eraState().active, null, { timeout: LONG }).catch(() => fail(`${stage.machine} started no time travel`));
   await page.waitForFunction((id) => { const t = window.__DEBUG_CAMERA__.story(); return t.stage === id && t.phase === 'idle'; }, next.id, { timeout: LONG }).catch(() => fail(`${stage.id} did not lead to ${next.id}`));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fushimi.progress') ?? 'null')?.stage);

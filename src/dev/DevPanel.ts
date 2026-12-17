@@ -72,7 +72,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     }
     const move = row('Moving');
     lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);
-    for (const k of [1, 3, 8, 10, 50, 100, 500]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
+    for (const k of [1, 3, 8, 10, 50, 100, 500, 1000]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     const deck = buildSkyDeck(world, controller), sky = row('Secret');
     button(sky, 'sky deck', () => { deck.go(); }).title = 'a place high above the mountain that only exists for you'; button(sky, 'back down', () => { if (!deck.leave()) journey?.speech.say([{ mood: 'calm', en: 'The deck is locked, boss. Find the lock beside the middle, press E and answer its question. (R also takes you back.)', ja: '' }]); });

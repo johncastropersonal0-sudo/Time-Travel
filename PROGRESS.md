@@ -377,3 +377,11 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 ## 5c Puzzle 3 built: The Telegraph (Meiji, replaces the telegraph clock; waiting for the user's OK)
 - New kind `telegraph`: a pattern of short/long taps is played by a sounder, lamp and click (`AudioEngine.tap`); the player taps it back on a short key and a long key; nothing is judged before the last tap (so it cannot be solved by trial and error step by step), a wrong message is wiped; a third button listens again. Taps entered show as dots and dashes on a board. The lamp makes it playable without sound.
 - Two letters (lore). Memory: "Do not let the fire go out".
+
+## 5d Puzzle 4: What Once Stood Here (Future, upper stairs)
+Restore kind: blue ghosts show the 2026 landmarks (lantern, gate, fox); three glowing broken pieces lie nearby; take one with E, put it on its ghost with E. A wrong place drops it again; only one piece can be carried. Solution is checked by test-packs. Memory: the night the flame went out.
+
+## Extra: giant angry guardian, 1000x speed, bigger map edge
+- Guardian angry look is scale 9; it stands back and rises so it towers without blocking the view (cost ~0.1 ms).
+- Speed buttons go up to 1000x (assistant: `speed 1000`).
+- FAR 240 -> 340 (walkable edge follows). Measured at the edge: 8.9 ms vs 8.7 ms before, so FPS is preserved. Tree count 1900 in every era.

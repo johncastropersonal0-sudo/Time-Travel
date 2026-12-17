@@ -441,6 +441,66 @@ function buildTelegraph(p: Extract<PuzzlePack, { kind: 'telegraph' }>, ins: Insc
   return machine;
 }
 
+// ---- what once stood here ----
+/** one of three old stone things, as it stood in 2026: kind 0 a fox, 1 a lantern, 2 a gate. `top` is the piece that broke off, built around `at` */
+function ruinPart(b: GeoBuilder, key: string, kind: number, top: boolean, at: V3 = [0, 0, 0]): void {
+  const [x, y, z] = at;
+  if (kind === 0) {
+    if (!top) {
+      b.box(key, 0.9, 0.35, 0.9, [0, 0.275, 0], [0, 0, 0], 0.03); b.box(key, 0.46, 0.5, 0.8, [0, 0.8, -0.05], [0, 0, 0], 0.1); b.box(key, 0.18, 0.18, 0.55, [0, 1.0, -0.55], [0.7, 0, 0], 0.06);
+      for (const s of [-1, 1]) b.box(key, 0.14, 0.4, 0.14, [s * 0.14, 0.65, 0.3], [0, 0, 0], 0.03); b.box(key, 0.26, 0.5, 0.26, [0, 1.15, 0.28], [0.15, 0, 0], 0.06);
+    } else {
+      b.add(key, new THREE.SphereGeometry(0.19, 16, 12), [x, y, z]); b.box(key, 0.16, 0.14, 0.26, [x, y - 0.06, z + 0.2], [0, 0, 0], 0.04);
+      for (const s of [-1, 1]) b.add(key, new THREE.ConeGeometry(0.07, 0.22, 4), [x + s * 0.1, y + 0.2, z - 0.02]);
+    }
+  } else if (kind === 1) {
+    if (!top) {
+      b.box(key, 0.5, 0.2, 0.5, [0, 0.2, 0], [0, 0, 0], 0.02); b.add(key, new THREE.CylinderGeometry(0.09, 0.1, 0.7, 12), [0, 0.65, 0]); b.box(key, 0.4, 0.08, 0.4, [0, 1.04, 0], [0, 0, 0], 0.01); b.box(key, 0.3, 0.3, 0.3, [0, 1.23, 0], [0, 0, 0], 0.02);
+    } else { b.box(key, 0.5, 0.05, 0.5, [x, y, z], [0, 0, 0], 0.01); b.add(key, new THREE.ConeGeometry(0.38, 0.22, 4).rotateY(Math.PI / 4), [x, y + 0.14, z]); b.add(key, new THREE.SphereGeometry(0.06, 10, 8), [x, y + 0.3, z]); }
+  } else if (!top) {
+    for (const s of [-1, 1]) b.add(key, new THREE.CylinderGeometry(0.12, 0.14, 1.9, 12), [s * 0.85, 1.05, 0]); b.box(key, 1.9, 0.12, 0.14, [0, 1.5, 0], [0, 0, 0], 0.01);
+  } else { b.box(key, 2.5, 0.2, 0.3, [x, y + 0.08, z], [0, 0, 0], 0.03); b.box(key, 2.1, 0.14, 0.2, [x, y - 0.1, z], [0, 0, 0], 0.02); }
+}
+const OBJ_X = [-2.0, 0, 2.4], SOCKET_Y = [1.45, 1.41, 1.98], SOCKET_Z = [0.38, 0, 0];                // where the three things stand, and where their pieces belong
+const SPOTS: V3[] = [[5.8, 0.42, 3.8], [-5.6, 0.32, 2.6], [2.0, 0.42, -4.8]];                         // where the pieces lie, by piece
+function buildRestore(p: Extract<PuzzlePack, { kind: 'restore' }>, mats: PropMats): Machine {
+  const root = new THREE.Group(), n = p.pieces.length, owned: THREE.Material[] = [], aims: THREE.Vector3[] = [];
+  // the floor of the old landing, with a stone under every piece; the things themselves are built at the origin and moved: the ruin as it is, the ghost as it stood
+  const ghosts: THREE.MeshBasicMaterial[] = [], pieces: { g: THREE.Group; mat: THREE.MeshStandardMaterial; k: number }[] = [];
+  const slab = new GeoBuilder(); slab.box('graniteRuin', 7.4, 0.6, 2.4, [0, -0.2, 0], [0, 0, 0], 0.04);
+  p.answer.forEach((a, i) => slab.box('graniteRuin', a === 2 ? 3.1 : 1.0, 0.6, 1.0, [SPOTS[i][0], -0.2, SPOTS[i][2]], [0, 0, 0], 0.03));
+  add(root, slab, mats);
+  for (let k = 0; k < n; k++) {
+    const r = new GeoBuilder(); ruinPart(r, 'graniteRuin', k, false); const o = new THREE.Group(); o.position.x = OBJ_X[k]; add(o, r, mats); root.add(o);
+    const gb = new GeoBuilder(); ruinPart(gb, 'ghost', k, false); ruinPart(gb, 'ghost', k, true, [0, SOCKET_Y[k], SOCKET_Z[k]]);
+    const gm = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }); ghosts.push(gm); owned.push(gm);
+    const gg = gb.toGroup({ ghost: gm }, false); gb.dispose(); gg.position.x = OBJ_X[k]; gg.scale.setScalar(1.035); root.add(gg);
+    aims[n + k] = new THREE.Vector3(OBJ_X[k], SOCKET_Y[k] - (k === 2 ? 0.1 : 0), SOCKET_Z[k]);
+  }
+  p.pieces.forEach((_, i) => {
+    const k = p.answer[i], pb = new GeoBuilder(); ruinPart(pb, 'stone', k, true);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8c9a92, roughness: 0.9, emissive: 0x2a8ac0, emissiveIntensity: 0.7 }); owned.push(mat);
+    const g = pb.toGroup({ stone: mat }, true); pb.dispose(); g.position.set(...SPOTS[i]); root.add(g); pieces.push({ g, mat, k: 0 });
+    aims[i] = new THREE.Vector3(SPOTS[i][0], SPOTS[i][1] + 0.1, SPOTS[i][2]);
+  });
+  let time = 0;
+  return {
+    root, aims, foot: [0.9, 0.9], top: 3.2,
+    poke: () => { /* the pieces move by themselves from the state */ },
+    reset: () => { pieces.forEach((q) => { q.k = 0; }); },
+    update: (dt, state) => {
+      time += dt;
+      for (let i = 0; i < n; i++) {
+        const q = pieces[i], k = p.answer[i], put = state[i] === 2 ? 1 : 0, want = put; q.k += (want - q.k) * Math.min(1, dt * 4); q.g.visible = state[i] !== 1;
+        q.g.position.set(SPOTS[i][0] + (OBJ_X[k] - SPOTS[i][0]) * q.k, SPOTS[i][1] + (SOCKET_Y[k] - SPOTS[i][1]) * q.k + Math.sin(q.k * Math.PI) * 0.8 + (q.k > 0.01 ? 0 : Math.sin(time * 1.6 + i) * 0.03), SPOTS[i][2] + (SOCKET_Z[k] - SPOTS[i][2]) * q.k);
+        q.g.rotation.set(0, (1 - q.k) * (0.8 + i), (1 - q.k) * 1.15); q.mat.emissiveIntensity = 0.15 + 0.6 * (1 - q.k) * (0.7 + 0.3 * Math.sin(time * 2 + i));
+        ghosts[k].opacity = put ? Math.max(0, ghosts[k].opacity - dt * 0.6) : 0.22 + 0.1 * Math.sin(time * 1.5 + k);
+      }
+    },
+    dispose: () => { for (const m of owned) m.dispose(); },
+  };
+}
+
 export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats: PropMats): Machine {
   if (p.kind === 'dials') return buildDials(p, packAt(eraSlot(era)).props.family === 'meiji', ins, mats);
   if (p.kind === 'sequence') return buildBells(p, ins, mats);
@@ -448,5 +508,6 @@ export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats
   if (p.kind === 'tiles') return buildTiles(p, mats);
   if (p.kind === 'sluice') return buildSluice(p, ins, mats);
   if (p.kind === 'telegraph') return buildTelegraph(p, ins, mats);
+  if (p.kind === 'restore') return buildRestore(p, mats);
   return buildPull(mats);
 }

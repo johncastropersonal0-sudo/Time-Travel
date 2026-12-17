@@ -34,7 +34,7 @@ export interface Landmark { id: string; en: string; ja: string; x: number; z: nu
 
 export const BOUNDS = { x0: -340, x1: 150, z0: -760, z1: 90 };
 /** the walkable margin of open hills beyond BOUNDS. In the Reclaimed Future a natural barrier (bamboo, rock faces, fallen cedars, collapsed walls) stands near FAR - 12. */
-export const FAR = 240;
+export const FAR = 340;
 const STEP_HEIGHT = 0.45; // max climbable ledge for the controller
 const STAIR_DEPTH = 1.1;  // stone block thickness so no gap shows under treads
 

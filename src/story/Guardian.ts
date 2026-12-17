@@ -50,7 +50,7 @@ const LOOKS: Record<Mood, Look> = {
   },
   angry: {
     flame: 1.75, waver: 0.95, speed: 2.4, droop: -0.2, glow: 1.2, open: 1, big: 1.12, slant: 0.85, arc: 0, soft: 0.07, smile: -0.95, gape: 0.3, wide: 0.1, tremble: 0,
-    ex: 0.74, ey: -0.6, hx: 0.76, hy: -0.1, sparks: 2, bob: 0.03, rate: 4.2, shiver: 0.008, lift: 0.06, scale: 1.12,
+    ex: 0.74, ey: -0.6, hx: 0.76, hy: -0.1, sparks: 2, bob: 0.03, rate: 4.2, shiver: 0.008, lift: 0.06, scale: 9,
     deep: [0.3, 0.004, 0.004], mid: [1.5, 0.03, 0.01], hot: [2.3, 0.34, 0.05], aura: [0.85, 0.05, 0.015],
   },
 };
@@ -197,7 +197,9 @@ export class Guardian {
         if (!free(this.side, this.reach) || this.reach < 2.35) { const far = free(1, 2.35) ? 1 : free(-1, 2.35) ? -1 : 0; if (far) { this.side = far; this.reach = 2.35; } else this.reach = 1.5; }
       }
     }
-    if (close) this.goal.set(cam.x - sin * this.reach + cos * this.side * this.reach * 0.36, cam.y + 0.1, cam.z - cos * this.reach - sin * this.side * this.reach * 0.36);
+    // an angry guardian is gigantic: it stands back so that it towers over the visitor instead of swallowing the view, and rises with its size
+    const huge = Math.max(0, v[K.scale] - 1.2), back = this.reach * (1 + huge * 0.32);
+    if (close) this.goal.set(cam.x - sin * back + cos * this.side * back * 0.36, cam.y + 0.1 + huge * 0.9, cam.z - cos * back - sin * this.side * back * 0.36);
     else {
       const d = this.tmp.subVectors(guide, cam), l = Math.hypot(d.x, d.z);
       if (l > 8) { const x = cam.x + (d.x / l) * 6.5, z = cam.z + (d.z / l) * 6.5; this.goal.set(x, this.world.walkAt(x, z) + 1.45, z); } else this.goal.copy(guide);

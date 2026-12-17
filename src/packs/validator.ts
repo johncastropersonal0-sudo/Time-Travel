@@ -129,6 +129,12 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
       else if (start.every((s, i) => s === answer[i])) broken.push(`${at} starts solved`);
       return { kind, turns, start, answer };
     }
+    if (kind === 'restore') {
+      const pieces = r.list(`${at}.pieces`, o.pieces).map((t, i) => r.text(`${at}.pieces[${i}]`, t)), answer = r.list(`${at}.answer`, o.answer).map(Number);
+      if (pieces.length < 2 || pieces.length > 6 || answer.length !== pieces.length || [...answer].sort().some((v, i) => v !== i)) broken.push(`${at} needs 2 to 6 pieces, each with its own place`);
+      else if (answer.every((v, i) => v === i)) r.issues.push(`${at}: piece i belongs to place i; list the pieces in another order than the places`);
+      return { kind, pieces, answer };
+    }
     if (kind === 'telegraph') {
       const pattern = r.list(`${at}.pattern`, o.pattern).map(Number);
       if (pattern.length < 4 || pattern.length > 10 || pattern.some((v) => v !== 0 && v !== 1) || !pattern.includes(0) || !pattern.includes(1)) broken.push(`${at}.pattern needs 4 to 10 taps, short (0) and long (1) both`);

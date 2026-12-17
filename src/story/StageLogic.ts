@@ -1,7 +1,7 @@
 import type { CluePack, JourneyPack, StagePack } from '../packs/schema';
 
 /** what happened when a part of the machine was used */
-export type Used = 'sealed' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'listen' | 'nothing';
+export type Used = 'sealed' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'listen' | 'take' | 'drop' | 'nothing';
 
 /**
  * The rules of the journey, without any graphics: which stage is on, which clues have been read, how the machine stands. Everything
@@ -25,12 +25,12 @@ export class StageLogic {
   /** first clue that has not been read yet */
   get nextClue(): CluePack | null { return this.stage.clues.find((c) => !this.found.has(c.id)) ?? null; }
   /** how many things there are to use on this machine */
-  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'telegraph' ? 3 : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
+  get parts(): number { const p = this.stage.machine.puzzle; return p.kind === 'dials' || p.kind === 'tiles' ? p.answer.length : p.kind === 'sluice' ? p.links.length : p.kind === 'telegraph' ? 3 : p.kind === 'restore' ? p.pieces.length * 2 : p.kind === 'sequence' || p.kind === 'parts' ? p.options.length : 1; }
 
   enter(index: number): void {
     this.index = index; this.found.clear(); this.solved = false;
     const p = this.stage.machine.puzzle;
-    this.state = p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? [...p.start] : p.kind === 'parts' ? p.options.map(() => 0) : [];
+    this.state = p.kind === 'dials' || p.kind === 'tiles' || p.kind === 'sluice' ? [...p.start] : p.kind === 'restore' ? p.pieces.map(() => 0) : p.kind === 'parts' ? p.options.map(() => 0) : [];
   }
 
   /** returns true the first time */
@@ -48,6 +48,19 @@ export class StageLogic {
       this.state[part] = (this.state[part] + 1) % p.options.length;
       this.solved = p.answer.every((a, i) => a === this.state[i]);
       return this.solved ? 'solved' : 'turn';
+    }
+    if (p.kind === 'restore') {                                                    // parts: the pieces, then the places. state per piece: 0 lies there, 1 is carried, 2 is back in place
+      const n = p.pieces.length, held = this.state.indexOf(1);
+      if (part < n) {
+        if (this.state[part] === 2) return 'nothing';
+        if (held >= 0) this.state[held] = 0;                                       // one at a time: the piece in the hands goes back down
+        if (held === part) return 'drop';
+        this.state[part] = 1; return 'take';
+      }
+      if (held < 0 || this.state[p.answer.indexOf(part - n)] === 2) return 'nothing';        // nothing in the hands, or the place is already filled
+      if (p.answer[held] !== part - n) { this.state[held] = 0; return 'wrong'; }
+      this.state[held] = 2; this.solved = this.state.every((v) => v === 2);
+      return this.solved ? 'solved' : 'place';
     }
     if (p.kind === 'telegraph') {                                                  // parts: 0 short key, 1 long key, 2 listen
       if (part === 2) { this.state = []; return 'listen'; }
