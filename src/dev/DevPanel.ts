@@ -5,15 +5,19 @@ import { ERA_DATA } from '../era/EraData';
 import { JOURNEY } from '../packs/registry';
 import type { Controller } from '../player/Controller';
 import type { Journey } from '../story/Journey';
+import type { HUD } from '../ui/HUD';
+import { Assistant, type Reply } from './Assistant';
 import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
 import type { World } from '../world/World';
 
 /**
- * The owner's developer panel (Ctrl + Shift + D): eras, places, stages, flying, speed, weather, fog. It is loaded only by the dev server, and only
+ * The owner's developer panel (Ctrl + Shift + D): eras, places, stages, flying, speed, weather, fog, and the fire guardian as an assistant that
+ * takes typed requests (Assistant.ts). It is loaded only by the dev server, and only
  * when `.env.local` (git-ignored) holds VITE_DEV_PASSCODE; it opens after that passcode has been typed. A built game does not contain it.
  */
 export interface DevContext {
-  world: World; era: EraTransitionManager; controller: Controller; camera: THREE.Camera; journey: Journey | null; rig: LightingRig; setWeather: (id: WeatherId) => void;
+  world: World; era: EraTransitionManager; controller: Controller; camera: THREE.Camera; journey: Journey | null; rig: LightingRig; hud: HUD;
+  weather: () => WeatherId; setWeather: (id: WeatherId) => void; tier: () => string; setQuality: (q: 'low' | 'medium' | 'high' | 'auto') => void;
 }
 const OPENED = 'fushimi.dev';          // this browser tab only: survives a reload, gone when the tab is closed
 
@@ -22,9 +26,11 @@ const CSS = `
 body.dev #dev{display:block}body.dev #info{display:none!important}
 #dev h2{margin:0 0 4px;font-size:13px}#dev h3{margin:11px 0 5px;font-size:11px;font-weight:600;opacity:.65}
 #dev .b{display:flex;flex-wrap:wrap;gap:5px}
-#dev button,#dev select,#dev input[type=password]{font:inherit;color:#eee;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:4px 8px}
+#dev button,#dev select,#dev input{font:inherit;color:#eee;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:4px 8px}
 #dev button{cursor:pointer}#dev button:hover,#dev button:focus-visible{background:rgba(255,255,255,.2)}#dev button.on{background:#8a4b1f;border-color:#ffb56b}
-#dev select,#dev input[type=password]{width:100%;box-sizing:border-box}#dev label{display:block;margin-top:6px}#dev .m{opacity:.7;min-height:1.4em;white-space:pre-wrap}
+#dev select,#dev input{width:100%;box-sizing:border-box}#dev label{display:block;margin-top:6px}#dev .m{opacity:.7;min-height:1.4em;white-space:pre-wrap}
+#dev .ask{margin:7px 0 4px}#dev .ask input{border-color:rgba(120,190,255,.7);background:rgba(60,120,220,.18)}#dev .log{margin-top:5px;max-height:9.5em;overflow:auto;white-space:pre-wrap;color:#cfe6ff}#dev .log b{color:#eee;font-weight:600}
+body.dev #say.on{opacity:1}
 body.bare #hud,body.bare #stage,body.bare #year,body.bare #prompt,body.bare #loc,body.bare #cross,body.bare #card,body.bare #note{visibility:hidden}
 `;
 
@@ -32,7 +38,8 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
   const { world, era, controller, camera, journey, rig, setWeather } = ctx;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
-  let timer = 0;
+  let timer = 0, instant = false, sync = (): void => { /* no buttons yet */ };
+  const guide = new Assistant(ctx, (r: Reply[]) => journey?.speech.say(r.map((x) => ({ mood: x.mood, en: x.en.length > 260 ? 'That is a longer answer. I wrote it in the panel for you.' : x.en, ja: '' }))));
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', to: HTMLElement = box): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.textContent = text; to.append(e); return e; };
   const row = (title: string): HTMLElement => { el('h3', title); const d = el('div'); d.className = 'b'; return d; };
   const button = (to: HTMLElement, text: string, run: (b: HTMLButtonElement) => void): HTMLButtonElement => { const b = el('button', text, to); b.type = 'button'; b.addEventListener('click', () => { run(b); b.blur(); }); return b; };   // blurred, or Space would press it again in the game
@@ -46,10 +53,15 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
 
   const panel = (): void => {
     box.replaceChildren(); el('h2', 'Developer panel'); el('div', 'Ctrl + Shift + D hides it').className = 'm';
-    let instant = false;
+    const on: [HTMLButtonElement, () => boolean][] = [], lit = (b: HTMLButtonElement, is: () => boolean): void => { on.push([b, is]); };
+    sync = () => { for (const [b, is] of on) b.classList.toggle('on', is()); w.value = ctx.weather(); };
+    // the guardian takes requests
+    const f = el('form'), ask = el('input', '', f), log = el('div', 'Try: go to edo and make it rain'); f.className = 'ask'; log.className = 'log'; ask.type = 'text'; ask.placeholder = 'Ask the guardian…'; ask.autocomplete = 'off'; ask.spellcheck = false; ask.setAttribute('aria-label', 'Ask the guardian');
+    f.addEventListener('submit', (e) => { e.preventDefault(); const t = ask.value.trim(); if (!t) return; ask.value = ''; log.replaceChildren(); el('b', `${t}\n`, log); log.append(guide.ask(t).map((r) => r.en).join('\n')); sync(); });
+    ask.addEventListener('keydown', (e) => { if (e.code === 'Escape') ask.blur(); });
     const eras = row('Time');
     for (const e of [1, 2, 0, 3] as EraId[]) button(eras, ERA_DATA[e].name.en, () => { if (instant) era.setImmediate(e); else era.travelTo(e, camera.position); });
-    button(eras, 'skip animation', (b) => { instant = !instant; b.classList.toggle('on', instant); });
+    lit(button(eras, 'skip animation', () => { instant = !instant; sync(); }), () => instant);
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
     if (journey && JOURNEY) {
@@ -58,24 +70,25 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
       button(stages, 'read all clues', () => journey.readAll()); button(stages, 'solve', () => journey.solve());
     }
     const move = row('Moving');
-    button(move, 'fly', (b) => { controller.fly = !controller.fly; b.classList.toggle('on', controller.fly); }).classList.toggle('on', controller.fly);
-    for (const k of [1, 3, 8, 10]) { const b = button(move, `${k}×`, () => { controller.boost = k; move.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b)); }); b.dataset.k = String(k); b.classList.toggle('on', controller.boost === k); }
+    lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);
+    for (const k of [1, 3, 8, 10]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     el('h3', 'Weather'); const w = el('select'); w.setAttribute('aria-label', 'Weather');
     for (const id of WEATHER_ORDER) { const o = el('option', WEATHER[id].en, w); o.value = id; }
     w.addEventListener('change', () => { setWeather(w.value as WeatherId); w.blur(); });
     const show = row('Picture');
-    button(show, 'hide all text', (b) => { b.classList.toggle('on', document.body.classList.toggle('bare')); }).classList.toggle('on', document.body.classList.contains('bare'));
-    button(show, 'remove fog', (b) => { rig.noFog = !rig.noFog; rig.reapply(); b.classList.toggle('on', rig.noFog); }).classList.toggle('on', rig.noFog);
+    lit(button(show, 'hide all text', () => { document.body.classList.toggle('bare'); sync(); }), () => document.body.classList.contains('bare'));
+    lit(button(show, 'remove fog', () => { rig.noFog = !rig.noFog; rig.reapply(); sync(); }), () => rig.noFog);
     el('h3', 'Position'); const at = el('div'); at.className = 'm';
-    clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}`; }, 250);
+    clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}`; guide.watch(0.25); }, 250);
+    sync(); ask.focus(); journey?.assist(true); guide.hello();
   };
 
   box.addEventListener('keydown', (e) => { if (!(e.ctrlKey && e.shiftKey)) e.stopPropagation(); });      // typing the passcode must not move the player
   addEventListener('keydown', (e) => {
     if (!(e.ctrlKey && e.shiftKey && e.code === 'KeyD') || e.repeat) return;
     e.preventDefault(); e.stopPropagation();
-    if (!document.body.classList.toggle('dev')) return;
+    if (!document.body.classList.toggle('dev')) { journey?.assist(false); return; }
     document.exitPointerLock?.();
     if (sessionStorage.getItem(OPENED) === '1') panel(); else lock();
   }, true);

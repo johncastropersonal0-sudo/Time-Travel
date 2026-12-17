@@ -33,7 +33,7 @@ The checks move the camera and the era through `window.__DEBUG_CAMERA__` (`src/d
 Where the first stairs end, before the thousand gates, a paved path turns off to the right: signpost, lanterns, carp streamers. It leads to the Zen koi garden and, through the garden's east gate, to a lookout over the valley. Both are fictional.
 
 ## Developer panel
-`Ctrl + Shift + D` opens it after a passcode: change era, go to a place, jump to or solve a stage, fly, move faster, set the weather, hide all text. It works only on a dev server (`npm run dev`) whose folder has a file `.env.local` with the line `VITE_DEV_PASSCODE=…`. That file is git-ignored, so it is not on GitHub, and the built game does not contain the panel at all.
+`Ctrl + Shift + D` opens it after a passcode: change era, go to a place, jump to or solve a stage, fly, move faster, set the weather, hide all text. While it is open the fire guardian is your assistant: happy, close by, and it carries out what you type in plain English ("go to edo and make it rain", "status", "note: the lamp is too dark", "help"), forgives typing mistakes, and speaks up when the game gets slow or reports an error. It follows rules (`src/dev/Assistant.ts`); it is not an AI model and sends nothing anywhere. It works only on a dev server (`npm run dev`) whose folder has a file `.env.local` with the line `VITE_DEV_PASSCODE=…`. That file is git-ignored, so it is not on GitHub, and the built game does not contain the panel at all.
 
 ## Controls
 | Key | Action |

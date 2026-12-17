@@ -58,6 +58,8 @@ export class Journey implements Aimable {
   private still = 0; private nearest = 1e9; private turned = -1; private newcomer = false;
   /** the title of the stage waits until the opening is over or the guardian has finished its greeting */
   private titled = false;
+  /** the developer panel is open and the guardian is at the owner's service */
+  private serving = false;
 
   constructor(pack: JourneyPack, private world: World, private era: EraTransitionManager, private player: Controller, private audio: AudioEngine, private hud: StageHUD) {
     this.group.name = 'journey';
@@ -141,6 +143,8 @@ export class Journey implements Aimable {
   private progress(): void { this.still = 0; this.nearest = 1e9; this.turned = -1; this.guideAcc = 1; }
 
 
+  /** developer panel: opens or closes. The guardian stays close by, happy, and gives no hints of its own */
+  assist(on: boolean): void { if (on === this.serving) return; this.serving = on; this.speech.stop(); this.guardian.feel(on ? 'happy' : 'calm'); this.progress(); }
   /** developer panel: straight to a stage */
   jump(index: number): void {
     if (this.phase !== 'idle' || this.era.active) return;
@@ -170,7 +174,7 @@ export class Journey implements Aimable {
     this.clues.filter((c) => c.stage === this.logic.index).forEach((c, i) => this.fire.place(i, c.at.x, c.at.y + c.prop.aim.y + 0.85, c.at.z));
     const m = this.machines[this.logic.index]; this.fire.place(this.fire.count - 1, m.at.x, m.at.y + m.machine.top, m.at.z);
     this.fails = 0; this.helpFor = ''; this.progress();
-    const p = this.player.pos, y = this.player.yaw; this.guardian.put(p.x - 3 * Math.sin(y), p.y + 1.6, p.z - 3 * Math.cos(y)); this.guardian.feel('calm'); this.guardian.show(true);
+    const p = this.player.pos, y = this.player.yaw; this.guardian.put(p.x - 3 * Math.sin(y), p.y + 1.6, p.z - 3 * Math.cos(y)); this.guardian.feel(this.serving ? 'happy' : 'calm'); this.guardian.show(true);
     this.speech.stop(); if (words.length) this.speech.say(words); else if (!this.opening.active) this.guardian.feel(this.era.era === 3 ? 'sad' : 'happy', this.era.era === 3 ? 14 : 6);
     this.hud.stage(st, this.logic.index + 1, L.stages.length, this.logic.found);
     this.titled = words.length > 0 || this.opening.active;
@@ -271,12 +275,12 @@ export class Journey implements Aimable {
       m.machine.update(dt, i === L.index ? L.state : i < L.index ? m.done : m.rest, i === L.index ? this.run : 0);
     }
     this.flames(px); this.lead(dt);
-    const talk = this.speech.update(dt, bilingual, this.hud.hold);
+    const talk = this.speech.update(dt, bilingual, this.hud.hold && !this.serving);
     const opening = this.opening.active; this.opening.bilingual = bilingual;
     if (this.titled && !this.speech.busy && !opening) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
-    if (this.phase === 'idle' && !opening) this.watch(dt);
+    if (this.phase === 'idle' && !opening && !this.serving) this.watch(dt);
     this.guardian.show(this.phase === 'idle' || this.phase === 'run');
-    this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy || opening, talk);
+    this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy || opening || this.serving, talk);
     this.hud.update(dt, bilingual, this.phase === 'idle' ? Math.abs(this.targetS - this.walkS) : -1, Math.atan2(this.guide.x - cam.x, cam.z - this.guide.z) + yaw);
   }
   private reveal(s: Stand, a: EraId, b: EraId, out: number, into: number, cam: THREE.Vector3): boolean {

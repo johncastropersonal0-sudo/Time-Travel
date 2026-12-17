@@ -252,7 +252,7 @@ One section at a time; each waits for the user's OK and is then committed. Undo 
 - [x] 2 World variety: approved by the user
 - [x] 3 Fire guardian: approved by the user (test keys 1-5 still in, dev server only)
 - [x] 4 Opening cutscene: approved by the user
-- [ ] 5 Puzzles: five proposals; build none until the user picks
+- [ ] 5 Puzzles: the user picked all five (2026-12-17); name on the last gate: Hikaru (my suggestion, the user did not choose another)
 
 **Agreed with the user**
 - The mountain keeps its height; only the land beside the path changes. All 1900 trees stay and only move up or down with the ground.
@@ -336,4 +336,21 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 **Checks, all passing:** typecheck, build, `test:packs` (639), `verify:journey` (now first watches the whole opening, checks the locked controls, walks, looks and jumps after it, restarts, skips it and checks the same again), `verify:visual --gpu`. Separately: pause and go on, reload in the middle, reduced motion. Medium: 73 FPS while blurred, 86-88 clear.
 
 **Not checked:** how the heartbeat sounds.
+
+
+## 5 Puzzles: five proposals (nothing built; the user picks)
+**The ones now:** two are the same (turn drums to what the plaques say: clockwork shrine, telegraph clock), one is "ring in the order you read" (bells), one cannot be done wrong (put three pieces back), one is a single press (circle bell). Everywhere the clue simply says the answer.
+
+1. **The fox in the shadow** (modern, courtyard): turn three odd wooden pieces in front of a lantern until their shadows on a paper screen join into one fox. Memory: the child's hand in an old hand, and a lantern: you came here to keep a promise.
+2. **Water for the rice** (Edo, near the inner shrine): open and close small wooden sluices so that the stream reaches three fields and the wheel at once. Memory: your family has served this mountain for centuries.
+3. **The telegraph** (Meiji, crossing): listen to short and long taps and tap them back; a lamp blinks along, so it works without sound. Memory: the message: "Do not let the fire go out."
+4. **What once stood here** (2126, upper stairs): in the guardian's light things appear as they stood in 2026; carry the broken pieces to where their ghosts stand. Memory: the night the flame went out in your hands, and time broke.
+5. **The gate with your name** (modern, summit): a tunnel of gates that repeats. Each round, look: if something is wrong (something from another era), turn back; if nothing is, go on. Five right choices lead to the last gate. Memory: your name is carved on it, and the guardian is the flame you carried.
+
+## Extra: the guardian as the developer's assistant
+- Opening the developer panel makes the guardian happy and brings it close; a text field takes requests in plain English (`src/dev/Assistant.ts`): places, eras, weather, stages and puzzles, flying and speed, fog, text, quality, moods, status, errors, notes with place and time (kept in this browser; "copy notes" puts them on the clipboard). Several requests in one sentence and small typing mistakes are understood.
+- It speaks up by itself when the game stays under 45 FPS for 5 seconds or reports an error. While the panel is open it gives no player hints.
+- Rules, not an AI model: free, instant, nothing leaves the computer, but it knows only what is on the list. A real AI behind it would need an API key, costs money per question and sends the questions out: ask the user first.
+- The weather list in the panel now shows the weather that is really on (it always said Overcast).
+- Like the panel it exists only on the dev server, after the passcode.
 

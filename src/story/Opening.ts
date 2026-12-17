@@ -90,17 +90,7 @@ export class Opening {
   /** once per frame instead of walking */
   private frame = (step: number, cam: THREE.PerspectiveCamera): void => {
     const dt = this.paused ? 0 : step, p = this.player; this.t += dt;
-    if (this.beat < BEATS.length && this.t > BEATS[this.beat]) this.audio.heart(1 - this.beat++ / BEATS.length);
-    if (this.part === 'dark') {
-      if (!this.said && this.t > VOICE_AT) { this.said = true; this.speech.say(this.pack.dark); }
-      if (this.t > CLEAR_AT && !this.speech.busy) { this.part = 'lying'; this.speech.say(this.pack.lying); }
-    } else if (this.part === 'lying') { if (!this.speech.busy && this.t > EYES[EYES.length - 1][0]) { this.part = 'rise'; this.audio.step('earth', 0, 1); } }
-    else if (this.part === 'rise') {
-      const was = this.rise; this.rise += dt;
-      if (was < 2.9 && this.rise >= 2.9) this.audio.step('stone', 0, 2); if (was < 4.9 && this.rise >= 4.9) this.audio.step('stone', 0, 3);
-      if (this.rise >= RISEN) { this.part = 'risen'; this.speech.say(this.pack.risen); }
-    } else if (!this.paused && !this.speech.busy) { this.end(); return; }
-
+    if (!this.paused && this.advance(dt)) return;
     // the eyes: the slow blinks, then one more while getting up
     const dizzy = this.part === 'rise' ? Math.exp(-((this.rise - 2) ** 2) * 6) : 0;
     this.look(at(EYES, this.t, 1) * (1 - 0.92 * dizzy), at(EYES, this.t, 2));
@@ -111,6 +101,21 @@ export class Opening {
     cam.position.set(p.pos.x, p.pos.y + at(RISE, this.rise, 1) + 0.008 * breath, p.pos.z);
     cam.rotation.set((at(RISE, this.rise, 3) + 0.012 * breath * low) * m + this.pitch, p.yaw + at(RISE, this.rise, 4) * m + this.yaw, at(RISE, this.rise, 2) * m);
   };
+
+  /** what happens next: heartbeats, the talk, getting up; true when it is over */
+  private advance(dt: number): boolean {
+    if (this.beat < BEATS.length && this.t > BEATS[this.beat]) this.audio.heart(1 - this.beat++ / BEATS.length);
+    if (this.part === 'dark') {
+      if (!this.said && this.t > VOICE_AT) { this.said = true; this.speech.say(this.pack.dark); }
+      if (this.t > CLEAR_AT && !this.speech.busy) { this.part = 'lying'; this.speech.say(this.pack.lying); }
+    } else if (this.part === 'lying') { if (!this.speech.busy && this.t > EYES[EYES.length - 1][0]) { this.part = 'rise'; this.audio.step('earth', 0, 1); } }
+    else if (this.part === 'rise') {
+      const was = this.rise; this.rise += dt;
+      if (was < 2.9 && this.rise >= 2.9) this.audio.step('stone', 0, 2); if (was < 4.9 && this.rise >= 4.9) this.audio.step('stone', 0, 3);
+      if (this.rise >= RISEN) { this.part = 'risen'; this.speech.say(this.pack.risen); }
+    } else if (!this.speech.busy) { this.end(); return true; }
+    return false;
+  }
 
   /** eyelids (0 shut .. 1 fully open) and blur of the picture */
   private look(open: number, blur: number): void {
