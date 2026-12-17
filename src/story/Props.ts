@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import { GeoBuilder, lathe, type V3 } from '../core/Geo';
+import type { CluePack, PackId, PuzzlePack } from '../packs/schema';
+import { packAt, eraSlot } from '../packs/registry';
+import { BOARD, INK, Inscriptions, PAPER, SERIF, vertical } from './Inscriptions';
+
+/**
+ * Builders for the things a stage is made of: the stands that hold clues and the four kinds of machine. Local space: standing on y = 0,
+ * facing +z. Fixed parts are merged per material; everything that moves is a small group of its own turning about its hook or axle.
+ */
+export type PropMats = Record<string, THREE.Material>;
+
+export interface ClueProp { root: THREE.Group; /** where the eye goes */ aim: THREE.Vector3; /** the part that swings or floats */ mover: THREE.Object3D; kind: CluePack['prop'] }
+
+const add = (parent: THREE.Object3D, b: GeoBuilder, mats: PropMats, shadows = true): void => { const g = b.toGroup(mats, shadows); b.dispose(); while (g.children.length) parent.add(g.children[0]); };
+const pivot = (parent: THREE.Object3D, at: V3, fill: (b: GeoBuilder) => void, mats: PropMats): THREE.Group => { const o = new THREE.Group(); o.position.set(...at); const b = new GeoBuilder(); fill(b); add(o, b, mats, false); parent.add(o); return o; };
+
+/** house-shaped votive plaque */
+function emaShape(w: number, h: number): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(0, h / 2 + w * 0.2); s.lineTo(-w / 2, h / 2); s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: false });
+}
+
+/** the sacred jewel: an onion drop */
+export function relicPiece(b: GeoBuilder, kind: string, at: V3 = [0, 0, 0]): void {
+  const [x, y, z] = at;
+  if (kind === '玉') b.add('jewel', lathe([[0, -0.1], [0.06, -0.085], [0.1, -0.03], [0.095, 0.025], [0.055, 0.075], [0.02, 0.115], [0, 0.15]], 28), at);
+  else if (kind === '鍵') {
+    b.add('bronze', new THREE.TorusGeometry(0.05, 0.014, 10, 28), [x, y + 0.12, z]); b.add('bronze', new THREE.CylinderGeometry(0.012, 0.012, 0.2, 12), [x, y - 0.02, z]);
+    b.box('bronze', 0.07, 0.02, 0.02, [x + 0.035, y - 0.11, z], [0, 0, 0], 0.004); b.box('bronze', 0.02, 0.05, 0.02, [x + 0.06, y - 0.09, z], [0, 0, 0], 0.004); b.box('bronze', 0.045, 0.018, 0.018, [x + 0.022, y - 0.065, z], [0, 0, 0], 0.004);
+  } else {
+    b.add('paper', new THREE.CylinderGeometry(0.042, 0.042, 0.2, 24), at, [0, 0, 1.25]); b.add('cloth', new THREE.CylinderGeometry(0.0445, 0.0445, 0.05, 24), at, [0, 0, 1.25]);
+    b.add('black', new THREE.CylinderGeometry(0.018, 0.018, 0.27, 14), at, [0, 0, 1.25]);
+  }
+}
+
+/** the relics float above the ferns */
+export const RELIC_Y = 1.48;
+const RELIC_BY_MARK = (mark: string): string => [...'玉鍵巻'].find((c) => mark.includes(c)) ?? '玉';
+
+export function buildClue(c: CluePack, ins: Inscriptions, mats: PropMats): ClueProp {
+  const root = new THREE.Group(), b = new GeoBuilder();
+  let mover: THREE.Object3D, aim: THREE.Vector3;
+  if (c.prop === 'ema') {
+    for (const x of [-0.46, 0.46]) b.box('verm', 0.075, 1.75, 0.075, [x, 0.58, 0], [0, 0, 0], 0.01);
+    b.box('verm', 1.12, 0.06, 0.05, [0, 1.24, 0], [0, 0, 0], 0.01); b.box('verm', 0.9, 0.05, 0.045, [0, 0.62, 0], [0, 0, 0], 0.01);
+    for (const s of [-1, 1]) { b.box('roof', 1.34, 0.035, 0.28, [0, 1.49, s * 0.115], [s * 0.5, 0, 0], 0.01); b.box('black', 0.05, 0.05, 0.05, [s * 0.585, 1.24, 0], [0, 0, 0], 0.008); }
+    b.box('black', 1.38, 0.05, 0.06, [0, 1.56, 0], [0, 0, 0], 0.012);
+    for (const [x, r] of [[-0.3, 0.03], [0.31, -0.04]] as const) { b.add('board', emaShape(0.2, 0.12), [x, 1.04, 0.035], [0, 0, r]); b.box('cloth', 0.008, 0.11, 0.008, [x, 1.17, 0.042], [0, 0, 0], 0.002); }
+    mover = pivot(root, [0, 1.215, 0.05], (m) => {
+      m.add('board', emaShape(0.36, 0.23), [0, -0.27, -0.016]); m.box('cloth', 0.01, 0.1, 0.01, [0, -0.06, 0], [0, 0, 0], 0.002);
+      m.add('ink', ins.plate(c.id, 0.34, 0.21, 270, 168, (g) => {
+        g.fillStyle = BOARD; g.fillRect(0, 0, 270, 168);
+        for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(120,80,40,${0.05 + (i % 3) * 0.03})`; g.fillRect(0, i * 12 + (i % 2) * 3, 270, 2); }
+        // a running white fox, and the sign it carries
+        g.fillStyle = '#f3ede0'; g.strokeStyle = INK; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(44, 112); g.quadraticCurveTo(22, 66, 56, 40); g.quadraticCurveTo(52, 78, 78, 86); g.quadraticCurveTo(112, 70, 138, 78); g.lineTo(146, 54); g.lineTo(158, 68); g.lineTo(168, 54); g.lineTo(172, 78); g.lineTo(194, 92); g.lineTo(168, 102); g.quadraticCurveTo(160, 118, 154, 140); g.lineTo(144, 140); g.lineTo(140, 116); g.quadraticCurveTo(112, 122, 92, 116); g.lineTo(84, 140); g.lineTo(74, 140); g.lineTo(72, 112); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = INK; g.beginPath(); g.arc(172, 86, 2.6, 0, 7); g.fill();
+        g.fillStyle = '#b3301c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 62px ${SERIF}`; g.fillText([...c.mark].pop()!, 228, 78);
+        g.fillStyle = INK; g.font = `600 17px ${SERIF}`; g.fillText('奉納', 228, 138);
+      }), [0, -0.27, 0.003]);
+    }, mats);
+    aim = new THREE.Vector3(0, 0.95, 0.06);
+  } else if (c.prop === 'scroll') {
+    b.add('wood', new THREE.CylinderGeometry(0.045, 0.055, 2.5, 16), [-0.24, 0.85, 0]); b.box('wood', 0.62, 0.05, 0.05, [0, 1.92, 0], [0, 0, 0], 0.01);
+    for (const s of [-1, 1]) b.box('roof', 0.8, 0.04, 0.26, [0, 2.1, s * 0.1], [s * 0.6, 0, 0], 0.01);
+    mover = pivot(root, [0.06, 1.89, 0.02], (m) => {
+      m.add('black', new THREE.CylinderGeometry(0.013, 0.013, 0.4, 12), [0, -0.04, 0], [0, 0, Math.PI / 2]); m.add('black', new THREE.CylinderGeometry(0.018, 0.018, 0.4, 12), [0, -0.96, 0], [0, 0, Math.PI / 2]);
+      m.add('ink', ins.plate(c.id, 0.34, 0.9, 140, 370, (g) => {
+        g.fillStyle = '#5c6b58'; g.fillRect(0, 0, 140, 370); g.fillStyle = PAPER; g.fillRect(12, 30, 116, 310);
+        vertical(g, c.text.ja.replace(/[「」。]/g, ''), 100, 62, 25, 10);
+        g.fillStyle = '#b3301c'; g.fillRect(24, 300, 22, 22);
+      }), [0, -0.5, 0.004]);
+    }, mats);
+    aim = new THREE.Vector3(0.06, 1.42, 0.04);
+  } else if (c.prop === 'letter') {
+    b.add('iron', new THREE.CylinderGeometry(0.028, 0.036, 1.5, 16), [0, 0.35, 0]); b.add('iron', new THREE.CylinderGeometry(0.17, 0.2, 0.06, 24), [0, 0.02, 0]); b.add('bronze', new THREE.SphereGeometry(0.045, 18, 12), [0, 1.12, 0]);
+    mover = new THREE.Group(); mover.position.set(0, 1.22, 0.03); mover.rotation.x = -0.75;
+    const m = new GeoBuilder();
+    m.add('ink', ins.plate(c.id, 0.44, 0.3, 270, 184, (g) => {
+      g.fillStyle = PAPER; g.fillRect(0, 0, 270, 184); g.strokeStyle = '#8d2f20'; g.lineWidth = 3; g.strokeRect(8, 8, 254, 168);
+      g.fillStyle = '#8d2f20'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 24px ${SERIF}`; g.fillText(c.title.ja, 135, 34);
+      g.fillStyle = INK; g.font = `700 58px ${SERIF}`; g.fillText(c.mark, 135, 96); g.font = `500 14px ${SERIF}`; g.fillText('京都 ― 稲荷', 135, 150);
+    }), [0, 0, 0.012]);
+    m.box('wood', 0.54, 0.4, 0.022, [0, 0, 0], [0, 0, 0], 0.006); m.box('bronze', 0.5, 0.018, 0.035, [0, -0.185, 0.014], [0, 0, 0], 0.004);
+    add(mover, m, mats); root.add(mover);
+    aim = new THREE.Vector3(0, 1.22, 0.05);
+  } else {
+    b.box('stone', 0.66, 0.5, 0.6, [0, 0, 0], [0.04, 0.2, -0.05], 0.05); b.box('stone', 0.36, 1.0, 0.34, [0.01, 0.6, 0], [0.02, 0.3, -0.035], 0.04); b.box('stone', 0.5, 0.11, 0.46, [0.03, 1.12, 0], [0.04, 0.3, -0.04], 0.03);
+    mover = pivot(root, [0.03, RELIC_Y, 0], (m) => relicPiece(m, RELIC_BY_MARK(c.mark)), mats);
+    mover.scale.setScalar(1.35);
+    aim = new THREE.Vector3(0.03, RELIC_Y, 0);
+  }
+  add(root, b, mats);
+  return { root, aim, mover, kind: c.prop };
+}
+
+// ====================== machines ======================
+export interface Machine {
+  root: THREE.Group;
+  /** local points to look at, one per part that can be used */
+  aims: THREE.Vector3[];
+  /** half extents of what stands in the way of the player */
+  foot: [number, number];
+  /** height of the foxfire above it */
+  top: number;
+  /** moves towards `state` (see StageLogic.state); `run` 0..1 while the machine works after it has been solved */
+  update(dt: number, state: readonly number[], run: number): void;
+  /** one part was used */
+  poke(part: number): void;
+  reset(): void;
+}
+
+/** round clock face with two hands, for the top of a cabinet */
+function clockFace(root: THREE.Object3D, b: GeoBuilder, mats: PropMats, y: number, z: number, r: number): [THREE.Group, THREE.Group] {
+  b.add('bronze', new THREE.TorusGeometry(r, 0.028, 12, 48), [0, y, z]); b.add('paper', new THREE.CylinderGeometry(r, r, 0.03, 48), [0, y, z - 0.012], [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; b.box('black', 0.014, i % 3 ? 0.035 : 0.06, 0.008, [Math.sin(a) * r * 0.84, y + Math.cos(a) * r * 0.84, z + 0.008], [0, 0, -a], 0.002); }
+  const hand = (len: number, w: number, dz: number): THREE.Group => pivot(root, [0, y, z + dz], (m) => { m.box('black', w, len, 0.008, [0, len * 0.4, 0], [0, 0, 0], 0.002); m.add('bronze', new THREE.CylinderGeometry(0.022, 0.022, 0.014, 18), [0, 0, 0.004], [Math.PI / 2, 0, 0]); }, mats);
+  return [hand(r * 0.52, 0.024, 0.018), hand(r * 0.78, 0.015, 0.03)];
+}
+
+function buildDials(p: Extract<PuzzlePack, { kind: 'dials' }>, iron: boolean, ins: Inscriptions, mats: PropMats): Machine {
+  const root = new THREE.Group(), b = new GeoBuilder(), n = p.options.length, D = p.answer.length, pre = [...p.prefix], slots = D + pre.length;
+  const W = 0.2, gap = 0.035, faceH = n <= 5 ? 0.2 : 0.125, ap = faceH / (2 * Math.tan(Math.PI / n)), R = ap / Math.cos(Math.PI / n), cy = 1.18, zf = 0.23, total = slots * W + (slots - 1) * gap, hw = Math.max(0.52, total / 2 + 0.16);
+  const body = iron ? 'iron' : 'wood', trim = iron ? 'bronze' : 'verm', x0 = -total / 2 + W / 2;
+  b.box('stone', hw * 2 + 0.3, 0.7, 0.82, [0, -0.05, 0], [0, 0, 0], 0.04); b.box('stone', hw * 2 + 0.12, 0.16, 0.64, [0, 0.36, 0], [0, 0, 0], 0.03);
+  // cabinet with an open window; the drums turn behind it
+  b.box(body, hw * 2, 0.5, 0.48, [0, 0.68, 0], [0, 0, 0], 0.015); b.box(body, hw * 2, 0.16, 0.48, [0, 1.5, 0], [0, 0, 0], 0.015); b.box(body, hw * 2, 0.6, 0.06, [0, 1.17, -0.21], [0, 0, 0], 0.01);
+  const side = hw - (total / 2 + 0.02); for (const s of [-1, 1]) b.box(body, side, 0.62, 0.48, [s * (hw - side / 2), 1.17, 0], [0, 0, 0], 0.01);
+  for (const s of [-1, 1]) { b.box(trim, total + 0.1, 0.045, 0.04, [0, cy + s * (faceH / 2 + 0.075), zf + 0.015], [0, 0, 0], 0.008); b.box(trim, 0.045, faceH + 0.2, 0.04, [s * (total / 2 + 0.035), cy, zf + 0.015], [0, 0, 0], 0.008); }
+  for (const s of [-1, 1]) b.box('black', total + 0.04, 0.22 - faceH / 2, 0.02, [0, cy + s * (0.2 + (0.1 - faceH / 2) / 2 + 0.01), zf - 0.03], [0, 0, 0], 0.004);
+  let hands: THREE.Group[], top: number;
+  if (iron) {
+    b.add('iron', new THREE.CylinderGeometry(0.4, 0.4, 0.26, 48), [0, 1.94, 0], [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) b.add('bronze', new THREE.SphereGeometry(0.05, 20, 14), [s * (hw - 0.08), 1.62, 0.1]);
+    b.add('iron', new THREE.CylinderGeometry(0.012, 0.012, 0.7, 10), [0, 2.64, 0]); for (const y of [2.6, 2.78]) b.box('iron', 0.5, 0.025, 0.025, [0, y, 0], [0, 0, 0], 0.005);
+    for (const y of [2.6, 2.78]) for (const x of [-0.22, 0.22]) b.add('paper', new THREE.CylinderGeometry(0.022, 0.03, 0.06, 12), [x, y + 0.04, 0]);                  // telegraph insulators
+    hands = clockFace(root, b, mats, 1.94, 0.145, 0.34); top = 3.2;
+  } else {
+    for (const s of [-1, 1]) { b.box('roof', hw * 2 + 0.5, 0.07, 0.66, [0, 2.2, s * 0.26], [s * 0.62, 0, 0], 0.02); b.box('verm', 0.07, 0.62, 0.07, [s * (hw - 0.06), 1.84, 0.16], [0, 0, 0], 0.01); b.box('verm', 0.07, 0.62, 0.07, [s * (hw - 0.06), 1.84, -0.16], [0, 0, 0], 0.01); b.box('black', 0.05, 0.56, 0.05, [s * (hw + 0.2), 2.5, 0], [0, 0, s * 0.5], 0.01); }
+    b.box('black', hw * 2 + 0.56, 0.09, 0.12, [0, 2.43, 0], [0, 0, 0], 0.02); b.box('verm', hw * 2, 0.06, 0.4, [0, 1.61, 0], [0, 0, 0], 0.01);
+    hands = clockFace(root, b, mats, 1.86, 0.17, 0.21); top = 2.95;
+  }
+  pre.forEach((c, i) => b.add('ink', ins.sign(c, W - 0.01, faceH), [x0 + i * (W + gap), cy, zf - 0.02]));
+  const aims: THREE.Vector3[] = [], step = (Math.PI * 2) / n, drums = p.answer.map((_, i) => {
+    const x = x0 + (i + pre.length) * (W + gap); aims.push(new THREE.Vector3(x, cy, zf));
+    return pivot(root, [x, cy, zf - 0.02 - ap], (m) => {
+      m.add(iron ? 'bronze' : 'wood', new THREE.CylinderGeometry(R, R, W, n, 1, false, Math.PI / n).rotateZ(Math.PI / 2), [0, 0, 0], [0, 0, 0]);
+      p.options.forEach((o, k) => { const a = k * step; m.add('ink', ins.sign(o, W - 0.012, faceH * 0.96), [0, Math.sin(a) * (ap + 0.004), Math.cos(a) * (ap + 0.004)], [-a, 0, 0]); });
+    }, mats);
+  });
+  add(root, b, mats);
+  const turn = p.start.map((v) => v), seen = p.start.map((v) => v); let spin = 0;
+  return {
+    root, aims, foot: [hw + 0.15, 0.42], top,
+    poke: () => { /* the drum turns towards its new face by itself */ },
+    reset: () => { p.start.forEach((v, i) => { turn[i] = seen[i] = v; }); spin = 0; },
+    update: (dt, state, run) => {
+      for (let i = 0; i < D; i++) {
+        const want = state[i] ?? seen[i] % n; while (((seen[i] % n) + n) % n !== want) seen[i]++;              // always onward, never back through the faces
+        turn[i] += (seen[i] - turn[i]) * Math.min(1, dt * 9);
+        drums[i].rotation.x = turn[i] * step;
+      }
+      spin += dt * (0.02 + run * run * 26);
+      hands[0].rotation.z = -spin / 12; hands[1].rotation.z = -spin;
+    },
+  };
+}
+
+/** round suzu bell hanging from y = 0 */
+function suzu(m: GeoBuilder, r: number, drop: number): void {
+  m.add('cloth', new THREE.CylinderGeometry(0.016, 0.016, drop, 10), [0, -drop / 2, 0]);
+  m.add('bronze', new THREE.SphereGeometry(r, 30, 22), [0, -drop - r * 0.9, 0]); m.add('bronze', new THREE.TorusGeometry(r * 1.01, r * 0.09, 10, 34), [0, -drop - r * 0.9, 0], [Math.PI / 2, 0, 0]);
+  m.box('black', r * 1.5, r * 0.12, r * 0.3, [0, -drop - r * 1.72, r * 0.28], [0.35, 0, 0], 0.004); m.add('bronze', new THREE.TorusGeometry(r * 0.24, r * 0.07, 8, 20), [0, -drop + r * 0.2, 0]);
+}
+function frame(b: GeoBuilder, half: number, h: number): void {
+  for (const s of [-1, 1]) { b.add('verm', new THREE.CylinderGeometry(0.07, 0.08, h + 0.5, 22), [s * half, h / 2 - 0.25, 0]); b.add('black', new THREE.CylinderGeometry(0.1, 0.11, 0.3, 22), [s * half, 0.1, 0]); }
+  b.box('verm', half * 2 + 0.5, 0.09, 0.11, [0, h - 0.24, 0], [0, 0, 0], 0.012); b.box('verm', half * 2 + 0.66, 0.1, 0.14, [0, h, 0], [0, 0, 0], 0.015); b.box('black', half * 2 + 0.84, 0.06, 0.22, [0, h + 0.08, 0], [0, 0, 0], 0.015);
+}
+const swing = (t: number): number => 0.55 * Math.exp(-1.5 * t) * Math.sin(8.5 * t);
+
+function buildBells(p: Extract<PuzzlePack, { kind: 'sequence' }>, ins: Inscriptions, mats: PropMats): Machine {
+  const root = new THREE.Group(), b = new GeoBuilder(), n = p.options.length, gap = 0.52, half = (n * gap) / 2 + 0.12, h = 2.1, aims: THREE.Vector3[] = [], since = p.options.map(() => 99);
+  frame(b, half, h); b.box('wood', half * 2 - 0.1, 0.05, 0.16, [0, 0.72, 0.02], [0, 0, 0], 0.01);
+  const bells = p.options.map((o, i) => {
+    const x = (i - (n - 1) / 2) * gap; aims.push(new THREE.Vector3(x, 1.4, 0));
+    b.add('ink', ins.sign(o, 0.2, 0.2, BOARD), [x, 0.86, 0.1], [-0.2, 0, 0]);
+    return pivot(root, [x, h - 0.28, 0], (m) => suzu(m, 0.105, 0.3), mats);
+  });
+  add(root, b, mats);
+  return {
+    root, aims, foot: [half + 0.1, 0.14], top: h + 0.75, poke: (i) => { since[i] = 0; }, reset: () => { since.fill(99); },
+    update: (dt, _state, run) => { for (let i = 0; i < n; i++) { since[i] += dt; if (run > 0 && since[i] > 0.45 + i * 0.07) since[i] = 0; bells[i].rotation.x = swing(since[i]); } },
+  };
+}
+
+function buildRing(p: Extract<PuzzlePack, { kind: 'parts' }>, mats: PropMats): Machine {
+  const root = new THREE.Group(), b = new GeoBuilder(), n = p.options.length, R = 0.78, cy = 1.42, aims: THREE.Vector3[] = [];
+  b.box('stone', 1.5, 0.8, 0.8, [0, 0, 0], [0.02, 0.05, 0.03], 0.07); b.box('stone', 0.96, 0.24, 0.54, [0, 0.46, 0], [0, 0.05, 0.02], 0.04);
+  add(root, b, mats);
+  const ring = pivot(root, [0, cy, 0], (m) => {
+    m.add('bronze', new THREE.TorusGeometry(R, 0.055, 16, 90)); m.add('bronze', new THREE.TorusGeometry(R * 0.8, 0.018, 10, 80));
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; m.box('bronze', 0.02, i % 2 ? 0.05 : 0.09, 0.03, [Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9, 0], [0, 0, a - Math.PI / 2], 0.004); }
+    for (let i = 0; i < n; i++) { const a = Math.PI / 2 + (i - (n - 1) / 2) * -0.95; m.add('iron', new THREE.TorusGeometry(0.15, 0.022, 12, 34), [Math.cos(a) * R * 0.46, Math.sin(a) * R * 0.46, 0]); m.box('iron', 0.026, R * 0.62, 0.026, [Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, -0.02], [0, 0, a - Math.PI / 2], 0.004); }
+  }, mats);
+  const pieces = p.options.map((o, i) => {
+    const a = Math.PI / 2 + (i - (n - 1) / 2) * -0.95, at: V3 = [Math.cos(a) * R * 0.46, Math.sin(a) * R * 0.46, 0];
+    aims.push(new THREE.Vector3(at[0], cy + at[1], 0)); return pivot(ring, at, (m) => relicPiece(m, o), mats);
+  });
+  let lean = 0.2, spin = 0; const k = pieces.map(() => 0);
+  return {
+    root, aims, foot: [0.8, 0.42], top: 2.75, poke: () => { /* the piece grows into its socket from the state */ }, reset: () => { k.fill(0); lean = 0.2; spin = 0; },
+    update: (dt, state, run) => {
+      for (let i = 0; i < n; i++) { k[i] += ((state[i] ? 1 : 0) - k[i]) * Math.min(1, dt * 6); pieces[i].visible = k[i] > 0.01; pieces[i].scale.setScalar(k[i]); }
+      lean += ((run > 0 ? 0 : 0.2) - lean) * Math.min(1, dt * 3); spin += dt * run * run * 5;
+      ring.rotation.set(0, spin, lean);
+    },
+  };
+}
+
+function buildPull(mats: PropMats): Machine {
+  const root = new THREE.Group(), b = new GeoBuilder(); frame(b, 0.62, 2.5); add(root, b, mats);
+  const bell = pivot(root, [0, 2.22, 0], (m) => {
+    suzu(m, 0.17, 0.08);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; m.add(i === 0 ? 'cloth' : 'paper', new THREE.CylinderGeometry(0.02, 0.024, 1.15, 10), [Math.cos(a) * 0.02, -1.0, Math.sin(a) * 0.02 + 0.16]); }
+    m.add('cloth', new THREE.CylinderGeometry(0.05, 0.035, 0.12, 16), [0, -1.6, 0.16]);
+  }, mats);
+  let t = 99;
+  return { root, aims: [new THREE.Vector3(0, 1.3, 0.16)], foot: [0.72, 0.14], top: 3.2, poke: () => { t = 0; }, reset: () => { t = 99; }, update: (dt, _s, run) => { t += dt; if (run > 0 && t > 1.1) t = 0; bell.rotation.x = swing(t) * 0.5; } };
+}
+
+export function buildMachine(era: PackId, p: PuzzlePack, ins: Inscriptions, mats: PropMats): Machine {
+  if (p.kind === 'dials') return buildDials(p, packAt(eraSlot(era)).props.family === 'meiji', ins, mats);
+  if (p.kind === 'sequence') return buildBells(p, ins, mats);
+  if (p.kind === 'parts') return buildRing(p, mats);
+  return buildPull(mats);
+}

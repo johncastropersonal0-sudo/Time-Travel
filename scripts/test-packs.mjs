@@ -2,7 +2,7 @@
 /**
  * npm run test:packs
  * Checks every data pack without a browser: the built-in packs must open with nothing to repair, every reference in them (era, landmark,
- * stage, texture) must exist, every puzzle must be solvable from its clues, and broken packs must be repaired or refused, never crash.
+ * stage, texture) must exist, every puzzle must be solvable from its clues, the journey must play through, and broken packs must be repaired or refused, never crash.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -10,6 +10,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const load = (f) => vite.ssrLoadModule(`/src/packs/${f}.ts`);
 let n = 0; const bad = [];
+const quiet = (f) => { try { return f(); } catch (e) { bad.push(`threw: ${e.message}`); return {}; } };
 const ok = (cond, what) => { n++; if (!cond) bad.push(what); };
 
 try {
@@ -49,8 +50,27 @@ try {
   }
   const b = R.GATE_BUILD; ok(b.duration + b.spread + b.jitter <= 0.98, 'gateBuild: the last gate is not finished in time');
 
+  // ---- the journey played through by its rules (src/story/StageLogic.ts), once round and back to the start ----
+  const { StageLogic } = await vite.ssrLoadModule('/src/story/StageLogic.ts'), L = new StageLogic(J);
+  const steps = (z) => (z.kind === 'dials' ? z.answer.flatMap((a, i) => Array((a - z.start[i] + z.options.length) % z.options.length).fill(i)) : z.kind === 'sequence' ? z.answer : z.kind === 'parts' ? z.options.map((_, i) => i) : [0]);
+  for (const s of J.stages) {
+    ok(L.stage === s && !L.solved, `play: expected ${s.id}`);
+    const z = s.machine.puzzle;
+    s.clues.forEach((c, i) => {
+      ok(L.sealed && L.use(0) === 'sealed' && !L.solved, `${s.id}: the machine moves with ${i} of ${s.clues.length} clues`);
+      ok(L.nextClue === c && L.read(c.id) && !L.read(c.id), `${s.id}: clue ${c.id} is not found exactly once`);
+      const again = new StageLogic(J, L.save()); ok(again.stage === s && again.found.size === i + 1, `${s.id}: progress is not restored after clue ${i + 1}`);
+    });
+    ok(!L.read('no-such-clue') && L.use(-1) === 'nothing' && L.use(99) === 'nothing', `${s.id}: accepted a clue or part that does not exist`);
+    if (z.kind === 'sequence') { for (let i = 0; i < z.options.length; i++) if (i !== z.answer[0]) ok(L.use(i) === 'wrong' && !L.state.length, `${s.id}: bell ${i} is not a wrong start`); L.use(z.answer[0]); ok(L.use(z.answer[0]) === 'ring' && L.state.length === 1, `${s.id}: the first bell struck twice does not start over`); L.state = []; }
+    const todo = steps(z); todo.forEach((k, i) => { const r = L.use(k); ok((r === 'solved') === (i === todo.length - 1), `${s.id}: solved at step ${i + 1} of ${todo.length}`); });
+    ok(L.solved && L.use(0) === 'nothing' && new StageLogic(J, L.save()).stage.id === s.next, `${s.id}: a solved stage does not lead to ${s.next}`);
+    L.enter(L.nextIndex);
+  }
+  ok(L.index === 0 && L.sealed, 'play: the last stage does not lead back to the first');
+  for (const junk of ['', '{', '7', 'null', '{"journey":"other","stage":"stage-edo"}', '{"journey":"closed-circle","stage":"gone"}', '{"journey":"closed-circle","stage":"stage-edo","found":[3,"no-such-clue"]}']) ok(quiet(() => new StageLogic(J, junk)).found?.size === 0, `a damaged save is not handled: ${junk}`);
+
   // ---- broken input ----
-  const quiet = (f) => { try { return f(); } catch (e) { bad.push(`threw: ${e.message}`); return {}; } };
   for (const junk of [null, 7, 'x', [], {}, { id: '' }]) ok(quiet(() => V.validatePack(junk)).usable === false, `accepted ${JSON.stringify(junk)} as a pack`);
   const part = quiet(() => V.validatePack({ id: 'x', atmosphere: { sunIntensity: NaN, fogDensity: 9 }, gates: { keep: 'most' }, ambience: { motes: { kind: 'bees' } } }));
   ok(part.usable && part.issues.length > 20 && part.pack.atmosphere.sunIntensity === S.SAFE_DEFAULTS.atmosphere.sunIntensity && part.pack.atmosphere.fogDensity === 0.05 && part.pack.gates.keep === 'all' && part.pack.ambience.motes.kind === 'none', 'a partial pack is not repaired field by field');

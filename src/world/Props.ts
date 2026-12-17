@@ -55,7 +55,7 @@ export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => numb
       // lit windows tip over together with their lantern in the Reclaimed Future
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float aOff; varying float vOff; varying float vPh;\nuniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;\n${WX_TOPPLE_GLSL}`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${WX_TOPPLE_NORMAL}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPh = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;\nvOff = max(aOff, wxFut());   // windows go dark as the Reclaimed Future arrives\n${WX_TOPPLE_BEGIN}`);
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvPh = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;\n#else\nvPh = modelMatrix[3].x * 0.37 + modelMatrix[3].z * 0.61;\n#endif\nvOff = max(aOff, wxFut());   // windows go dark as the Reclaimed Future arrives\n${WX_TOPPLE_BEGIN}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vOff; varying float vPh;\n${FLICKER_GLSL}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - 0.93 * vOff) * wxFlicker(vPh);');
     };
     gm.needsUpdate = true;

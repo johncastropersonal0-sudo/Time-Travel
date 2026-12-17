@@ -28,10 +28,12 @@ import { HUD } from './ui/HUD';
 import { sharedUniforms } from './materials/Weathering';
 import { EraTransitionManager, LightingRig } from './era/Era';
 import { eraLabel } from './era/EraData';
-import { packAt } from './packs/registry';
+import { JOURNEY, packAt } from './packs/registry';
 import { YearTicker } from './ui/YearTicker';
 import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
+import { Journey } from './story/Journey';
+import { StageHUD } from './ui/StageHUD';
 
 declare global { interface Window { __READY__?: boolean } }
 
@@ -42,7 +44,8 @@ async function main(): Promise<void> {
   const loadEl = document.getElementById('loading'), loadMsg = document.getElementById('loadmsg'), loadBar = document.getElementById('loadbar');
   const setLoad = (pct: number, msg: string): void => { if (loadMsg) loadMsg.textContent = msg; if (loadBar) loadBar.style.width = `${pct}%`; };
   setLoad(8, 'Preparing renderer…');
-  const settings = new SettingsPanel({ onChange: (st, k) => onSetting(st, k), onWeather: (id) => setWeather(id) });
+  let journey: Journey | null = null;
+  const settings = new SettingsPanel({ onChange: (st, k) => onSetting(st, k), onWeather: (id) => setWeather(id), onRestart: () => journey?.restart() });
   // quality tier: ?quality=low|medium|high, else the settings panel's choice, else picked from GPU / device hints
   const requested = requestedTier(settings.state.quality), detected = detectTier(renderer.getContext());
   let tierName: TierName = requested === 'auto' ? detected.tier : requested;
@@ -192,6 +195,9 @@ async function main(): Promise<void> {
   const bilingual = () => hud.bilingual;
   const yearTicker = new YearTicker(bilingual);
   const interact = new Interactor(world, bilingual);
+  // the journey: stages, clues and machines from the journey pack; without a usable pack the mountain can still be walked
+  journey = JOURNEY && new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text)));
+  if (journey) { scene.add(journey.group); interact.story = journey; }
   const viewDir = new THREE.Vector3();
   const info = document.getElementById('info')!;
   controller.onLockChange = (l) => { info.style.display = l ? 'none' : 'block'; };
@@ -274,7 +280,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('test')) {
     (await import('./dev/testHook')).installTestHook({
       world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive,
-      onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
+      journey, onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
     });
   }
 
@@ -454,6 +460,7 @@ async function main(): Promise<void> {
     if (Math.hypot(world.pond.x - controller.pos.x, world.pond.z - controller.pos.z) < 40) best = world.landmarks[7];
     const label = era.active ? `⏳ ${eraLabel(era.era, false)} → ${eraLabel(era.target, false)}  ${(era.progress * 100).toFixed(0)}%` : eraLabel(era.era, hud.bilingual);
     camera.getWorldDirection(viewDir);
+    journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     const cur = packAt(era.era);
@@ -482,7 +489,7 @@ async function main(): Promise<void> {
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });
-  ambience.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
+  for (const g of [ambience.group, journey?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
   setLoad(92, 'Compiling shaders…');
@@ -501,6 +508,7 @@ async function main(): Promise<void> {
   warmed = true;
   renderer.setRenderTarget(null);
   applyTier(tierName, tierWhy);
+  journey?.begin();                            // the saved stage, or the first one
   setLoad(100, 'Ready');
   if (loadEl) { loadEl.style.opacity = '0'; setTimeout(() => loadEl.remove(), 600); }
   window.__READY__ = true;

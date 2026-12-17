@@ -152,6 +152,19 @@ export class AudioEngine {
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 5); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** the journey: a clue read, a drum turned, season bell `n` struck, a false note, a piece put back, a machine solved or still sealed */
+  cue(kind: 'read' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'sealed', n = 0): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.01, bell = (at: number, f: number, v: number, d: number): void => { this.tone(at, f, v, d); this.tone(at, f * 2.76, v * 0.4, d * 0.6); this.tone(at, f * 5.4, v * 0.16, d * 0.35); };
+    if (kind === 'read') { bell(t, 784, 0.07, 1.6); bell(t + 0.14, 1175, 0.05, 1.8); }
+    else if (kind === 'turn') { this.burst(t, 1500, 5, 'bandpass', 0.22, 0.05); this.burst(t + 0.09, 700, 3, 'bandpass', 0.2, 0.07); this.tone(t + 0.09, 190, 0.06, 0.1); }
+    else if (kind === 'ring') bell(t, [523, 587, 698, 880][n % 4], 0.12, 2.6);
+    else if (kind === 'wrong') { this.tone(t, 233, 0.09, 0.7); this.tone(t, 247, 0.09, 0.7); }
+    else if (kind === 'place') { this.burst(t, 420, 1.5, 'lowpass', 0.25, 0.12); bell(t + 0.05, 660, 0.06, 1.4); }
+    else if (kind === 'sealed') { this.burst(t, 260, 1, 'lowpass', 0.22, 0.14); this.burst(t + 0.16, 240, 1, 'lowpass', 0.16, 0.14); }
+    else [523, 659, 784, 1047].forEach((f, i) => bell(t + i * 0.13, f, 0.08, 2.8));
+  }
+
   dispose(): void {
     for (const s of this.sources) { try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
     for (const n of this.nodes) n.disconnect();

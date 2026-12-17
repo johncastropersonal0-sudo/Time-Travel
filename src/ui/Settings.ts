@@ -13,6 +13,8 @@ export interface SettingsState {
 export interface SettingsHooks {
   onChange: (s: SettingsState, key: keyof SettingsState) => void;
   onWeather: (id: WeatherId) => void;
+  /** start the journey over (the saved progress is replaced) */
+  onRestart: () => void;
 }
 const KEY = 'fushimi.settings';
 
@@ -59,7 +61,7 @@ ${sel('s-weather', 'Weather and light (V)', WEATHER_ORDER.map((w) => [w, `${WEAT
 <label class="row" for="s-vol"><span>Volume</span><input type="range" id="s-vol" min="0" max="1" step="0.05" value="${this.state.volume}"></label>
 ${chk('s-mute', 'Mute audio (M)', this.state.muted)}
 ${chk('s-motion', 'Reduce motion', this.state.reducedMotion, 'Fewer falling leaves and particles and no flashing time-travel effects.')}
-<button id="s-close" type="button">Close (Esc)</button></div>`;
+<button id="s-restart" type="button">Restart the journey · 旅をはじめから</button> <button id="s-close" type="button">Close (Esc)</button></div>`;
     document.body.appendChild(this.root);
     this.weatherSel = this.root.querySelector('#s-weather') as HTMLSelectElement;
     const q = <T extends HTMLElement>(id: string): T => this.root.querySelector(id) as T;
@@ -74,6 +76,7 @@ ${chk('s-motion', 'Reduce motion', this.state.reducedMotion, 'Fewer falling leav
     bind('#s-mute', 'muted', (e) => e.checked);
     bind('#s-motion', 'reducedMotion', (e) => e.checked);
     this.weatherSel.addEventListener('change', () => this.hooks.onWeather(this.weatherSel.value as WeatherId));
+    q('#s-restart').addEventListener('click', () => { this.hooks.onRestart(); this.close(); });
     q('#s-close').addEventListener('click', () => this.close());
     this.root.addEventListener('mousedown', (e) => { if (e.target === this.root) this.close(); });
     // keep the game's key handlers (WASD, E, M ...) from firing while a control has focus; Escape / O close the panel

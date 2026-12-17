@@ -13,6 +13,7 @@ import type { EraTransitionManager, LightingRig } from '../era/Era';
 import type { AudioEngine } from '../audio/Audio';
 import type { SettingsPanel, SettingsState } from '../ui/Settings';
 import type { HUD } from '../ui/HUD';
+import type { Journey } from '../story/Journey';
 import type { FinishPass } from '../post/FinishPass';
 import type { makeWaterSSR } from '../post/WaterSSR';
 import { VARIANTS } from '../world/GateRuins';
@@ -26,6 +27,7 @@ type ShadowPreset = 'minimal' | 'low' | 'medium' | 'high';
 export interface TestContext {
   world: World; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controller: Controller; era: EraTransitionManager; wildlife: Wildlife; koi: KoiSchool; garden: Garden;
   audio: AudioEngine; weather: Weather; rig: LightingRig; settings: SettingsPanel; sun: THREE.DirectionalLight; finish: FinishPass; renderer: THREE.WebGLRenderer; hud: HUD;
+  journey: Journey | null;
   water: Garden['water']; ssr: ReturnType<typeof makeWaterSSR>; adaptive: AdaptiveQuality;
   onSetting: (s: SettingsState, k: keyof SettingsState) => void; applyShadowPreset: (n: ShadowPreset) => void; setAO: (on: boolean) => void;
   live: () => { tierName: TierName; tierWhy: string; shadowRenders: number; shadowFrames: number }; resetReflection: () => void;
@@ -66,6 +68,11 @@ export interface TestHook {
   travel: (dir: 1 | -1) => boolean;
   travelTo: (era: 'modern' | 'edo' | 'meiji' | 'future' | number) => boolean;
   gates: () => { drawn: number; expected: number[] };
+  /** current stage, its clues, machine parts and progress */
+  story: () => ReturnType<Journey['probe']> | null;
+  stands: () => ReturnType<Journey['stands']>;
+  /** which of the stage props (and the koi garden) can be walked to from the entrance in an era, by the player's own movement rules */
+  reach: (era: number) => { id: string; d: number }[];
   eraState: () => { era: number; target: number; active: boolean; state: string; packState: string; progress: number; mix: number };
   jump: () => void;
   advance: (seconds: number) => void;
@@ -78,7 +85,7 @@ export interface TestHook {
 declare global { interface Window { __DEBUG_CAMERA__?: TestHook } }
 
 export function installTestHook(ctx: TestContext): void {
-  const { world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive, onSetting, applyShadowPreset, setAO, live, resetReflection } = ctx;
+  const { world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive, journey, onSetting, applyShadowPreset, setAO, live, resetReflection } = ctx;
   const teleport = (t: string | number): void => { const l = typeof t === 'number' ? world.landmarks[t - 1] : world.landmarks.find((x) => x.id === t); if (l) controller.place(l.x, l.z, l.yaw); };
   const eraIdx = (e: 'modern' | 'edo' | 'meiji' | 'future' | number): EraId => (typeof e === 'number' ? e : ({ modern: 0, edo: 1, meiji: 2, future: 3 } as const)[e]) as EraId;
   window.__DEBUG_CAMERA__ = {
@@ -153,6 +160,29 @@ export function installTestHook(ctx: TestContext): void {
     packState: (id) => packLoadState(id as PackId),
     travel: (dir) => era.travelTo(((era.era + dir + 4) % 4) as EraId, camera.position),
     travelTo: (e) => era.travelTo(eraIdx(e), camera.position),
+    story: () => journey?.probe() ?? null,
+    stands: () => journey?.stands() ?? [],
+    reach: (e) => {
+      const was = world.future, P = world.path, C = world.colliders, G = 0.4, e0 = world.landmarks[0], seen = new Map<number, number>(), q: number[] = [];
+      world.setFuture(e === 3); C.setEra(e);
+      const goals = [...(journey?.stands() ?? []).filter((s) => s.era === e), { id: 'koi', era: e, at: [garden.pondCenter.x, garden.pondCenter.y, garden.pondCenter.z] }].map((s) => ({ id: s.id, x: s.at[0], z: s.at[2], d: 1e9 }));
+      const key = (i: number, j: number): number => (i + 8192) * 16384 + (j + 8192), lim = world.maxStep();
+      const start = [Math.round(e0.x / G), Math.round(e0.z / G)]; seen.set(key(start[0], start[1]), world.walkAt(e0.x, e0.z)); q.push(start[0], start[1]);
+      for (let h = 0; h < q.length; h += 2) {
+        const i = q[h], j = q[h + 1], y0 = seen.get(key(i, j))!;
+        for (const g of goals) { const d = Math.hypot(i * G - g.x, j * G - g.z); if (d < g.d) g.d = d; }
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = key(i + di, j + dj); if (seen.has(k)) continue;
+          let y = y0, ok = true;
+          for (let n = 1; n <= 4 && ok; n++) { const x = (i + (di * n) / 4) * G, z = (j + (dj * n) / 4) * G, w = world.walkAt(x, z); ok = !C.hit(x, z, 0.28, y) && w - y <= lim; y = w; }
+          if (!ok) continue;
+          const x = (i + di) * G, z = (j + dj) * G; if (P.nearest(x, z).d > 12 && Math.hypot(x - garden.pondCenter.x, z - garden.pondCenter.z) > 58) continue;
+          seen.set(k, y); q.push(i + di, j + dj);
+        }
+      }
+      world.setFuture(was); C.setEra(era.era);
+      return goals.map((g) => ({ id: g.id, d: +g.d.toFixed(2) }));
+    },
     gates: () => ({ drawn: world.torii.drawn, expected: [0, 1, 2, 3].map((e) => world.torii.fx.count(e)) }),
     eraState: () => ({ era: era.era, target: era.target, active: era.active, state: era.state, packState: era.packState, progress: era.progress, mix: sharedUniforms.uEraMix.value }),
     jump: () => controller.jump(),
