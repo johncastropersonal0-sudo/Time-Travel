@@ -40,6 +40,8 @@ export interface TestHook {
   flyProbe: () => { meshes: string[]; centers: number[][]; now: number[][]; amt: number };
   nearTrees: (x: number, z: number, n?: number) => { x: number; y: number; z: number; d: number }[];
   show: (name: string, on: boolean) => number;
+  /** where the first visible object of that name is now */
+  where: (name: string) => number[] | null;
   shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
   quality: (name?: TierName | 'auto') => { tier: TierName; scale: number; why: string };
   shadowStats: () => { renders: number; frames: number };
@@ -88,6 +90,7 @@ export function installTestHook(ctx: TestContext): void {
     pinFlies: (x, y, z, on = true) => wildlife.pin(x, y, z, on),
     nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
     show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { o.visible = on; n++; } }); return n; },
+    where: (name) => { let at: number[] | null = null; scene.traverseVisible((o) => { if (!at && o.name === name) at = o.getWorldPosition(new THREE.Vector3()).toArray(); }); return at; },
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: live().tierName, scale: adaptive.scale, why: live().tierWhy }; },
     weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },

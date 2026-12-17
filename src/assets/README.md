@@ -69,7 +69,7 @@ The skylines are dark silhouettes meant to be tinted and fogged in the game:
 | `src/data/gates.json` | `GateRuins.ts` | all 13 variants, seeds, animation timing |
 | `src/data/kitsune.json` | `Kitsune.ts`, `Materials.ts` | body variation, tail grooves, bib, ruin chips/cracks |
 | `src/data/buildings.json` | `main.ts` (`defaults.transition.fadeSeconds` only) | hall layout and per-era props are coded in `Interiors.ts`; the rest of the file is a description, not read |
-| `src/config/overgrowth.js` | `Props.ts` (lantern damage), `TreeGrowth.ts` (`vines.onTrees`), `Pollen.ts` (pollen) | most other keys are not read |
+| `src/config/overgrowth.js` | `Props.ts` (lantern damage), `TreeGrowth.ts` (`vines.onTrees`), `Motes.ts` (pollen) | most other keys are not read |
 | `src/config/shadows.js` | `main.ts` (presets, near/far, per-era radius, cloud/dapple), `ContactBlobs.ts` (blob sizes) | `casters` flags and `interior.*` are not read |
 | `skyline_<era>_<far|near>.png` | `Backdrop.ts` | |
 | `contact_blob*.png` | `ContactBlobs.ts` | |

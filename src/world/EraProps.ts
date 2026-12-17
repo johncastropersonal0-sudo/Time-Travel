@@ -5,6 +5,7 @@ import { smooth, mulberry32 } from '../core/noise';
 import type { Mats } from '../materials/Materials';
 import { ERA_STONE } from '../materials/Materials';
 import { patchEraOnly, patchWeathering } from '../materials/Weathering';
+import { patchFlicker, patchSway, pivots } from '../materials/Flame';
 import type { World } from './World';
 import { eraBits } from '../packs/registry';
 
@@ -42,7 +43,7 @@ const FONT_EN = '"Helvetica Neue",Arial,sans-serif';
 interface Spot { x: number; y: number; z: number; yaw: number; s: number; lat: number }
 
 /** Era-specific layers over the one persistent world: rails, lamps, signs, skyline. */
-export function buildEraProps(world: World, mats: Mats, rand: () => number): { group: THREE.Group; props: EraProp[]; lampSpots: { x: number; y: number; z: number }[]; glow: { modern: THREE.MeshStandardMaterial; edo: THREE.MeshStandardMaterial; meiji: THREE.MeshStandardMaterial } } {
+export function buildEraProps(world: World, mats: Mats, rand: () => number): { group: THREE.Group; props: EraProp[]; valley: ValleySites; lampSpots: { x: number; y: number; z: number }[] } {
   const P = world.path, group = new THREE.Group(), props: EraProp[] = [];
   const add = (obj: THREE.Object3D, mask: number) => { group.add(obj); props.push({ obj, mask }); };
   const seg = (n: string) => P.segs.find((x) => x.name === n)!;
@@ -53,10 +54,13 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
   const steelDark = std({ color: 0x30353a, metalness: 0.8, roughness: 0.45 }, M);
   const glowModern = std({ color: 0x101214, emissive: 0xdfeaff, emissiveIntensity: 1.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.2 }, LAMP_M);
   const cedar = std({ color: 0x8b7556, roughness: 1, normalMap: mats.wood.normalMap, normalScale: new THREE.Vector2(0.8, 0.8) }, ED);
-  const edoBlack = std({ color: 0x15110e, roughness: 0.5 }, ED);
   const paperGlow = std({ color: 0xf1e2c0, emissive: 0xffc77a, emissiveIntensity: 0.8, roughness: 0.75, sheen: 0.6, sheenColor: new THREE.Color(0xffe2b0), side: THREE.DoubleSide }, ED);
   const iron = std({ color: 0x2b2927, metalness: 0.75, roughness: 0.52 }, ME);
   const glowGas = std({ color: 0x1b1608, emissive: 0xffe29a, emissiveIntensity: 1.2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15 }, ME);
+
+  for (const m of [glowModern, paperGlow, glowGas]) patchFlicker(m);
+  const edoCap = std({ color: 0x15110e, roughness: 0.5 }, ED);
+  patchSway(paperGlow, 'pivot'); patchSway(edoCap, 'pivot');            // the paper lanterns swing on their hooks
 
   // ---------------- handrails ----------------
   const rails = { steel: new GeoBuilder(), wood: new GeoBuilder(), iron: new GeoBuilder() };
@@ -105,7 +109,7 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
   }
   for (const name of ['honden-rise', 'approach']) { const sg = seg(name); for (let s = sg.s0 + 6; s < sg.s1 - 3; s += 16) spot(s, sg.width / 2 + 0.9); }
   for (const name of ['senbon', 'mid-stairs', 'upper-stairs']) { const sg = seg(name); let k = 0; for (let s = sg.s0 + 10; s < sg.s1 - 4; s += 26) spot(s, (k++ % 2 ? -1 : 1) * (sg.width / 2 + 0.9)); }
-  const mod = new GeoBuilder(), edo = new GeoBuilder(), edoLan = new GeoBuilder(), mei = new GeoBuilder(), meiGl = new GeoBuilder(), modGl = new GeoBuilder();
+  const mod = new GeoBuilder(), edo = new GeoBuilder(), edoLan = new GeoBuilder(), edoCaps = new GeoBuilder(), hooks: THREE.Vector3[] = [], mei = new GeoBuilder(), meiGl = new GeoBuilder(), modGl = new GeoBuilder();
   for (const sp of spots) {
     const at = (b: GeoBuilder, k: string, g: THREE.BufferGeometry, dx: number, dy: number, dz: number, rot: [number, number, number] = [0, 0, 0]) => {
       const c = Math.cos(sp.yaw), sn = Math.sin(sp.yaw);
@@ -119,8 +123,9 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
     at(edo, 'm', new THREE.BoxGeometry(0.11, 2.7, 0.11), 0, 1.35, 0);
     at(edo, 'm', new THREE.BoxGeometry(0.07, 0.07, 0.75), 0, 2.55, 0.34);
     at(edoLan, 'm', lathe([[0, 0], [0.1, 0], [0.16, 0.05], [0.22, 0.2], [0.24, 0.32], [0.22, 0.44], [0.16, 0.59], [0.1, 0.64], [0, 0.64]], 32), 0, 1.85, 0.62);
-    at(edo, 'b', new THREE.CylinderGeometry(0.12, 0.12, 0.05, 28), 0, 2.5, 0.62);
-    at(edo, 'b', new THREE.CylinderGeometry(0.1, 0.1, 0.04, 28), 0, 1.83, 0.62);
+    at(edoCaps, 'm', new THREE.CylinderGeometry(0.12, 0.12, 0.05, 28), 0, 2.5, 0.62);
+    at(edoCaps, 'm', new THREE.CylinderGeometry(0.1, 0.1, 0.04, 28), 0, 1.83, 0.62);
+    hooks.push(v3(sp.x + 0.62 * Math.sin(sp.yaw), sp.y + 2.55, sp.z + 0.62 * Math.cos(sp.yaw)));
     // Meiji: wrought-iron post, scrolled arm, glass-and-iron gas lantern
     at(mei, 'm', new THREE.CylinderGeometry(0.04, 0.075, 3.0, 28), 0, 1.5, 0);
     at(mei, 'm', new THREE.CylinderGeometry(0.1, 0.1, 0.12, 28), 0, 0.12, 0);
@@ -174,7 +179,7 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
     }
     add(mesh(rb.merge('m')!, rustM), FUT); add(mesh(gb.merge('m')!, glassM, false), FUT);
   }
-  add(mesh(edo.merge('m')!, cedar), ED); add(mesh(edo.merge('b')!, edoBlack), ED); add(mesh(edoLan.merge('m')!, paperGlow, false), ED);
+  add(mesh(edo.merge('m')!, cedar), ED); add(mesh(pivots(edoCaps.merge('m')!, hooks), edoCap), ED); add(mesh(pivots(edoLan.merge('m')!, hooks), paperGlow, false), ED);
   add(mesh(mei.merge('m')!, iron), ME); add(mesh(meiGl.merge('m')!, glowGas, false), ME);
 
   // ---------------- signs & monuments ----------------
@@ -242,45 +247,55 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
   void kfr;
 
   // ---------------- valley: ground, far ridge, per-era skyline ----------------
-  buildValley(world, add, rand);
-  return { group, props, lampSpots: spotsOut, glow: { modern: glowModern, edo: paperGlow, meiji: glowGas } };
+  const valley = buildValley(world, add, rand);
+  return { group, props, valley, lampSpots: spotsOut };
 }
 
 // ====================== distant valley ======================
 const HAZE = new THREE.Color(0xb6c1cb);
+/** floor level of the valley */
+export const VALLEY_Y = -13.8;
+/** colour of the unlit skyline meshes: white by day, deep blue after dark (src/world/ValleyLife.ts) */
+export const SKYLINE_TINT = new THREE.Color(1, 1, 1);
 
-function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void, rand: () => number): void {
+/** places in the valley that come alive (src/world/ValleyLife.ts): flat [x, y, z, width, height] per window front, [x, y, z] per chimney mouth or hearth */
+export interface ValleySites { fronts: Record<'city' | 'rural' | 'rail', number[]>; hearths: number[]; chimneys: number[]; beacon: THREE.Vector3 }
+
+/** one hazed, vertex-coloured piece of skyline */
+export function valleyPart(parts: THREE.BufferGeometry[], g: THREE.BufferGeometry, x: number, y: number, z: number, col: number, rotY = 0, sx = 1, sy = 1, sz = 1, shade = 1): void {
+  const geo = (g.index ? g.toNonIndexed() : g.clone());
+  for (const k of Object.keys(geo.attributes)) if (k !== 'position') geo.deleteAttribute(k);
+  geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY, 0)), new THREE.Vector3(sx, sy, sz)));
+  const p = geo.attributes.position, c = new Float32Array(p.count * 3), base = new THREE.Color(col), cc = new THREE.Color();
+  const hazeT = 0.28 + 0.62 * smooth(500, 2800, Math.hypot(x, z));
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getY(i) + 14) / 70;
+    cc.copy(base).multiplyScalar(shade * (0.72 + 0.28 * Math.min(1, h))).lerp(HAZE, hazeT);
+    c.set([cc.r, cc.g, cc.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  parts.push(geo);
+  g.dispose();
+}
+export function valleyMesh(parts: THREE.BufferGeometry[], mask: number, name: string): THREE.Mesh {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  m.color = SKYLINE_TINT;
+  patchEraOnly(m, mask);
+  const o = new THREE.Mesh(mergeGeometries(parts, false)!, m); o.name = name; o.frustumCulled = false; o.renderOrder = -1;
+  return o;
+}
+
+function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void, rand: () => number): ValleySites {
+  const sites: ValleySites = { fronts: { city: [], rural: [], rail: [] }, hearths: [], chimneys: [], beacon: new THREE.Vector3(240, VALLEY_Y + 9 + 136, 720) };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6c7656, roughness: 1 }));
   ground.position.set(0, -14, -300); ground.receiveShadow = false; ground.name = 'valley-floor';
   patchEraOnly(ground.material, VAL_OLD);                          // the 2126 terrain has its own ground out to the hills; this plane used to show through its hollows
   add(ground, VAL_OLD);
 
-  const part = (parts: THREE.BufferGeometry[], g: THREE.BufferGeometry, x: number, y: number, z: number, col: number, rotY = 0, sx = 1, sy = 1, sz = 1, shade = 1): void => {
-    const geo = (g.index ? g.toNonIndexed() : g.clone());
-    for (const k of Object.keys(geo.attributes)) if (k !== 'position') geo.deleteAttribute(k);
-    geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY, 0)), new THREE.Vector3(sx, sy, sz)));
-    const p = geo.attributes.position, c = new Float32Array(p.count * 3), base = new THREE.Color(col), cc = new THREE.Color();
-    const dist = Math.hypot(x - 0, z - 0);
-    const hazeT = 0.28 + 0.62 * smooth(500, 2800, dist);
-    for (let i = 0; i < p.count; i++) {
-      const h = (p.getY(i) + 14) / 70;
-      cc.copy(base).multiplyScalar(shade * (0.72 + 0.28 * Math.min(1, h))).lerp(HAZE, hazeT);
-      c.set([cc.r, cc.g, cc.b], i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    parts.push(geo);
-    g.dispose();
-  };
-  const finish = (parts: THREE.BufferGeometry[], mask: number, name: string): void => {
-    const g = mergeGeometries(parts, false)!;
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-    patchEraOnly(m, mask);
-    const o = new THREE.Mesh(g, m); o.name = name; o.frustumCulled = false; o.renderOrder = -1;
-    add(o, mask);
-  };
+  const part = valleyPart, finish = (parts: THREE.BufferGeometry[], mask: number, name: string): void => add(valleyMesh(parts, mask, name), mask);
   const box = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const hip = (r: number, h: number) => new THREE.ConeGeometry(r, h, 4).rotateY(Math.PI / 4).translate(0, h / 2, 0);
-  const Y0 = -13.8;
+  const Y0 = VALLEY_Y;
 
   // --- common: Higashiyama-like ridge + Tō-ji style five-storey pagoda (every era but the ruined future) ---
   const common: THREE.BufferGeometry[] = [];
@@ -303,6 +318,7 @@ function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void,
     const x = -1100 + rand() * 2100, z = 380 + rand() * 1500;
     const w = 14 + rand() * 40, d = 14 + rand() * 40, h = 14 + Math.pow(rand(), 2.4) * 85;
     part(mod, box(), x, Y0, z, [0xc3c8cc, 0xa9b1b8, 0xd2cfc8, 0x9aa3ab][i & 3], 0, w, h, d, 1);
+    sites.fronts.city.push(x, Y0, z - d / 2, w, h);
   }
   part(mod, box(), 120, Y0, 640, 0xcfd3d6, 0, 190, 42, 60, 1);                               // Kyoto Station-scale block
   part(mod, new THREE.CylinderGeometry(3.4, 5.2, 100, 10).translate(0, 50, 0), 240, Y0 + 9, 720, 0xf2f3f4, 0, 1, 1, 1, 1);
@@ -319,6 +335,7 @@ function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void,
       const w = 7 + rand() * 8, d = 6 + rand() * 6;
       part(edo, box(), x, Y0, z, 0x6a5a45, rand() * 3, w, 3.4, d, 1);
       part(edo, hip(Math.max(w, d) * 0.78, 4.4), x, Y0 + 3.4, z, 0x8b7a4a, rand() * 3, 1, 1, 1, 1);
+      sites.fronts.rural.push(x, Y0, z - Math.max(w, d) * 0.72, w * 0.6, 3); sites.hearths.push(x, Y0 + 6.5, z);
     } else part(edo, new THREE.ConeGeometry(4 + rand() * 4, 12 + rand() * 12, 7).translate(0, 8, 0), x, Y0, z, 0x3f5a35, 0, 1, 1, 1, 1);
   }
   for (let i = 0; i < 160; i++) {
@@ -333,14 +350,18 @@ function buildValley(_world: World, add: (o: THREE.Object3D, m: number) => void,
   for (let i = 0; i < 620; i++) {
     const x = -1000 + rand() * 1900, z = 400 + rand() * 1300, w = 8 + rand() * 10, d = 8 + rand() * 12;
     part(mei, box(), x, Y0, z, [0x5d5044, 0x6a5b4a, 0x4f463d][i % 3], 0, w, 5 + rand() * 5, d, 1);
+    sites.fronts.rail.push(x, Y0, z - d / 2, w, 5);
     part(mei, hip(Math.max(w, d) * 0.8, 3), x, Y0 + 7, z, 0x34302d, 0, 1, 1, 1, 1);
   }
   for (let i = 0; i < 16; i++) {
     const x = -700 + rand() * 1400, z = 520 + rand() * 900;
-    part(mei, new THREE.CylinderGeometry(1.5, 2.2, 36 + rand() * 18, 8).translate(0, 22, 0), x, Y0, z, 0x8a4a38, 0, 1, 1, 1, 1);
+    const h = 36 + rand() * 18;
+    part(mei, new THREE.CylinderGeometry(1.5, 2.2, h, 8).translate(0, 22, 0), x, Y0, z, 0x8a4a38, 0, 1, 1, 1, 1);
+    sites.chimneys.push(x, Y0 + 22 + h / 2, z);
     part(mei, box(), x + 30, Y0, z + 8, 0x93503c, 0, 44, 15, 24, 1);
   }
   part(mei, box(), 0, Y0 + 0.2, 520, 0x4a4a48, 0, 2600, 3.2, 9, 1);        // rail-era embankment
   part(mei, box(), 140, Y0, 560, 0x9a5a44, 0, 60, 18, 28, 1);              // brick station hall
   finish(mei, VAL_RAIL, 'sky-meiji');
+  return sites;
 }

@@ -3,6 +3,7 @@ import { GeoBuilder, hexLathe, lathe, taperedTube, type V3 } from '../core/Geo';
 import type { Mats } from '../materials/Materials';
 import { buildKitsuneMeshes } from './Kitsune';
 import { sharedUniforms, patchWeathering, WX_TOPPLE_BEGIN, WX_TOPPLE_GLSL, WX_TOPPLE_NORMAL } from '../materials/Weathering';
+import { FLICKER_GLSL, flameUniforms } from '../materials/Flame';
 import { ERA_WOOD } from '../materials/Materials';
 import type { LanternModel } from './LanternModel';
 import { overgrowth as OG } from '../config/overgrowth.js';
@@ -50,12 +51,12 @@ export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => numb
     gm.userData.flame = true;
     gm.customProgramCacheKey = () => 'glow-flame';
     gm.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB });
+      Object.assign(sh.uniforms, { uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB, uFlame: flameUniforms.uFlame });
       // lit windows tip over together with their lantern in the Reclaimed Future
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float aOff; varying float vOff;\nuniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;\n${WX_TOPPLE_GLSL}`)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float aOff; varying float vOff; varying float vPh;\nuniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;\n${WX_TOPPLE_GLSL}`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${WX_TOPPLE_NORMAL}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOff = max(aOff, wxFut());   // windows go dark as the Reclaimed Future arrives\n${WX_TOPPLE_BEGIN}`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOff;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - 0.93 * vOff;');
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPh = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;\nvOff = max(aOff, wxFut());   // windows go dark as the Reclaimed Future arrives\n${WX_TOPPLE_BEGIN}`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vOff; varying float vPh;\n${FLICKER_GLSL}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - 0.93 * vOff) * wxFlicker(vPh);');
     };
     gm.needsUpdate = true;
   }

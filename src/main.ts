@@ -1,6 +1,7 @@
 import './materials/LightCulling';
 import { shadows as SH, shadowPresets } from './config/shadows.js';
-import { Pollen } from './world/Pollen';
+import { Ambience } from './world/Ambience';
+import { flamePhase, flicker } from './materials/Flame';
 import { TIERS, ORDER, requestedTier, detectTier, AdaptiveQuality, type TierName } from './core/Quality';
 import { Weather, type WeatherId } from './world/Weather';
 import { KoiSchool } from './world/Koi';
@@ -25,7 +26,6 @@ import { World, BOUNDS, type Landmark } from './world/World';
 import { Controller } from './player/Controller';
 import { HUD } from './ui/HUD';
 import { sharedUniforms } from './materials/Weathering';
-import { LeafFall } from './world/LeafFall';
 import { EraTransitionManager, LightingRig } from './era/Era';
 import { eraLabel } from './era/EraData';
 import { packAt } from './packs/registry';
@@ -129,8 +129,6 @@ async function main(): Promise<void> {
   setLoad(70, 'Planting forest and wildlife…');
   scene.add(world.group);
   sharedUniforms.uDecay.value.set(packAt(0).decay, packAt(1).decay, packAt(2).decay, packAt(3).decay);
-  const pollen = new Pollen();
-  scene.add(pollen.points);
   const backdrop = new Backdrop();
   scene.add(backdrop.group);
   const fx = new ImpactFX();
@@ -138,8 +136,9 @@ async function main(): Promise<void> {
   world.ruins.onImpact = (x, y, z, s) => fx.burst(x, y, z, s);
   world.interiors.onImpact = (x, y, z, s) => fx.burst(x, y, z, s);
   world.torii.fx.onDust = (x, y, z, s) => fx.burst(x, y, z, s);
-  const leafFall = new LeafFall(world.mats.leafTex);
-  scene.add(leafFall.mesh);
+  // what moves by itself in each era: leaves, specks, valley smoke, trains and lights, lamp flicker (`ambience` in the packs)
+  const ambience = new Ambience(world.valley, world.mats.leafTex, (scene.fog as THREE.FogExp2).color);
+  scene.add(ambience.group);
   // ---- weather (V), garden water + koi, planar reflection, wildlife, audio ----
   const weather = new Weather();
   scene.add(weather.streaks.mesh);
@@ -172,6 +171,7 @@ async function main(): Promise<void> {
   const lights = Array.from({ length: 4 }, () => new THREE.PointLight(0xffa85c, 5, 14, 2));
   lights.forEach((l) => scene.add(l));
   let lightAcc = 1;
+  const lightPhase = new Float32Array(4);
   const bestD = new Float32Array(4), bestI = new Int16Array(4);
   const lightSources = [...world.lanterns, ...world.lamps];
 
@@ -242,8 +242,8 @@ async function main(): Promise<void> {
     const n = aoOn ? 0 : tier.msaa;
     for (const t of [composer.renderTarget1, composer.renderTarget2]) { if (t.samples !== n) { t.samples = n; t.dispose(); } }
   };
-  // reduced motion (settings panel / prefers-reduced-motion): far fewer falling leaves and pollen specks
-  const applyMotion = (): void => { const k = tier.particles * (settings.state.reducedMotion ? 0.3 : 1); leafFall.setScale(k); pollen.setScale(k); };
+  // reduced motion (settings panel / prefers-reduced-motion): far fewer falling leaves and specks in the air
+  const applyMotion = (): void => ambience.setScale(tier.particles, settings.state.reducedMotion);
   let detail: StaticDetail | null = null;      // built once the world is complete
   let warmed = false;                          // nothing is skipped until everything has been drawn once
   let reflAuto = true;      // false after the auto-fallback to the environment map (frame time over 20 ms near the pond)
@@ -332,9 +332,10 @@ async function main(): Promise<void> {
       }
       for (let i = 0; i < 4; i++) {
         const l = lights[i];
-        if (bestI[i] >= 0 && bestD[i] < 45 * 45) l.position.copy(lightSources[bestI[i]]); else l.position.set(0, -1e4, 0);   // parked out of range: hiding it would change the light count and recompile every material mid-walk
+        if (bestI[i] >= 0 && bestD[i] < 45 * 45) { const at = lightSources[bestI[i]]; l.position.copy(at); lightPhase[i] = flamePhase(at.x, at.z); } else l.position.set(0, -1e4, 0);   // parked out of range: hiding it would change the light count and recompile every material mid-walk
       }
     }
+    for (let i = 0; i < 4; i++) lights[i].intensity = rig.lampLevel * flicker(lightPhase[i]);
     if (Math.abs(rig.sunElev - curElev) > 0.01 || Math.abs(rig.skyElev - curSky) > 0.01) { // era pack + weather set the sun / sky elevation
       curElev = rig.sunElev; curSky = rig.skyElev;
       sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - curElev), THREE.MathUtils.degToRad(158));
@@ -360,15 +361,13 @@ async function main(): Promise<void> {
       sun.shadow.radius = preset.radius * (soft / 3) * Math.min(2, weather.soft);
       sharedUniforms.uCloud.value = pe.future.cloudShadows ? f : 0;
       sharedUniforms.uDapple.value = preset.canopyShadows ? f * pe.future.canopyStrength : 0;
-      pollen.setAmount(f); pollen.update(camera.position);
     }
     sky.position.copy(camera.position);
     backdrop.update(camera.position, era.era, era.target, era.progress, (scene.fog as THREE.FogExp2).color);
-    leafFall.update(camera.position);
     weather.streaks.follow(camera.position);
-    const pondD = camera.position.distanceTo(garden.pondCenter);
+    const pondD = camera.position.distanceTo(garden.pondCenter), night = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.05, 0.3);
+    ambience.update(dt, era, camera.position, weather.id === 'rain' ? 0 : night, renderer.domElement.height);
     {
-      const night = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.05, 0.3);
       wildlife.setAmounts(weather.birds, weather.flies * (1 - night));
       koi.update(dt, pondD);
       const cp = controller.pos, mv = Math.hypot(cp.x - lastX, cp.z - lastZ); lastX = cp.x; lastZ = cp.z;
@@ -473,16 +472,17 @@ async function main(): Promise<void> {
   // the sculpted koi replace the built-in fish (kept if the files are missing)
   try { await koi.loadModel(import.meta.env.BASE_URL + 'models/koi/'); } catch (err) { console.info('koi model not loaded, using the built-in fish:', err); }
   shareSceneVertices(scene);
-  const still = (o: THREE.Object3D | null): boolean => { for (; o; o = o.parent) if (o === koi.group || o === wildlife.group || o === leafFall.mesh || o === water.mesh || o.name === 'ruined-city') return false; return true; };
+  const still = (o: THREE.Object3D | null): boolean => { for (; o; o = o.parent) if (o === koi.group || o === wildlife.group || o === ambience.group || o === water.mesh || o.name === 'ruined-city') return false; return true; };
   detail = new StaticDetail([world.group, garden.group], (x, z) => world.terrainAt(x, z), BOUNDS, (m) => !still(m) || !!(m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1);
   // objects that appear in the pond's planar reflection (reflection layer 1): everything solid except ground cover, the water itself, fish and wildlife
   scene.traverse((o) => {
     const m = o as THREE.InstancedMesh;
     if (m.name === 'moss-lawn' || m.name === 'pond-pebbles' || m.name === 'karesansui') return;   // flat on the ground behind the curb: never visible in the water
-    if (!m.isMesh || m === water.mesh || o.parent === koi.group || m === leafFall.mesh || o.parent === wildlife.group || o.parent?.name === 'ruined-city') return;
+    if (!m.isMesh || m === water.mesh || o.parent === koi.group || o.parent === wildlife.group || o.parent?.name === 'ruined-city') return;
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });
+  ambience.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
   setLoad(92, 'Compiling shaders…');

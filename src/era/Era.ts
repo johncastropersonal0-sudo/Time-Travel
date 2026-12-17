@@ -25,6 +25,8 @@ export class LightingRig {
   private ca = new THREE.Color(); private cb = new THREE.Color();
   /** current interpolated sun elevation (degrees) and wind strength; main.ts reads these every frame */
   sunElev = 17; wind = 0.6;
+  /** brightness of the pooled lamp lights before their flicker (main.ts) */
+  lampLevel = 5;
   /** sun elevation used for the SKY dome only (can go below the horizon at twilight while the light itself stays above it) */
   skyElev = 17;
   /** weather modifiers (src/world/Weather.ts) layered on top of the era pack; main.ts calls `reapply()` while they ease */
@@ -63,7 +65,8 @@ export class LightingRig {
     this.skyU.rayleigh.value = L(A.skyRayleigh, B.skyRayleigh, t) * (this.weather.sunMul < 0.15 ? 2.2 : 1);
     this.wind = L(A.windSway, B.windSway, t);
     this.col(this.ca, A.lampColor, B.lampColor, t);
-    for (const l of this.lamps) { l.color.copy(this.ca); l.intensity = L(A.lampIntensity, B.lampIntensity, t) * W.lampMul; }
+    for (const l of this.lamps) l.color.copy(this.ca);
+    this.lampLevel = L(A.lampIntensity, B.lampIntensity, t) * W.lampMul;
     this.col(this.glow.emissive, A.glowColor, B.glowColor, t);
   }
 }
@@ -107,6 +110,8 @@ export class EraTransitionManager {
 
   /** true while a transition (or the on-demand pack open that precedes it) is running */
   get active(): boolean { return this.state === 'transitioning'; }
+  /** which way time is running right now: `dir`, or its opposite while a timelapse has been turned round */
+  get heading(): 1 | -1 { return this.back ? (this.dir === 1 ? -1 : 1) : this.dir; }
 
   private bits(...e: EraId[]): number { let m = 0; for (const x of e) m |= ERA_BITS[x]; return m; }
 

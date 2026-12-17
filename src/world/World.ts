@@ -21,7 +21,7 @@ import { Forest } from './Forest';
 import { FutureEdge } from './FutureEdge';
 import { loadLanternModel, type LanternModel } from './LanternModel';
 import { RuinedCity } from './RuinedCity';
-import { buildEraProps, type EraProp } from './EraProps';
+import { buildEraProps, type EraProp, type ValleySites } from './EraProps';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
 
@@ -47,7 +47,7 @@ export class World {
   lanternOff!: THREE.InstancedBufferAttribute;
   readonly lamps: THREE.Vector3[] = [];
   eraProps: EraProp[] = [];
-  eraGlow!: { modern: THREE.MeshStandardMaterial; edo: THREE.MeshStandardMaterial; meiji: THREE.MeshStandardMaterial };
+  valley!: ValleySites;
   torii!: ToriiGroup;
   private pads: { x: number; z: number; r: number; blend: number; y: number }[] = [];
   private disposables: { dispose(): void }[] = [];
@@ -208,7 +208,7 @@ export class World {
 
   matMap(): Record<string, THREE.Material> {
     const m = this.mats;
-    return { verm: m.verm, black: m.black, stone: m.stone, granite: m.granite, graniteRuin: m.graniteRuin, clothFox: m.clothFox, wood: m.wood, roof: m.roof, bronze: m.bronze, straw: m.straw, paper: m.paper, cloth: m.cloth, basin: m.basin, glow: m.glow };
+    return { verm: m.verm, black: m.black, stone: m.stone, granite: m.granite, graniteRuin: m.graniteRuin, clothFox: m.clothFox, wood: m.wood, roof: m.roof, bronze: m.bronze, straw: m.straw, paper: m.paper, shide: m.shide, cloth: m.cloth, basin: m.basin, glow: m.glow };
   }
 
   private place(b: Building | GeoBuilder, s: number, lat: number, faceYaw: 'down' | 'toPath' | { yaw: number }, scale = 1): THREE.Group {
@@ -347,7 +347,7 @@ export class World {
     this.group.add(buildLeafLitter(leaves, m, rand));
     // --- era layers (rails, lamps, signs, skyline) + wind-reactive ferns ---
     const ep = buildEraProps(this, m, rand);
-    this.group.add(ep.group); this.eraProps.push(...ep.props); this.eraGlow = ep.glow;
+    this.group.add(ep.group); this.eraProps.push(...ep.props); this.valley = ep.valley;
     this.group.add(buildUndergrowth(this, m, rand, spots, rocks));
     // enterable halls: walls, altar, era-specific furnishing, the 2126 cave-in
     this.interiors = new Interiors(this, halls, m, this.matMap(), [{ g: romon, sc: 1.4, radius: 2.6, yMin: 3.2 }, { g: temizuya, sc: 1.5, radius: 1.5, yMin: 2.4 }]);

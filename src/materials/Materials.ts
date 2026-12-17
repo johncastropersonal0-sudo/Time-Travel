@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AssetManager } from '../core/AssetManager';
 import type { PBRSet } from './ProceduralPBR';
 import { patchWeathering, type EraSet } from './Weathering';
+import { patchSway } from './Flame';
 import { buildVegTextures } from './VegTextures';
 import gatesData from '../data/gates.json';
 import kitsuneData from '../data/kitsune.json';
@@ -33,7 +34,7 @@ export interface Mats {
   granite: THREE.MeshStandardMaterial; graniteRuin: THREE.MeshStandardMaterial; clothFox: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial; roof: THREE.MeshStandardMaterial;
   bronze: THREE.MeshStandardMaterial; straw: THREE.MeshStandardMaterial;
-  paper: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
+  paper: THREE.MeshStandardMaterial; shide: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
   trunk: THREE.MeshStandardMaterial; trunkFar: THREE.MeshStandardMaterial; foliage: THREE.MeshStandardMaterial; foliageFar: THREE.MeshStandardMaterial;
   fern: THREE.MeshStandardMaterial; shrub: THREE.MeshStandardMaterial;
   grass: THREE.MeshStandardMaterial; moss: THREE.MeshStandardMaterial;
@@ -103,6 +104,7 @@ export async function createMaterials(assets: AssetManager): Promise<Mats> {
   const bronze = reg(new THREE.MeshStandardMaterial({ color: 0xb58a3c, metalness: 0.85, roughness: 0.38 }));
   const straw = mk({ color: 0xa88c52, roughness: 0.95 }, bark, { normal: 0.6, rough: false }, { worldUV: 2, instanced: false, moss: 0, weather: 0.3 });
   const paper = reg(new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9, side: THREE.DoubleSide }));
+  const shide = reg(paper.clone()); patchSway(shide, 'ribbon');           // zigzag paper on the sacred ropes flutters in the wind
   const cloth = reg(new THREE.MeshStandardMaterial({ color: 0xbf2c1a, roughness: 0.95, side: THREE.DoubleSide }));
   // kitsune bib: red woven cloth, faded and mossy in the Reclaimed Future
   const fade = kitsuneData.ruin.bibFade;
@@ -137,7 +139,7 @@ export async function createMaterials(assets: AssetManager): Promise<Mats> {
   const glow = reg(new THREE.MeshStandardMaterial({ color: 0x1a0e04, emissive: 0xffa24a, emissiveIntensity: 1.1, roughness: 0.6 }));
   const basin = reg(new THREE.MeshStandardMaterial({ color: 0x0a1614, roughness: 0.04, metalness: 0.0 }));
   const leaf = reg(new THREE.MeshStandardMaterial({ color: 0xffffff, map: vt.leaf, alphaTest: 0.45, alphaToCoverage: true, roughness: 0.9, side: THREE.DoubleSide }));
-  return { verm, vermI, vermRuin, black, blackI, stone, stoneI, lanternStone, granite: granite_, graniteRuin, clothFox, wood, roof, bronze, straw, paper, cloth, trunk, trunkFar, foliage, foliageFar, fern, shrub, grass, moss, fernG, grassG, mossG, vine, flowerG, glow, basin, leaf, all, leafTex: vt.leaf };
+  return { verm, vermI, vermRuin, black, blackI, stone, stoneI, lanternStone, granite: granite_, graniteRuin, clothFox, wood, roof, bronze, straw, paper, shide, cloth, trunk, trunkFar, foliage, foliageFar, fern, shrub, grass, moss, fernG, grassG, mossG, vine, flowerG, glow, basin, leaf, all, leafTex: vt.leaf };
 }
 
 /** small tileable cloth-weave normal map (over/under threads) */

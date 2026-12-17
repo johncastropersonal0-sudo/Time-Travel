@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../core/noise';
-import { sharedUniforms } from '../materials/Weathering';
+import type { AmbiencePack } from '../packs/schema';
 
 /**
  * GPU leaf-fall: thousands of individual leaves tumbling and drifting in a camera-centred wrap-around volume.
- * No per-frame CPU work except the camera uniform; each leaf has its own fall speed, drift, flutter and spin.
+ * No per-frame CPU work except a few uniforms; each leaf has its own fall speed, drift, flutter and spin. The clock is its own: it races
+ * while time travel runs, and runs backwards (leaves rise) on the way into the past.
  */
 export class LeafFall {
   readonly mesh: THREE.Mesh;
   private cam = { value: new THREE.Vector3() };
+  private time = { value: 0 };
+  private size = { value: 1 };
+  private cols = { value: Array.from({ length: 4 }, () => new THREE.Color()) };
+  private tmp = new THREE.Color();
+  private budget = 1; private amount = 1;
   private geo: THREE.InstancedBufferGeometry;
   private mat: THREE.MeshStandardMaterial;
   private total: number;
@@ -30,12 +36,14 @@ export class LeafFall {
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: leafMap, alphaTest: 0.45, alphaToCoverage: true, roughness: 0.78, side: THREE.DoubleSide });
     m.customProgramCacheKey = () => 'leaffall';
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uCam = this.cam; sh.uniforms.uTime = sharedUniforms.uTime;
+      Object.assign(sh.uniforms, { uCam: this.cam, uTime: this.time, uLeafSize: this.size, uLeafCol: this.cols });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
 attribute vec4 aSeed;
 uniform vec3 uCam;
 uniform float uTime;
+uniform float uLeafSize;
+uniform vec3 uLeafCol[4];
 varying vec3 vLeafCol;`)
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 float lfA1 = uTime * (1.5 + 2.0 * aSeed.w) + aSeed.w * 30.0;
@@ -57,10 +65,9 @@ objectNormal = lfR * objectNormal;`)
   float hy = p.y / box.y + 0.5;
   float fade = smoothstep(0.0, 0.1, hy) * (1.0 - smoothstep(0.9, 1.0, hy));
   fade *= smoothstep(0.7, 2.2, length(center + p - uCam));          // never slap the lens
-  transformed = lfR * transformed * fade + center + p;
+  transformed = lfR * transformed * (fade * uLeafSize) + center + p;
   float pick = fract(aSeed.w * 13.7);
-  vec3 c0 = vec3(0.42, 0.18, 0.04), c1 = vec3(0.26, 0.12, 0.03), c2 = vec3(0.17, 0.22, 0.05), c3 = vec3(0.52, 0.33, 0.08);
-  vLeafCol = pick < 0.3 ? c0 : pick < 0.55 ? c1 : pick < 0.8 ? c2 : c3;
+  vLeafCol = pick < 0.3 ? uLeafCol[0] : pick < 0.55 ? uLeafCol[1] : pick < 0.8 ? uLeafCol[2] : uLeafCol[3];
   vLeafCol *= 1.5 + 0.9 * fract(aSeed.z * 5.3);
 }`);
       sh.fragmentShader = sh.fragmentShader
@@ -76,8 +83,17 @@ diffuseColor.rgb *= vLeafCol;`);
   }
 
   /** quality tier: fraction of the leaf budget that is drawn */
-  setScale(k: number): void { this.geo.instanceCount = Math.max(1, Math.round(this.total * k)); }
+  setScale(k: number): void { this.budget = k; this.count(); }
+  private count(): void { this.geo.instanceCount = Math.max(1, Math.round(this.total * this.budget * this.amount)); }
 
-  update(cam: THREE.Vector3): void { this.cam.value.copy(cam); }
+  /** colours, size and number of leaves part-way between two eras */
+  blend(a: AmbiencePack['leaves'], b: AmbiencePack['leaves'], t: number): void {
+    for (let i = 0; i < 4; i++) this.cols.value[i].setHex(a.colors[i]).lerp(this.tmp.setHex(b.colors[i]), t);
+    this.size.value = THREE.MathUtils.lerp(a.scale, b.scale, t);
+    const n = Math.min(1, THREE.MathUtils.lerp(a.amount, b.amount, t));
+    if (n !== this.amount) { this.amount = n; this.count(); }
+  }
+
+  update(cam: THREE.Vector3, time: number): void { this.cam.value.copy(cam); this.time.value = time; }
   dispose(): void { this.geo.dispose(); this.mat.dispose(); }
 }

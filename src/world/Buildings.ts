@@ -94,7 +94,7 @@ export function shimenawa(b: GeoBuilder, a: V3, c: V3, sag: number, radius: numb
   for (let k = 0; k < shideN; k++) {
     const t = (k + 0.5) / shideN, p = main.getPointAt(t), tg = main.getTangentAt(t);
     const yaw = Math.atan2(tg.x, tg.z) + Math.PI / 2;
-    for (const off of [-0.1, 0.1]) b.add('paper', shideGeometry(0.17, 0.62, 4), [p.x + tg.x * off, p.y - radius * 0.6, p.z + tg.z * off], [0, yaw, 0]);
+    for (const off of [-0.1, 0.1]) b.add('shide', shideGeometry(0.17, 0.62, 4), [p.x + tg.x * off, p.y - radius * 0.6, p.z + tg.z * off], [0, yaw, 0]);
   }
 }
 

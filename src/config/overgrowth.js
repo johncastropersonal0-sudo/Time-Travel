@@ -1,5 +1,5 @@
 // Overgrowth, vines, damage and decay settings for the Reclaimed Future (2126) era.
-// Edit freely. Read by Props.ts (damage.lanterns), TreeGrowth.ts (vines.onTrees) and Pollen.ts (atmosphere.pollen); other keys are descriptive. See src/assets/README.md.
+// Edit freely. Read by Props.ts (damage.lanterns), TreeGrowth.ts (vines.onTrees) and Motes.ts (atmosphere.pollen); other keys are descriptive. See src/assets/README.md.
 // "decay" is 0..1 and comes from the era packs (src/packs); every value here is multiplied by it, so growth is gradual.
 
 export const overgrowth = {
