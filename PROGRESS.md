@@ -227,4 +227,20 @@ Senbon spacing 1.36 -> 0.95 m, mid-stairs 5.5 -> 1.3 m, upper-stairs 7.5 -> 2.8 
 
 **Not verified:** real low-end hardware (only simulated with a slowed processor), how the sounds sound, whether the puzzles are fun or too easy for someone who has not seen the answers.
 
-**Next:** (1) play the journey once by hand; (2) walking east from the koi garden stops at the garden wall (x ~ 82); (3) touch controls.
+**Next:** (1) play the journey once by hand; (2) touch controls.
+
+# Side path, lookout and developer panel — done (2026-12-17)
+**The problem:** there was no path to the koi garden at all. The handrails of the first stairs close both sides, the garden lies 46 m away behind trees, a boulder stood where one could have turned off, and its walls had no way out to the east.
+
+**Done**
+- `src/world/GardenTrail.ts`: a paved path from the gap between the first stairs and the Senbon gates to the garden (52 m, nearly level), and from a new east gate to a lookout terrace above the valley (30 m). Pale paving, 14 lit lanterns, two signposts (bilingual today, Japanese only before and in 2126), carp streamers at the fork and at the garden gate, a bench and a torii framing the valley. Stepping stones lead through the garden to the new gate. The side path is pointed out on screen the first time you pass it.
+- It is there in all four eras, weathers with them, and has its own note in every era pack (`lookout`).
+- The ground is levelled around it in the height model, so walking, the 2126 terrain and the plants all follow it.
+- Developer panel (`src/dev/DevPanel.ts`, Ctrl + Shift + D, passcode in `.env.local`).
+
+**Decisions made**
+- The path goes around the trees: none was moved or removed (1900 in every era). One boulder rolled aside.
+- Lanterns and plants of the path use their own random numbers, so nothing along the main path changed place.
+- The panel exists only on the dev server of a computer that has the passcode file. A passcode inside a published web page could be read by anyone, so the built game has no panel instead.
+
+**Measured** (Medium, frame cap off): the new views run at 75-157 FPS; the fork and the path in 2126 are the heaviest.

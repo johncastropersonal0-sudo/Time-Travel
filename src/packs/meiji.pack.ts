@@ -60,5 +60,9 @@ export const meijiPack: EraDataPack = {
       en: 'The Zen Koi Garden is a fictional addition and is not part of the real shrine.',
       ja: '錦鯉の庭は創作で、実際の神社にはありません。',
     },
+    lookout: {
+      en: 'Brick chimneys and the smoke of a train: the railway has come to the valley. (Illustrative; the lookout is fictional.)',
+      ja: '煉瓦の煙突と汽車の煙。谷に鉄道がやって来ました。（イメージ。見晴らし台は創作）',
+    },
   },
 };

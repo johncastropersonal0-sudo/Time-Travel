@@ -170,7 +170,7 @@ async function main(): Promise<void> {
   toastEl.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);font:13px ui-monospace,Menlo,monospace;padding:6px 14px;border-radius:14px;background:rgba(0,0,0,.55);color:#eee;opacity:0;transition:opacity .25s;pointer-events:none;z-index:40';
   document.body.appendChild(toastEl);
   let toastT = 0;
-  const toast = (msg: string): void => { toastEl.textContent = msg; toastEl.style.opacity = '1'; toastT = 2.2; };
+  const toast = (msg: string, seconds = 2.2): void => { toastEl.textContent = msg; toastEl.style.opacity = '1'; toastT = seconds; };
   // 4 nearest light-source point lights (lanterns + era lamps), pooled and re-targeted at ~2 Hz
   const lights = Array.from({ length: 4 }, () => new THREE.PointLight(0xffa85c, 5, 14, 2));
   lights.forEach((l) => scene.add(l));
@@ -199,7 +199,7 @@ async function main(): Promise<void> {
   // the journey: stages, clues and machines from the journey pack; without a usable pack the mountain can still be walked
   journey = JOURNEY && new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text)));
   if (journey) { scene.add(journey.group); interact.story = journey; }
-  const viewDir = new THREE.Vector3();
+  const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
   controller.onLockChange = (l) => menu(!l);
@@ -386,7 +386,7 @@ async function main(): Promise<void> {
       koi.update(dt, pondD);
       const cp = controller.pos, mv = Math.sqrt((cp.x - lastX) ** 2 + (cp.z - lastZ) ** 2); lastX = cp.x; lastZ = cp.z;
       world.path.nearest(cp.x, cp.z, near);
-      const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw ? 'stone' : 'earth';
+      const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw || world.trail.top(cp.x, cp.z) > -Infinity ? 'stone' : 'earth';
       audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), surf, weather.wet);
       audioState.wind = rig.wind; audioState.pondDist = pondD; audioState.rain = weather.rain; audioState.wet = weather.wet; audioState.indoors = inside; audioState.altitude = Math.min(1, Math.max(0, cp.y / 240)); audioState.night = night;
       audio.update(dt, audioState);
@@ -463,8 +463,10 @@ async function main(): Promise<void> {
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     if (hud.tick(rawDt)) {                       // everything that builds text: four times a second
       let best: Landmark | null = null, bd = 1e9;
-      for (const l of world.landmarks) { const d = Math.abs(l.s - near.s); if (l.id !== 'koi' && d < bd) { bd = d; best = l; } }
-      if (pondD < 40) best = lm('koi');
+      for (const l of world.landmarks) { const d = Math.abs(l.s - near.s); if (!l.aside && d < bd) { bd = d; best = l; } }
+      if (pondD < 24) best = lm('koi');
+      else if ((controller.pos.x - lookout.x) ** 2 + (controller.pos.z - lookout.z) ** 2 < 144) best = lookout;
+      if (!trailTold && !era.active && controller.locked && (controller.pos.x - world.trail.fork.x) ** 2 + (controller.pos.z - world.trail.fork.z) ** 2 < 49) { trailTold = true; toast(hud.bilingual ? 'Side path: Zen Koi Garden and valley lookout  ·  脇道：錦鯉の庭・見晴らし台' : 'Side path: Zen Koi Garden and valley lookout', 5); }
       const cur = packAt(era.era), label = era.active ? `⏳ ${eraLabel(era.era, false)} → ${eraLabel(era.target, false)}  ${(era.progress * 100).toFixed(0)}%` : eraLabel(era.era, hud.bilingual);
       hud.draw(renderer, controller.pos.y, best, label + `  · ${weather.label.en}` + (aoOn ? '' : '  · AO off'), cur.locationLabel, cur.elevationLabel, tierText);
     }

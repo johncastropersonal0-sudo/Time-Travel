@@ -68,3 +68,22 @@ export function pivots(g: THREE.BufferGeometry, hooks: THREE.Vector3[]): THREE.B
   g.setAttribute('aPivot', new THREE.BufferAttribute(a, 3));
   return g;
 }
+
+/** carp streamers: a wave runs from the pole to the tail and grows on the way; in still air they hang. `aCarp` = direction x, z, metres from the pole, phase */
+export function patchCarp(mat: THREE.Material): void {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => key() + '|carp';
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    Object.assign(sh.uniforms, { uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind });
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', `${/uniform float uTime;/.test(sh.vertexShader) ? '' : 'uniform float uTime;'} ${/uniform float uWind;/.test(sh.vertexShader) ? '' : 'uniform float uWind;'} attribute vec4 aCarp;\nvoid main() {`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{
+  float L = aCarp.z, k = 0.35 + uWind, t = uTime * (2.6 + 1.2 * aCarp.w * 0.1);
+  transformed += vec3(-aCarp.y, 0.0, aCarp.x) * (sin(L * 2.4 - t * 1.7 + aCarp.w) * 0.11 * L * k + sin(t * 0.31 + aCarp.w) * 0.16 * L);
+  transformed.y += sin(L * 1.8 - t * 1.3 + aCarp.w * 1.7) * 0.06 * L * k - L * L * 0.075 * (1.0 - 0.55 * min(k, 1.0));
+}`);
+  };
+  mat.needsUpdate = true;
+}

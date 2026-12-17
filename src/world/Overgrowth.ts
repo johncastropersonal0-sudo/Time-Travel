@@ -80,7 +80,7 @@ export function buildOvergrowth(w: UndergrowthHost, mats: Mats, rand: () => numb
       for (let j = 0; j < k; j++) {
         const a = rand() * 6.283, r = Math.sqrt(rand()) * rad, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
         if (w.nearPad(x, z, -1)) continue;
-        res.push(make(x, z));
+        const it = make(x, z); if (w.trail.distance(x, z, 1) > 0.1) res.push(it);
       }
     }
     return res;

@@ -63,5 +63,9 @@ export const futurePack: EraDataPack = {
       en: 'The Zen Koi Garden is a fictional addition and is not part of the real shrine.',
       ja: '錦鯉の庭は創作で、実際の神社にはありません。',
     },
+    lookout: {
+      en: 'Imagined future: forest has closed over the streets, and only the tallest ruins still look out of it. The lookout is fictional.',
+      ja: '想像上の未来。街路は森に閉ざされ、高い廃墟だけが顔を出しています。見晴らし台は創作です。',
+    },
   },
 };

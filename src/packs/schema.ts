@@ -9,7 +9,7 @@ export type PackId = 'modern' | 'edo' | 'meiji' | 'future' | (string & {});
 export interface Text { en: string; ja: string }
 
 /** places on the mountain that packs may refer to (built in World.ts) */
-export const LANDMARK_IDS = ['entrance', 'romon', 'honden', 'senbon', 'okusha', 'yotsutsuji', 'summit', 'koi'] as const;
+export const LANDMARK_IDS = ['entrance', 'romon', 'honden', 'senbon', 'okusha', 'yotsutsuji', 'summit', 'koi', 'lookout'] as const;
 export type LandmarkId = (typeof LANDMARK_IDS)[number];
 
 // ====================== era pack ======================
@@ -175,6 +175,6 @@ export const SAFE_DEFAULTS: EraDataPack = {
     leaves: { amount: 1, scale: 1, colors: [0xae7638, 0x8c6230, 0x73813f, 0xbf9c50] }, motes: { kind: 'none', day: 0, night: 0 },
     plumes: { kind: 'none', amount: 0, color: 0xffffff }, train: 'none', lights: { amount: 0, color: 0xffffff, beacon: false }, flicker: { depth: 0, speed: 1 }, sway: 0,
   },
-  notes: { entrance: NOTE, romon: NOTE, honden: NOTE, senbon: NOTE, okusha: NOTE, yotsutsuji: NOTE, summit: NOTE, koi: NOTE },
+  notes: { entrance: NOTE, romon: NOTE, honden: NOTE, senbon: NOTE, okusha: NOTE, yotsutsuji: NOTE, summit: NOTE, koi: NOTE, lookout: NOTE },
 };
 export const SAFE_BUILD: GateBuildPack = { seconds: 5, duration: 0.3, spread: 0.4, spreadMeters: 160, jitter: 0.06, effectMeters: 38 };

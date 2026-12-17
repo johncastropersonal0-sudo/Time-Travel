@@ -9,6 +9,7 @@ export interface UndergrowthHost {
   groundAt: (x: number, z: number) => number;
   terrainAt: (x: number, z: number) => number;
   nearPad: (x: number, z: number, margin: number) => boolean;
+  trail: { distance: (x: number, z: number, max: number) => number };
 }
 export interface Spot { x: number; y: number; z: number; s?: number }
 
@@ -157,7 +158,7 @@ export function buildUndergrowth(w: UndergrowthHost, mats: Mats, rand: () => num
         if (w.nearPad(x, z, padM)) continue;
         const near = P.nearest(x, z);
         if (near.d < near.hw + latMin * 0.6) continue; // keep the path itself clear
-        res.push(make(x, z));
+        const it = make(x, z); if (w.trail.distance(x, z, 1) > 0.25) res.push(it);   // the side path stays clear, too
       }
     }
     return res;
@@ -187,7 +188,8 @@ export function buildUndergrowth(w: UndergrowthHost, mats: Mats, rand: () => num
   // moss cushions: stair/path edges, lantern bases, boulder feet, and a soft carpet across the forest floor
   const moss: Item[] = [];
   const cushion = (x: number, z: number, size: number, y?: number): void => {
-    moss.push({ x, y: (y ?? onGround(x, z)) + 0.012, z, yaw: rand() * 6.283, sx: size, sy: 0.5 + rand() * 0.5, sz: size * (0.8 + rand() * 0.4), tilt: tiltAt(x, z), c: tone(0.5, 0.62, 0.45, 0.18) });
+    const it: Item = ({ x, y: (y ?? onGround(x, z)) + 0.012, z, yaw: rand() * 6.283, sx: size, sy: 0.5 + rand() * 0.5, sz: size * (0.8 + rand() * 0.4), tilt: tiltAt(x, z), c: tone(0.5, 0.62, 0.45, 0.18) });
+    if (w.trail.distance(x, z, 1) > size * 0.4) moss.push(it);
   };
   for (let s = 1; s < P.total; s += 1.0) {
     const sg = P.segAt(s), hw = sg.width / 2;

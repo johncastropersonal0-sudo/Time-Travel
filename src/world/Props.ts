@@ -38,7 +38,7 @@ function lanternModelMaterials(model: LanternModel): { body: THREE.MeshStandardM
   return { body, glow };
 }
 
-export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => number, model?: LanternModel | null): THREE.Group {
+export function buildLanterns(spots: LanternSpot[], mats: Mats, rand0: () => number, model?: LanternModel | null, late?: { from: number; rand: () => number }): THREE.Group {
   const grp = new THREE.Group(), n = spots.length;
   const { stone, glow } = model ? { stone: model.stone, glow: model.glow } : lanternGeometries();
   const mm = model ? lanternModelMaterials(model) : null;
@@ -68,6 +68,7 @@ export function buildLanterns(spots: LanternSpot[], mats: Mats, rand: () => numb
   const a = new THREE.InstancedMesh(stone, bodyMat, n), b = new THREE.InstancedMesh(glow, gm, n);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   spots.forEach((l, i) => {
+    const rand = late && i >= late.from ? late.rand : rand0;
     const s = (l.s ?? 1) * (0.92 + rand() * 0.16), tilt = (rand() - 0.5) * 0.03;
     e.set((rand() - 0.5) * 0.02, l.yaw, tilt, 'YXZ'); q.setFromEuler(e);
     m4.compose(p.set(l.x, l.y - 0.05, l.z), q, sc.set(s, s, s));

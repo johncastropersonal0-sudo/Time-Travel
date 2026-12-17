@@ -26,6 +26,13 @@ export interface GardenHost {
 
 const PC = new THREE.Vector2(0, -1.5);     // pond centre (local)
 const R = 5.5;                              // pond radius
+/** the two gates in the walls (garden-local): the front one towards the main path, the east one to the lookout */
+export const GATES = { front: { x: 0, z: 11, gap: 1.7 }, east: { x: -7, z: -15, gap: 1.3 } };
+/** garden-local to world; `rot` is the garden's landmark yaw + PI */
+export function gardenPoint(pond: THREE.Vector3, rot: number, lx: number, lz: number): { x: number; z: number } {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return { x: pond.x + lx * c + lz * s, z: pond.z - lx * s + lz * c };
+}
 const WATER_Y = 0.30, CURB_Y = 0.42;
 /** karesansui bed: centre, size and corner radius (garden-local), and its moss islands (bed-local, from the -x / -z corner) */
 const BED = { x: 11.6, z: -5, w: 5.2, d: 16.6, rad: 0.7 };
@@ -67,10 +74,7 @@ export class Garden {
     this.group.updateMatrixWorld(true);
   }
 
-  toWorld(lx: number, lz: number): { x: number; z: number } {
-    const c = Math.cos(this.rot), s = Math.sin(this.rot);
-    return { x: this.host.pond.x + lx * c + lz * s, z: this.host.pond.z - lx * s + lz * c };
-  }
+  toWorld(lx: number, lz: number): { x: number; z: number } { return gardenPoint(this.host.pond, this.rot, lx, lz); }
   toLocal(x: number, z: number): { x: number; z: number } {
     const c = Math.cos(this.rot), s = Math.sin(this.rot), dx = x - this.host.pond.x, dz = z - this.host.pond.z;
     return { x: dx * c - dz * s, z: dx * s + dz * c };
@@ -85,20 +89,22 @@ export class Garden {
     const plaster = new THREE.MeshStandardMaterial({ color: 0xd9d3c3, roughness: 0.92 });
     const cap = new THREE.MeshStandardMaterial({ color: 0x3b3e45, roughness: 0.55, metalness: 0.05 });
     const wood = this.host.mats.wood;
-    const X0 = -15, X1 = 15, Z0 = -15, Z1 = 11, H = 1.55, T = 0.4, GAP = 1.7;
+    const X0 = -15, X1 = 15, Z0 = GATES.east.z, Z1 = GATES.front.z, H = 1.55, T = 0.4;
     const seg = (x0: number, z0: number, x1: number, z1: number): void => {
       const len = Math.hypot(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ry = Math.atan2(-(z1 - z0), x1 - x0);
       this.box(len, H, T, plaster, cx, H / 2, cz, ry, 'garden-wall');
       this.box(len + 0.1, 0.12, T + 0.28, cap, cx, H + 0.06, cz, ry, 'garden-wall-cap');       // tiled coping
       const w = this.toWorld(cx, cz); this.host.colliders.addObb(w.x, w.z, len / 2, T / 2 + 0.05, this.rot + ry);
     };
-    seg(X0, Z0, X1, Z0); seg(X0, Z0, X0, Z1); seg(X1, Z0, X1, Z1);
-    seg(X0, Z1, -GAP, Z1); seg(GAP, Z1, X1, Z1);
-    // gate: two stone posts and a wooden lintel with a small tiled roof
-    for (const sx of [-GAP, GAP]) { this.box(0.42, 2.5, 0.42, this.host.mats.stone, sx, 1.25, Z1, 0, 'garden-gatepost'); const w = this.toWorld(sx, Z1); this.host.colliders.addCircle(w.x, w.z, 0.3); }
-    this.box(GAP * 2 + 0.9, 0.26, 0.34, wood, 0, 2.5, Z1, 0, 'garden-lintel');
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.0, 1.0, 0.5, 4, 1).rotateY(Math.PI / 4).scale(GAP * 1.7, 1, 0.9), cap);
-    roof.position.set(0, 2.88, Z1); roof.name = 'garden-gateroof'; this.group.add(roof);
+    seg(X0, Z0, X0, Z1); seg(X1, Z0, X1, Z1);
+    // gates: two stone posts and a wooden lintel with a small tiled roof
+    for (const { x, z, gap } of [GATES.front, GATES.east]) {
+      seg(X0, z, x - gap, z); seg(x + gap, z, X1, z);
+      for (const sx of [x - gap, x + gap]) { this.box(0.42, 2.5, 0.42, this.host.mats.stone, sx, 1.25, z, 0, 'garden-gatepost'); const w = this.toWorld(sx, z); this.host.colliders.addCircle(w.x, w.z, 0.3); }
+      this.box(gap * 2 + 0.9, 0.26, 0.34, wood, x, 2.5, z, 0, 'garden-lintel');
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.0, 1.0, 0.5, 4, 1).rotateY(Math.PI / 4).scale(gap * 1.7, 1, 0.9), cap);
+      roof.position.set(x, 2.88, z); roof.name = 'garden-gateroof'; this.group.add(roof);
+    }
   }
 
   // ---------------- raised yin-yang pond ----------------
@@ -230,10 +236,12 @@ export class Garden {
   private buildStones(): void {
     let k = 0;
     const put = (x: number, z: number, w: number, d: number): void => { this.forms.push(stepStoneGeometry(x, this.ground(x, z), z, w, d, ++k)); };
-    for (let i = 0; i < 7; i++) put(0.22 * Math.sin(i * 1.9), 12.6 + i * 1.35, 0.46, 0.36);            // the approach outside the gate
     for (let i = 0; i < 5; i++) put(0.3 * Math.sin(i * 1.5 + 0.6), 10.7 - i * 0.86, 0.46, 0.36);        // gate to pond
     for (let i = 1; i < 10; i++) { const a = Math.PI / 2 - i * 0.135, r = R + 2.15 + 0.12 * Math.sin(i * 2.3); put(PC.x + Math.cos(a) * r, PC.y + Math.sin(a) * r, 0.38 + 0.05 * Math.sin(i * 1.7), 0.31); }   // around the water to the gravel
     put(7.75, -0.15, 0.72, 0.5);                                                                       // the viewing stone
+    // branching off before the water, around its other side to the east gate
+    const way = new THREE.CatmullRomCurve3([[-0.9, 8.1], [-4.2, 6.9], [-7.4, 4.1], [-9.1, 0.4], [-9.4, -3.6], [-8.4, -8], [-7.2, -11.4], [GATES.east.x, GATES.east.z + 0.5]].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.round(way.getLength() / 0.82);
+    for (let i = 0; i <= n; i++) { const p = way.getPointAt(i / n); put(p.x + 0.09 * Math.sin(i * 2.1), p.z + 0.09 * Math.cos(i * 2.1), 0.4 + 0.05 * Math.sin(i * 1.7), 0.33); }
   }
 
   // ---------------- moss lawn, shrubs, accent rocks ----------------

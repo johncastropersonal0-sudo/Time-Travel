@@ -60,5 +60,9 @@ export const modernPack: EraDataPack = {
       en: 'The Zen Koi Garden is a fictional addition and is not part of the real shrine.',
       ja: '錦鯉の庭は創作で、実際の神社にはありません。',
     },
+    lookout: {
+      en: 'The city of Kyoto from the open hillside: office blocks, the viaduct and Kyoto Tower. The lookout itself is a fictional addition.',
+      ja: '斜面から望む京都の街。ビルの並び、高架、京都タワー。見晴らし台そのものは創作です。',
+    },
   },
 };

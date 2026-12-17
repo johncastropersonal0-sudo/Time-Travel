@@ -60,5 +60,9 @@ export const edoPack: EraDataPack = {
       en: 'The Zen Koi Garden is a fictional addition and is not part of the real shrine.',
       ja: '錦鯉の庭は創作で、実際の神社にはありません。',
     },
+    lookout: {
+      en: 'Below lie rice fields, farmsteads and the pagoda of Tō-ji, the tallest thing in sight. (Illustrative; the lookout is fictional.)',
+      ja: '眼下には田畑と農家、そしてひときわ高い東寺の塔。（イメージ。見晴らし台は創作）',
+    },
   },
 };

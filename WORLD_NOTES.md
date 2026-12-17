@@ -56,5 +56,6 @@ Later eras (Edo, Meiji), skyline, weather, water and wildlife are not yet built.
 ## The journey and the moving valley
 - **[F] Fictional:** the story, the five stages, the plaques, verses, letters, relics and all machines (clockwork shrine, season bells, telegraph clock, ring of time, circle bell). No such objects exist at the shrine, and the texts are invented, not quotations.
 - **[V] Verified:** Inari's foxes carry a sheaf of rice, a granary key, a jewel and a scroll. Inari Station opened in 1879 (the answer of the telegraph clock). That the mountain god comes down to the fields in spring and goes home in autumn is a widespread folk belief; the verses that use it are invented.
+- **[F] Fictional:** the side path, its signposts, the second garden gate and the valley lookout with its single torii. Carp streamers (koinobori) are a real custom that grew up in the Edo period, but they belong to early May and to families with children, not to this shrine; here they only show the way to the koi.
 - **[F] Fictional:** gates going up in seconds, and the order of their building; donated gates are really put up one at a time by carpenters, and worn ones are replaced.
 - **[U]/[F]:** the trains, the viaduct, the chimney smoke, hearth smoke, river mist and lit windows in the valley are illustrative. Their routes and positions are not mapped.

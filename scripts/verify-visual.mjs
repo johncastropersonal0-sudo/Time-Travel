@@ -23,7 +23,7 @@ const { page, problems, hook: D, close } = await openGame({ quality, gpu: useGpu
 const notes = [];
 
 const eras = quick ? ['modern', 'future'] : ['modern', 'edo', 'meiji', 'future'];
-const views = [['entrance', 0, -0.1], ['senbon', 0, -0.1], ['honden', 0, -0.1], ['okusha', 0.6, -0.12], ['yotsutsuji', 0, -0.05], ['koi', 0, -0.18]];
+const views = [['entrance', 0, -0.1], ['senbon', 0, -0.1], ['honden', 0, -0.1], ['okusha', 0.6, -0.12], ['yotsutsuji', 0, -0.05], ['koi', 0, -0.18], ['lookout', 0, -0.05]];
 const shots = [];
 const snap = async (name) => { await page.waitForTimeout(2500); const f = `${outDir}/${name}.png`; await page.screenshot({ path: f, timeout: 240000 }); shots.push(name); };
 

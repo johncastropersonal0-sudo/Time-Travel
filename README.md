@@ -23,6 +23,12 @@ The two `verify:` checks need Playwright (a devDependency; `npx playwright insta
 
 The checks move the camera and the era through `window.__DEBUG_CAMERA__` (`src/dev/testHook.ts`). It exists only on the dev server and only with `?test` in the address; it is not in the built game.
 
+## The side path
+Where the first stairs end, before the thousand gates, a paved path turns off to the right: signpost, lanterns, carp streamers. It leads to the Zen koi garden and, through the garden's east gate, to a lookout over the valley. Both are fictional.
+
+## Developer panel
+`Ctrl + Shift + D` opens it after a passcode: change era, go to a place, jump to or solve a stage, fly, move faster, set the weather, hide all text. It works only on a dev server (`npm run dev`) whose folder has a file `.env.local` with the line `VITE_DEV_PASSCODE=…`. That file is git-ignored, so it is not on GitHub, and the built game does not contain the panel at all.
+
 ## Controls
 | Key | Action |
 |---|---|

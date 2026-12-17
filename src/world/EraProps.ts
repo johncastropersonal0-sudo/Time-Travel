@@ -29,7 +29,7 @@ const std = (p: THREE.MeshPhysicalMaterialParameters, mask: number): THREE.MeshP
   return m;
 };
 
-function textTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+export function textTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d')!);
@@ -37,8 +37,8 @@ function textTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) =
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
   return t;
 }
-const FONT_JP = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS Mincho",serif';
-const FONT_EN = '"Helvetica Neue",Arial,sans-serif';
+export const FONT_JP = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS Mincho",serif';
+export const FONT_EN = '"Helvetica Neue",Arial,sans-serif';
 
 interface Spot { x: number; y: number; z: number; yaw: number; s: number; lat: number }
 
@@ -188,7 +188,7 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
   const nameOf: Record<string, string> = { entrance: 'Ōtorii Approach', romon: 'Rōmon Gate', honden: 'Main Shrine', senbon: 'Senbon Torii', okusha: 'Okusha', yotsutsuji: 'Yotsutsuji', summit: 'Ichinomine Summit' };
   const jaOf: Record<string, string> = { entrance: '大鳥居', romon: '楼門', honden: '本殿', senbon: '千本鳥居', okusha: '奥社', yotsutsuji: '四ツ辻', summit: '一ノ峰' };
   for (const lm of world.landmarks) {
-    if (lm.id === 'koi') continue;
+    if (lm.aside) continue;                     // the garden trail has its own signposts (GardenTrail.ts)
     const sg = P.segAt(lm.s), side = lm.id === 'honden' ? 1 : -1;
     const f = world.frame(lm.s - 3, side * (sg.width / 2 + 1.0)), y = world.groundAt(f.x, f.z), yaw = Math.atan2(-f.tx, -f.tz);
     const sp: Spot = { x: f.x, y, z: f.z, yaw, s: lm.s, lat: 0 };

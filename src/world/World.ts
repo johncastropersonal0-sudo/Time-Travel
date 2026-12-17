@@ -1,4 +1,5 @@
-import { Garden } from './Garden';
+import { GATES, Garden, gardenPoint } from './Garden';
+import { GardenTrail } from './GardenTrail';
 import * as THREE from 'three';
 import { MountainPath, type Nearest } from './MountainPath';
 import type { AssetManager } from '../core/AssetManager';
@@ -25,7 +26,8 @@ import { buildEraProps, type EraProp, type ValleySites } from './EraProps';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
 
-export interface Landmark { id: string; en: string; ja: string; x: number; z: number; yaw: number; s: number }
+/** `aside`: not on the main path */
+export interface Landmark { id: string; en: string; ja: string; x: number; z: number; yaw: number; s: number; aside?: boolean }
 
 export const BOUNDS = { x0: -340, x1: 150, z0: -760, z1: 90 };
 /** Reclaimed Future only: the walkable margin beyond BOUNDS. The natural barrier (bamboo, rock faces, fallen cedars, collapsed walls) stands near FAR - 12. */
@@ -41,6 +43,8 @@ export class World {
   readonly group = new THREE.Group();
   readonly landmarks: Landmark[] = [];
   readonly pond = new THREE.Vector3();
+  /** the side path to the koi garden and the lookout */
+  trail!: GardenTrail;
   readonly colliders = new Colliders();
   readonly lanterns: THREE.Vector3[] = [];
   /** per-lantern snuffed flag (1 = unlit), index-aligned with `lanterns` */
@@ -79,6 +83,7 @@ export class World {
     h += fbm(x * 0.13, z * 0.13, 3) * 1.1 * smooth(hw + 3, hw + 16, n.d);
     if (withPond) {
       for (const p of this.pads) h += (p.y - h) * (1 - smooth(p.r, p.r + p.blend, Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2)));
+      h = this.trail.shape(x, z, h, smooth(hw + 0.2, hw + 2.6, n.d));
     }
     return h;
   }
@@ -115,6 +120,7 @@ export class World {
   groundAt(x: number, z: number): number {
     const n = this.path.nearest(x, z, this.near);
     if (n.d < n.hw) return this.path.steppedY(n.s);
+    const t = this.trail.top(x, z); if (t > -Infinity) return t;
     return this.futureMode ? this.futureHeight(x, z, n) : this.baseHeight(x, z, n);
   }
 
@@ -193,7 +199,12 @@ export class World {
     const py = this.baseHeight(f.x, f.z, undefined, false);
     this.pond.y = py;
     this.pads.push({ x: f.x, z: f.z, r: 24, blend: 14, y: py });
-    this.landmarks.push({ id: 'koi', en: 'Zen Koi Garden (fictional)', ja: '錦鯉の庭（創作）', x: f.x, z: f.z, yaw: Math.atan2(f.rx, f.rz), s: sm });
+    this.landmarks.push({ id: 'koi', en: 'Zen Koi Garden (fictional)', ja: '錦鯉の庭（創作）', x: f.x, z: f.z, yaw: Math.atan2(f.rx, f.rz), s: sm, aside: true });
+    // the side path starts in the gap between the last gate of the first stairs and the first of the Senbon tunnel
+    const s0 = seg('senbon').s0 + 1.2, a = this.frame(s0, 1.6), rot = Math.atan2(f.rx, f.rz) + Math.PI, G = GATES;
+    this.trail = new GardenTrail([a.x, P.steppedY(s0), a.z], gardenPoint(this.pond, rot, G.front.x, G.front.z + 0.6), gardenPoint(this.pond, rot, G.east.x, G.east.z - 0.6), py);
+    const lk = this.trail.lookout;
+    this.landmarks.push({ id: 'lookout', en: 'Valley Lookout (fictional)', ja: '見晴らし台（創作）', x: lk.x, z: lk.z, yaw: lk.yaw, s: sm, aside: true });
   }
 
   // ---------- geometry ----------
@@ -329,15 +340,20 @@ export class World {
     }
     for (let s = seg('senbon').s0 + 6; s < seg('senbon').s1 - 4; s += 15) lant(s, (rand() < 0.5 ? -1 : 1) * 2.55, 0.85);
     for (const name of ['mid-stairs', 'upper-stairs']) { const sg = seg(name); for (let s = sg.s0 + 8; s < sg.s1 - 4; s += 22) lant(s, (rand() < 0.5 ? -1 : 1) * (sg.width / 2 + 0.7), 0.9); }
-    const lanternGroup = buildLanterns(spots, m, rand, this.lanternModel);
+    // the lanterns of the side path come last and draw from their own random numbers, so everything planted along the main path stays where it was
+    const mainSpots = spots.slice();
+    for (const l of this.trail.lanterns()) { const y = this.groundAt(l.x, l.z); spots.push({ ...l, y }); this.lanterns.push(new THREE.Vector3(l.x, y + (this.lanternModel ? 1.62 : 1.4) * l.s, l.z)); this.colliders.addCircle(l.x, l.z, 0.34 * l.s); }
+    const lanternGroup = buildLanterns(spots, m, rand, this.lanternModel, { from: mainSpots.length, rand: mulberry32(5150) });
     this.lanternOff = lanternGroup.userData.aOff as THREE.InstancedBufferAttribute;
+    for (let i = mainSpots.length; i < spots.length; i++) this.lanternOff.setX(i, 0);                     // all of them lit: they show the way
     this.group.add(lanternGroup);
     // --- boulders & leaf litter along the climb ---
     const rocks: { x: number; y: number; z: number; s: number; r: number }[] = [];
     for (let i = 0; i < 170; i++) {
       const s = rand() * P.total, sg = P.segAt(s), lat = (rand() < 0.5 ? -1 : 1) * (sg.width / 2 + 1.5 + rand() * 26), f = this.frame(s, lat);
       if (this.nearPad(f.x, f.z, 1)) continue;
-      rocks.push({ x: f.x, y: this.terrainAt(f.x, f.z), z: f.z, s: 0.5 + Math.pow(rand(), 2.2) * 2.4, r: rand() * 6.28 });
+      const size = 0.5 + Math.pow(rand(), 2.2) * 2.4, at = this.trail.beside(f.x, f.z, 1.7 + size);      // a boulder in the way rolls to the side
+      rocks.push({ x: at.x, y: this.terrainAt(at.x, at.z), z: at.z, s: size, r: rand() * 6.28 });
     }
     this.group.add(buildBoulders(rocks, m, rand));
     const leaves: { x: number; y: number; z: number }[] = [];
@@ -349,14 +365,14 @@ export class World {
     // --- era layers (rails, lamps, signs, skyline) + wind-reactive ferns ---
     const ep = buildEraProps(this, m, rand);
     this.group.add(ep.group); this.eraProps.push(...ep.props); this.valley = ep.valley;
-    this.group.add(buildUndergrowth(this, m, rand, spots, rocks));
+    this.group.add(buildUndergrowth(this, m, rand, mainSpots, rocks));
     // enterable halls: walls, altar, era-specific furnishing, the 2126 cave-in
     this.interiors = new Interiors(this, halls, m, this.matMap(), [{ g: romon, sc: 1.4, radius: 2.6, yMin: 3.2 }, { g: temizuya, sc: 1.5, radius: 1.5, yMin: 2.4 }]);
     for (const p of this.interiors.props) this.eraProps.push(p);
     // Reclaimed-Future overgrowth layer (weeds, ferns, moss, vines); visible only in eras whose pack enables it
     const og = packAt(3).overgrowth;
     if (og.weeds + og.ferns + og.moss + og.vines > 0) {
-      const ogGroup = buildOvergrowth(this, m, mulberry32(9001), og, ruins.stems, [...spots, ...ep.lampSpots.map((l) => ({ x: l.x, y: l.y, z: l.z, s: 1.4 }))]);
+      const ogGroup = buildOvergrowth(this, m, mulberry32(9001), og, ruins.stems, [...mainSpots, ...ep.lampSpots.map((l) => ({ x: l.x, y: l.y, z: l.z, s: 1.4 }))]);
       this.group.add(ogGroup);
       this.eraProps.push({ obj: ogGroup, mask: eraBits((p) => p.overgrowth.weeds + p.overgrowth.ferns + p.overgrowth.moss + p.overgrowth.vines > 0) });
     }
@@ -385,6 +401,14 @@ export class World {
     this.group.add(this.garden.group); this.disposables.push(this.garden);
     // landmark: just inside the garden gate, looking across the pond (not in the middle of it)
     const gp = this.garden.toWorld(0, 8.6); koi.x = gp.x; koi.z = gp.z; koi.yaw = this.garden.rot;
+    const sign = this.frame(seg('senbon').s0 + 2.9, 2.9), out = this.garden.toWorld(-4.6, -14.1), p0 = this.frame(seg('senbon').s0 - 1.8, 3.7), p1 = this.garden.toWorld(4.4, 12.4);
+    this.trail.build({
+      mats: m, colliders: this.colliders, groundAt: (x, z) => this.groundAt(x, z),
+      free: (x, z) => { const n = P.nearest(x, z), g = this.garden.toLocal(x, z); return n.d > n.hw + 0.5 && !(Math.abs(g.x) < 15.4 && g.z > -15.4 && g.z < 11.4); },
+      signs: [{ x: sign.x, z: sign.z, yaw: Math.atan2(-sign.tx, -sign.tz) }, { ...out, yaw: this.garden.rot }],
+      poles: [{ x: p0.x, z: p0.z, h: 5.6, yaw: 0.5 }, { ...p1, h: 6.5, yaw: 0.8 }],
+    });
+    this.group.add(this.trail.group); this.disposables.push(this.trail);
   }
 
   /** Debug: triangles submitted per mesh (geometry tris x instance count). */
@@ -420,7 +444,7 @@ export class World {
         const n = this.path.nearest(x, z);
         pos[vi * 3] = x; pos[vi * 3 + 1] = this.baseHeight(x, z, n); pos[vi * 3 + 2] = z;
         uv[vi * 2] = x / 6; uv[vi * 2 + 1] = z / 6;
-        const earth = 1 - smooth(n.hw + 0.5, n.hw + 5, n.d);
+        const earth = Math.max(1 - smooth(n.hw + 0.5, n.hw + 5, n.d), 1 - smooth(0.4, 3.6, this.trail.distance(x, z, 4)));
         const v = 0.62 + 0.3 * (vnoise(x * 0.07, z * 0.07));
         col[vi * 3] = v * (0.9 + 0.35 * earth); col[vi * 3 + 1] = v * (1.06 - 0.11 * earth); col[vi * 3 + 2] = v * (0.78 - 0.03 * earth);
       }
@@ -467,7 +491,7 @@ export class World {
       const vert = (i: number, j: number): number => {
         const k = j * W + i; if (vid[k] >= 0) return vid[k];
         const x = r.x0 + i * step, z = r.z0 + j * step, n = this.path.nearest(x, z), h = this.futureHeight(x, z, n) - drop;
-        const earth = 1 - smooth(n.hw + 0.5, n.hw + 5, n.d), v = 0.62 + 0.3 * vnoise(x * 0.07, z * 0.07);
+        const earth = Math.max(1 - smooth(n.hw + 0.5, n.hw + 5, n.d), 1 - smooth(0.4, 3.6, this.trail.distance(x, z, 4))), v = 0.62 + 0.3 * vnoise(x * 0.07, z * 0.07);
         const id = pos.length / 3; vid[k] = id;
         pos.push(x, h, z); uv.push(x / 6, z / 6);
         col.push(v * (0.9 + 0.35 * earth), v * (1.06 - 0.11 * earth), v * (0.78 - 0.03 * earth));

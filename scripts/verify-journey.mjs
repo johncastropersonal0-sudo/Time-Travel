@@ -45,6 +45,10 @@ for (const [n, stage] of plan.entries()) {
   console.log(`  ${stage.id} (${s.clues.length} clues, ${stage.machine}) -> ${next.id}: ${await checkGates(next.id)} gates stand`);
 }
 
+// the side path: the koi garden and the lookout can be walked to from the entrance in every era
+for (const e of [0, 1, 2, 3]) for (const g of await D('reach', e)) if (g.d > (g.id === 'koi' ? 6.5 : 1)) fail(`${g.id} cannot be reached on foot in era ${e} (${g.d} m away)`);
+console.log('  every clue, machine, the koi garden and the lookout can be reached on foot in all four eras');
+
 // hurried and reversed travel: every request lands, gates never drift, nothing is left behind
 const once = async () => { for (const e of [1, 0, 2, 3, 0, 1, 2, 1, 3, 2, 0, 3, 1, 0]) { await D('travelTo', e); await D('advance', 0.3 + ((e * 7 + 3) % 5) * 1.4); } await D('advance', 20); await settled(); };
 await once(); await checkGates('after hurried travel'); await wait(300);
