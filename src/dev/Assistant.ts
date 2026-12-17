@@ -8,7 +8,9 @@ import type { DevContext } from './DevPanel';
 /**
  * The fire guardian as the owner's assistant while the developer panel is open. It understands requests typed in plain English, carries
  * them out, answers through the guardian's own speech panel, and speaks up by itself when the game gets slow or reports an error.
- * Everything happens in this page: it matches words against the rules below, it is not a language model and sends nothing anywhere.
+ * Without a key it matches words against the rules below: quick, free, and it sends nothing anywhere. With ANTHROPIC_API_KEY in .env.local
+ * (read by the dev server only, see vite.config.ts) `chat()` asks Claude instead: it understands anything, answers in its own words, and
+ * does what was asked by naming commands, which the rules below then carry out. It is sent the typed request and a short description of the game.
  */
 export interface Reply { mood: Mood; en: string }
 interface Note { text: string; where: string; when: string }
@@ -89,6 +91,34 @@ export class Assistant {
     return replies;
   }
 
+  private brain: boolean | null = null; private memory: { role: 'user' | 'assistant'; content: string }[] = [];
+  /** the dev server has a key for Claude */
+  private async smart(): Promise<boolean> {
+    if (this.brain === null) { try { this.brain = !!((await (await fetch('/__assistant')).json()) as { enabled?: boolean }).enabled; } catch { this.brain = false; } }
+    return this.brain;
+  }
+  /** what Claude is told about the game right now */
+  private brief(): string {
+    const { era, journey, controller } = this.c, L = journey?.logic, p = controller.pos;
+    return `You are the fire guardian, a small friendly blue flame spirit, and in this developer panel you are the personal assistant of the game's owner, who is building a first-person 3D recreation of Fushimi Inari Taisha in Kyoto with time travel (eras: modern 2026, Edo, Meiji, future 2126) and a journey of five puzzle stages. Speak like a warm, quick, capable assistant, in short plain sentences. You cannot see or change the code; you can only control the running game through commands, and answer questions about it.
+Commands you may list in "commands" (each a short English phrase, done in order; use only these forms): "go to <place>" with places entrance, romon, honden, senbon, okusha, yotsutsuji, summit, koi garden, lookout; "<era>" with edo, meiji, modern, future (add "now" to switch instantly); weather: golden, sunset, morning, twilight, overcast, rain, fog; "stage 1" to "stage 5"; "next stage"; "read all clues"; "solve"; "take me to the next clue"; "hint"; "fly", "land"; "faster", "slower", "speed 1/3/8/10/50/100"; "remove the fog", "bring the fog back"; "hide the text", "show the text"; "low quality", "medium quality", "high quality"; "status", "errors", "show notes", "copy notes", "note: <text>"; "be happy/sad/angry/worried/calm"; "play the opening", "skip". Only list commands the owner asked for. If a request cannot be done with these, say so honestly. Never invent results: after commands run, the owner sees what the game did.
+Now: ${ERA_DATA[era.era].name.en}, ${this.place}, x ${p.x.toFixed(0)} z ${p.z.toFixed(0)}, ${this.fps} FPS on ${this.c.tier()}, ${this.errors.length} errors${this.errors.length ? ` (latest: ${this.errors[this.errors.length - 1]})` : ''}, ${this.notes().length} notes${L ? `, stage ${L.index + 1} of ${L.pack.stages.length} "${L.stage.title.en}", ${L.found.size} of ${L.stage.clues.length} clues read, next: ${(L.nextClue ?? L.stage.machine).title.en}` : ''}.`;
+  }
+  /** a typed request, answered by Claude when there is a key, else by the rules */
+  async chat(text: string): Promise<Reply[]> {
+    if (!(await this.smart())) return this.ask(text);
+    try {
+      const r = await fetch('/__assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ system: this.brief(), messages: [...this.memory, { role: 'user', content: text }] }) });
+      const a = (await r.json()) as { say?: string; mood?: string; commands?: unknown; error?: string };
+      if (!r.ok || !a.say) { const out = [hm(`Claude did not answer (${a.error ?? r.status}). I will use my own rules.`), ...this.ask(text)]; return out; }
+      const cmds = (Array.isArray(a.commands) ? a.commands : []).map(String).slice(0, 8), failed: string[] = [], done: string[] = [];
+      for (const c of cmds) { const s = c.toLowerCase().replace(/[^\w\s×%-]/g, ' ').replace(/\s+/g, ' ').trim(), x = this.run(s) ?? this.run(correct(s)); if (x) done.push(x.en); else failed.push(c); }
+      this.memory.push({ role: 'user', content: text }, { role: 'assistant', content: `${a.say}${cmds.length ? ` [did: ${cmds.join('; ')}]` : ''}` }); this.memory = this.memory.slice(-12);
+      const out = [{ mood: (MOODS as readonly string[]).includes(a.mood ?? '') ? a.mood as Mood : 'calm', en: a.say }, ...(failed.length ? [hm(`I could not do: ${failed.join(', ')}.`)] : [])];
+      this.say(out); return out;
+    } catch { return [hm('Claude could not be reached. I will use my own rules.'), ...this.ask(text)]; }
+  }
+
   private write(text: string): Reply {
     const { controller: { pos: p }, era } = this.c, all = this.notes();
     all.push({ text, where: `${this.place}, ${ERA_DATA[era.era].name.en}, x ${p.x.toFixed(1)} z ${p.z.toFixed(1)}`, when: new Date().toLocaleString() }); this.keep(all);
@@ -128,7 +158,7 @@ export class Assistant {
     if (has(/\b(stop|don t|no) fly\w*|\bland\b|^walk$/)) { controller.fly = false; return ok('Back on your feet.'); }
     if (has(/\bfly\w*\b/)) { this.wake(); controller.fly = true; return ok('You can fly. Space is up, C is down.'); }
     const x = /\b(\d+)\s?(x|×|times)(\s|$)/.exec(s);
-    if (x || has(/\b(fast\w*|slower|speed)\b/)) { const ks = [1, 3, 8, 10, 50], i = ks.findIndex((k) => k >= controller.boost); controller.boost = x ? Math.min(50, Math.max(1, +x[1])) : has(/\bfast\w*\b/) ? ks[Math.min(4, i + 1)] : 1; return ok(controller.boost === 1 ? 'Normal speed.' : `You are ${controller.boost} times as fast.`); }
+    if (x || has(/\b(fast\w*|slower|speed)\b/)) { const ks = [1, 3, 8, 10, 50, 100], i = ks.findIndex((k) => k >= controller.boost); controller.boost = x ? Math.min(100, Math.max(1, +x[1])) : has(/\bfast\w*\b/) ? ks[Math.min(5, i + 1)] : 1; return ok(controller.boost === 1 ? 'Normal speed.' : `You are ${controller.boost} times as fast.`); }
     // ---- the journey
     if (journey && JOURNEY) {
       if (has(/\bskip\b/)) { const on = journey.opening.active; this.wake(); return on ? ok('Opening skipped.') : tell('There is nothing to skip just now.'); }

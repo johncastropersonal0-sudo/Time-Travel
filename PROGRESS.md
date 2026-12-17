@@ -360,3 +360,8 @@ The few banks over 38 degrees (0.1 %) lie beside the first stairs and around the
 - New in every stage: `memory` (what the guardian tells after solving; time moves on only after it; H skips a sentence). Only stage 1 has one so far; 2-5 get theirs with their puzzles.
 - Two plaques (lore, not the answer) unseal the machine. The name for the last gate stays "Hikaru" (puzzle 5).
 - verify:journey: machines are reached from their edge (within 2 m), not their centre.
+
+## Extra: the assistant can use Claude (optional) and a 100x speed
+- `vite.config.ts` (dev server only): `/__assistant` forwards the typed request and a short game description to the Claude API (model claude-sonnet-5-5) with one tool, `act` (say, mood, commands). The key is ANTHROPIC_API_KEY in `.env.local` (git-ignored) and never reaches the page or `dist`. Without a key the rules in Assistant.ts answer as before.
+- Claude does things by naming commands from the rules' vocabulary, which the existing code runs: no new way to change the game. Sent out: the typed text, the last 12 turns and place/era/FPS/stage; nothing personal.
+- Speed buttons: 1, 3, 8, 10, 50, 100.

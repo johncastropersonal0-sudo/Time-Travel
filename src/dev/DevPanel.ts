@@ -57,7 +57,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     sync = () => { for (const [b, is] of on) b.classList.toggle('on', is()); w.value = ctx.weather(); };
     // the guardian takes requests
     const f = el('form'), ask = el('input', '', f), log = el('div', 'Try: go to edo and make it rain'); f.className = 'ask'; log.className = 'log'; ask.type = 'text'; ask.placeholder = 'Ask the guardian…'; ask.autocomplete = 'off'; ask.spellcheck = false; ask.setAttribute('aria-label', 'Ask the guardian');
-    f.addEventListener('submit', (e) => { e.preventDefault(); const t = ask.value.trim(); if (!t) return; ask.value = ''; log.replaceChildren(); el('b', `${t}\n`, log); log.append(guide.ask(t).map((r) => r.en).join('\n')); sync(); });
+    f.addEventListener('submit', (e) => { e.preventDefault(); const t = ask.value.trim(); if (!t) return; ask.value = ''; log.replaceChildren(); el('b', `${t}\n`, log); const wait = el('i', '…', log); void guide.chat(t).then((r) => { wait.remove(); log.append(r.map((x) => x.en).join('\n')); sync(); }); });
     ask.addEventListener('keydown', (e) => { if (e.code === 'Escape') ask.blur(); });
     const eras = row('Time');
     for (const e of [1, 2, 0, 3] as EraId[]) button(eras, ERA_DATA[e].name.en, () => { if (instant) era.setImmediate(e); else era.travelTo(e, camera.position); });
@@ -71,7 +71,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     }
     const move = row('Moving');
     lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);
-    for (const k of [1, 3, 8, 10, 50]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
+    for (const k of [1, 3, 8, 10, 50, 100]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     el('h3', 'Weather'); const w = el('select'); w.setAttribute('aria-label', 'Weather');
     for (const id of WEATHER_ORDER) { const o = el('option', WEATHER[id].en, w); o.value = id; }
