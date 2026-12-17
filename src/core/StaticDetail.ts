@@ -4,6 +4,7 @@ import * as THREE from 'three';
  * Keeps the GPU from processing geometry nobody can see. Nothing is removed from the world; per frame it only decides what to draw:
  *  - distance detail: dense static parts (statues, pond stonework, rounded gate beams) get coarser copies whose corners are merged
  *    on a grid smaller than the pixels they cover at that distance, so the switch is not visible;
+ *  - specks: a set of pebbles is skipped once its largest stone is smaller than a pixel;
  *  - hills: an object more than 60 m away that lies completely behind the mountain is skipped;
  *  - tiles: map-wide meshes (terrain, railings and posts along the path, boulders, lanterns) are cut into cells so that the parts
  *    behind the camera are skipped and the distance detail works per cell.
@@ -12,6 +13,7 @@ const CELLS = [0.012, 0.025, 0.05, 0.1, 0.2];   // merge grid per level (m)
 const PIXEL = 0.6;                              // a level is used once its grid is smaller than this many pixels
 const HILL_MIN = 60;                            // never skip anything closer than this (it may still cast a visible shadow)
 const PER_FRAME = 60;
+const SPECK = 0.7;                              // sets of small stones are skipped once the largest is smaller than this many pixels
 
 type Arr = THREE.TypedArray;
 const triCount = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -102,7 +104,7 @@ function tile(o: THREE.Mesh, size: number): void {
   if (rest.length) o.add(...rest);
 }
 
-interface Item { o: THREE.Mesh; full: THREE.BufferGeometry; lods: { g: THREE.BufferGeometry; cell: number }[] }
+interface Item { o: THREE.Mesh; full: THREE.BufferGeometry; /** size (m) of the largest stone, 0 for anything else */ speck: number; lods: { g: THREE.BufferGeometry; cell: number }[] }
 
 export class StaticDetail {
   private items: Item[] = [];
@@ -144,13 +146,14 @@ export class StaticDetail {
         }
       }
       if (lods.length) this.stats.withDetailLevels++;
-      this.items.push({ o, full: g, lods });
+      const grain = (o as THREE.InstancedMesh).isInstancedMesh ? 2 * (g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere!)).radius * (scale.get(g) ?? 1) : 0;
+      this.items.push({ o, full: g, speck: grain < 0.4 ? grain : 0, lods });
     }
     this.stats.objects = this.items.length;
   }
 
   private behindHill(c: THREE.Vector3, r: number): boolean {
-    const e = this.eye, dx = c.x - e.x, dz = c.z - e.z, d = Math.hypot(dx, dz); if (r > 60 || d - r < HILL_MIN) return false;
+    const e = this.eye, dx = c.x - e.x, dz = c.z - e.z, d = Math.sqrt(dx * dx + dz * dz); if (r > 60 || d - r < HILL_MIN) return false;
     const { x0, z0 } = this.bounds, { gx, gz, grid } = this, ey = e.y + 1.2, top = c.y + r - ey, n = Math.floor((d - r) / 4);   // the eye is taken higher than it is: jumping never reveals a gap
     for (let k = -1; k <= 1; k += 0.5) {
       const tx = dx - (dz / d) * k * r, tz = dz + (dx / d) * k * r; let blocked = false;
@@ -165,16 +168,16 @@ export class StaticDetail {
     return true;
   }
 
-  /** `pixelsPerRadian`: drawing-buffer height / (2 tan(fov / 2)). A share of the list is looked at per frame, all of it after a teleport. */
-  update(eye: THREE.Vector3, pixelsPerRadian: number): void {
+  /** `coarse` > 1 uses the coarser copies earlier (quality tier); `pixelsPerRadian`: drawing-buffer height / (2 tan(fov / 2)). A share of the list is looked at per frame, all of it after a teleport. */
+  update(eye: THREE.Vector3, pixelsPerRadian: number, coarse: number): void {
     const n = this.items.length, count = eye.distanceToSquared(this.eye) > 64 ? n : Math.min(PER_FRAME, n); this.eye.copy(eye);
     for (let q = 0; q < count; q++) {
       const it = this.items[this.next]; this.next = (this.next + 1) % n;
       const s = sphereOf(it.o), r = s.radius; this.c.copy(s.center).applyMatrix4(it.o.matrixWorld);
-      const hide = this.behindHill(this.c, r);
+      const gap = Math.max(0, this.c.distanceTo(eye) - r), hide = (it.speck > 0 && it.speck * pixelsPerRadian < SPECK * gap) || this.behindHill(this.c, r);
       if (hide === it.o.layers.isEnabled(0)) { if (hide) it.o.layers.disable(0); else it.o.layers.enable(0); this.stats.behindHill += hide ? 1 : -1; }
       if (!it.lods.length) continue;
-      const px = Math.max(0, this.c.distanceTo(eye) - r) / pixelsPerRadian * PIXEL; let g = it.full;
+      const px = (gap / pixelsPerRadian) * PIXEL * coarse; let g = it.full;
       for (const l of it.lods) if (l.cell < px) g = l.g;
       if (it.o.geometry !== g) it.o.geometry = g;
     }

@@ -17,6 +17,7 @@ const CSS = `
 #card h2{margin:0 0 2px;font:600 clamp(22px,3vw,34px)/1.2 ui-serif,Georgia,serif;letter-spacing:.04em}
 #card .ct{font:500 16px/1.4 ui-serif,Georgia,serif;opacity:.85;margin-bottom:8px}
 #card p{margin:4px 0;font:500 15.5px/1.6 ui-serif,Georgia,serif}#card .cj{opacity:.8;font-size:14px}
+body.menu #card,body.menu #prompt{opacity:0!important}
 #fade{position:fixed;inset:0;background:#f4ead6;opacity:0;transition:opacity .85s;pointer-events:none;z-index:28}#fade.on{opacity:1}
 `;
 
@@ -25,6 +26,8 @@ export class StageHUD {
   private box = document.createElement('div'); private cardEl = document.createElement('div'); private fadeEl = document.createElement('div');
   private arrow!: HTMLElement; private dist!: HTMLElement;
   private bi = true; private acc = 0; private cardT = 0; private wait = 0; private lastDist = -2;
+  /** the instructions panel is open: title cards wait behind it (it is also how the game starts) */
+  hold = true;
   private now: { st: StagePack; n: number; of: number; found: ReadonlySet<string> } | null = null;
   private shown: { title: Text; text: Text } | null = null;
 
@@ -70,7 +73,8 @@ export class StageHUD {
   /** `distance` along the path in metres (below 0: nothing to find now), `turn` radians to the right of the view */
   update(dt: number, bilingual: boolean, distance: number, turn: number): void {
     if (bilingual !== this.bi) { this.bi = bilingual; this.draw(); if (this.cardT > 0 && this.wait <= 0) this.fill(); }
-    if (this.wait > 0) { if ((this.wait -= dt) <= 0 && this.cardT > 0) this.fill(); }
+    if (this.hold) { /* nobody is reading yet */ }
+    else if (this.wait > 0) { if ((this.wait -= dt) <= 0 && this.cardT > 0) this.fill(); }
     else if (this.cardT > 0 && (this.cardT -= dt) <= 0) this.cardEl.classList.remove('on');
     this.acc += dt; if (this.acc < 0.1 || !this.now) return; this.acc = 0;
     if (distance < 0) return;

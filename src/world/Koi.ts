@@ -144,17 +144,17 @@ export class KoiSchool {
       if (d2 < rr * rr && d2 > 1e-4) { const d = Math.sqrt(d2), k = ((rr - d) / rr) * 2.4 / d; ax += dx * k; az += dz * k; }
     }
     // soft pond wall
-    const rd = Math.hypot(x, z), lim = this.radius - 0.75;
+    const rd = Math.sqrt(x * x + z * z), lim = this.radius - 0.75;
     if (rd > lim) { const k = (rd - lim) * 3.0 / rd; ax -= x * k; az -= z * k; }
     // turn toward the combined steering, limited rate; cruise at the fish's own speed
-    const sp = this.spd[i], al = Math.hypot(ax, az) || 1;
+    const sp = this.spd[i], al = Math.sqrt(ax * ax + az * az) || 1;
     const tx = (ax / al) * sp, tz = (az / al) * sp, k = Math.min(1, 2.6 * dt);
     this.vx[i] += (tx - this.vx[i]) * k; this.vz[i] += (tz - this.vz[i]) * k;
-    const v = Math.hypot(this.vx[i], this.vz[i]);
+    const v = Math.sqrt(this.vx[i] * this.vx[i] + this.vz[i] * this.vz[i]);
     if (v > sp * 1.2) { this.vx[i] *= sp * 1.2 / v; this.vz[i] *= sp * 1.2 / v; }
     this.px[i] = x + this.vx[i] * dt; this.pz[i] = z + this.vz[i] * dt;
     // hard clamp inside the pond (never through the curb)
-    const r2 = Math.hypot(this.px[i], this.pz[i]);
+    const r2 = Math.sqrt(this.px[i] * this.px[i] + this.pz[i] * this.pz[i]);
     if (r2 > this.radius - 0.5) { const s = (this.radius - 0.5) / r2; this.px[i] *= s; this.pz[i] *= s; }
     const yawT = Math.atan2(this.vx[i], this.vz[i]);
     let dy = yawT - this.yaw[i]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));

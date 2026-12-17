@@ -265,14 +265,12 @@ export class Forest {
     const f = this.frustum.setFromProjectionMatrix(this.tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes, cnt = [0, 0, 0], B = this.base, sp = this.sphere;
     const sees = (x: number, y: number, z: number, r: number): boolean => { for (let k = 0; k < 4; k++) { const n = f[k].normal; if (n.x * x + n.y * y + n.z * z + f[k].constant < -r) return false; } return true; };   // the four side planes
     for (let i = 0, n = this.trees.length; i < n; i++) {
-      const lv = this.level[i], x = sp[i * 4], y = sp[i * 4 + 1], z = sp[i * 4 + 2], r = sp[i * 4 + 3] + 1.5 + 0.08 * Math.hypot(x - pos.x, z - pos.z);
+      const lv = this.level[i], x = sp[i * 4], y = sp[i * 4 + 1], z = sp[i * 4 + 2], r = sp[i * 4 + 3] + 1.5 + 0.08 * Math.sqrt((x - pos.x) ** 2 + (z - pos.z) ** 2);
       if (lv > 0 && !sees(x, y, z, r) && !(mirrorY !== null && sees(x, 2 * mirrorY - y, z, r))) continue;
       const j = cnt[lv]++, m = this.meshes[lv], tone = this.trees[i].tone;
-      for (const o of [m.trunk, m.foliage]) {
-        const M = o.instanceMatrix.array, C = o.instanceColor!.array;
-        for (let k = 0; k < 16; k++) M[j * 16 + k] = B[i * 16 + k];
-        C[j * 3] = C[j * 3 + 1] = C[j * 3 + 2] = tone;
-      }
+      const M = m.trunk.instanceMatrix.array, N = m.foliage.instanceMatrix.array, C = m.trunk.instanceColor!.array, D = m.foliage.instanceColor!.array;
+      for (let k = 0; k < 16; k++) M[j * 16 + k] = N[j * 16 + k] = B[i * 16 + k];
+      for (let k = 0; k < 3; k++) C[j * 3 + k] = D[j * 3 + k] = tone;
     }
     for (let lv = 0; lv < 3; lv++) for (const o of [this.meshes[lv].trunk, this.meshes[lv].foliage]) {
       o.count = cnt[lv];

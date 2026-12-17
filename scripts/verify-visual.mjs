@@ -13,55 +13,14 @@
  * An already running dev server on port 5173 is reused (a second Vite in the same folder can clash with it).
  * If Playwright is not installed the script says so and exits with code 2 (install: npm i -D playwright && npx playwright install chromium).
  */
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { resolve } from 'node:path';
+import { arg, finish, flag, openGame } from './browser.mjs';
 
-const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? '').split('=')[1] ?? d;
-const flag = (k) => process.argv.includes(`--${k}`);
 const quality = arg('quality', 'low'), useGpu = flag('gpu'), quick = flag('quick');
-const [vw, vh] = arg('size', '1280x720').split('x').map(Number);
-const outDir = resolve('artifacts/screenshots');
-
-let chromium;
-try { ({ chromium } = await import('playwright')); } catch {
-  console.error('verify:visual needs Playwright, which is not installed.\n  Install it with:  npm i -D playwright && npx playwright install chromium\n  Alternative check (no browser): npm run typecheck && npm run build');
-  process.exit(2);
-}
-
-const freePort = () => new Promise((ok, no) => { const s = createServer(); s.listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); }); s.on('error', no); });
-let server = null, url = arg('url', '');
-if (!url) {
-  try { const r = await fetch('http://localhost:5173/'); if (r.ok && /Fushimi/.test(await r.text())) { url = 'http://localhost:5173/'; console.log('reusing the dev server already running on port 5173'); } } catch { /* nothing running there */ }
-}
-if (!url) {
-  const port = await freePort();
-  server = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: ['ignore', 'pipe', 'pipe'] });
-  url = `http://127.0.0.1:${port}/`;
-  let up = false; const t0 = Date.now();
-  while (!up && Date.now() - t0 < 60000) { try { const r = await fetch(url); up = r.ok; } catch { await new Promise((r) => setTimeout(r, 400)); } }
-  if (!up) { server.kill(); console.error('dev server did not start'); process.exit(1); }
-}
-const stop = () => { if (server && !server.killed) server.kill('SIGTERM'); };
-process.on('exit', stop); process.on('SIGINT', () => { stop(); process.exit(130); });
-
-mkdirSync(outDir, { recursive: true });
-const args = useGpu ? ['--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const browser = await chromium.launch({ args });
-const page = await browser.newPage({ viewport: { width: vw, height: vh } });
-const problems = [], notes = [];
-const IGNORE = /GPU stall|ReadPixels|Automatic fallback to software WebGL|swiftshader/i;
-page.on('pageerror', (e) => problems.push(`PAGE ERROR: ${e.message}`));
-page.on('console', (m) => { const t = m.text(); if (['error', 'warning'].includes(m.type()) && !IGNORE.test(t)) problems.push(`CONSOLE ${m.type().toUpperCase()}: ${t.slice(0, 300)}`); });
-page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) problems.push(`REQUEST FAILED: ${r.url()}`); });
-
-const sep = url.includes('?') ? '&' : '?';
-await page.goto(`${url}${sep}quality=${quality}&dyn=0&test`);
-await page.waitForFunction(() => window.__READY__ === true, null, { timeout: 300000 });
-await page.waitForTimeout(1500);
-await page.evaluate(() => { document.getElementById('info')?.remove(); });
-const D = (f, ...a) => page.evaluate(([f, a]) => window.__DEBUG_CAMERA__[f](...a), [f, a]);
+const outDir = resolve('artifacts/screenshots'); mkdirSync(outDir, { recursive: true });
+const { page, problems, hook: D, close } = await openGame({ quality, gpu: useGpu, size: arg('size', '1280x720') });
+const notes = [];
 
 const eras = quick ? ['modern', 'future'] : ['modern', 'edo', 'meiji', 'future'];
 const views = [['entrance', 0, -0.1], ['senbon', 0, -0.1], ['honden', 0, -0.1], ['okusha', 0.6, -0.12], ['yotsutsuji', 0, -0.05], ['koi', 0, -0.18]];
@@ -92,10 +51,9 @@ const trees = [];
 for (const e of ['modern', 'edo', 'meiji', 'future']) { await D('setEra', e); const s = await D('stats'); trees.push(`${e}:${s.trees}`); if (s.trees !== 1900) problems.push(`tree count in ${e} is ${s.trees}, expected 1900`); }
 notes.push(`tree counts  ${trees.join('  ')}`);
 const perf = await D('perf'); notes.push(`programs ${perf.programs}, geometries ${perf.geometries}, textures ${perf.textures}`);
-await browser.close(); stop();
+await close();
 
 writeFileSync(`${outDir}/report.txt`, `${new Date().toISOString()}\nquality=${quality} gpu=${useGpu}\nshots: ${shots.length}\n${notes.join('\n')}\nproblems: ${problems.length}\n${problems.join('\n')}\n`);
 console.log(`${shots.length} screenshots saved to ${outDir}`);
 for (const n of notes) console.log(n);
-if (problems.length) { console.error(`\nFAILED with ${problems.length} problem(s):`); for (const p of problems.slice(0, 20)) console.error('  - ' + p); process.exit(1); }
-console.log('PASS: no console, page or WebGL errors; tree count 1900 in every era; eye height correct at every viewpoint.');
+finish(problems, 'no console, page or WebGL errors; tree count 1900 in every era; eye height correct at every viewpoint.');

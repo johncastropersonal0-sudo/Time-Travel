@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sharedUniforms, type EraId } from '../materials/Weathering';
-import { openDataPack, packLoadState } from '../packs/registry';
-import type { PackId } from '../packs/schema';
+import { JOURNEY, eraSlot, openDataPack, packLoadState } from '../packs/registry';
+import type { PackId, StagePack } from '../packs/schema';
 import type { TierName, AdaptiveQuality } from '../core/Quality';
 import type { World } from '../world/World';
 import type { Garden } from '../world/Garden';
@@ -19,7 +19,7 @@ import type { makeWaterSSR } from '../post/WaterSSR';
 import { VARIANTS } from '../world/GateRuins';
 
 /**
- * `window.__DEBUG_CAMERA__`: camera placement, era setting and measurements for the automated checks (npm run verify:visual).
+ * `window.__DEBUG_CAMERA__`: camera placement, era setting and measurements for the automated checks (npm run verify:visual and verify:journey).
  * It is loaded only by the dev server and only with `?test` in the address, so normal play has no teleport or time-travel shortcut
  * and production builds do not contain this file at all.
  */
@@ -71,6 +71,8 @@ export interface TestHook {
   /** current stage, its clues, machine parts and progress */
   story: () => ReturnType<Journey['probe']> | null;
   stands: () => ReturnType<Journey['stands']>;
+  /** the stages in the order they are played, and which machine parts to use in turn to solve each one */
+  plan: () => { id: string; era: number; clues: string[]; machine: string; solution: number[] }[];
   /** which of the stage props (and the koi garden) can be walked to from the entrance in an era, by the player's own movement rules */
   reach: (era: number) => { id: string; d: number }[];
   eraState: () => { era: number; target: number; active: boolean; state: string; packState: string; progress: number; mix: number };
@@ -83,6 +85,11 @@ export interface TestHook {
   state: () => { x: number; y: number; z: number; eyeY: number; yaw: number; pitch: number; groundY: number; grounded: boolean };
 }
 declare global { interface Window { __DEBUG_CAMERA__?: TestHook } }
+
+function solution({ puzzle: p }: StagePack['machine']): number[] {
+  if (p.kind === 'dials') return p.answer.flatMap((a, i) => Array<number>((a - p.start[i] + p.options.length) % p.options.length).fill(i));
+  return p.kind === 'sequence' ? [...p.answer] : p.kind === 'parts' ? p.options.map((_, i) => i) : [0];
+}
 
 export function installTestHook(ctx: TestContext): void {
   const { world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive, journey, onSetting, applyShadowPreset, setAO, live, resetReflection } = ctx;
@@ -162,6 +169,7 @@ export function installTestHook(ctx: TestContext): void {
     travelTo: (e) => era.travelTo(eraIdx(e), camera.position),
     story: () => journey?.probe() ?? null,
     stands: () => journey?.stands() ?? [],
+    plan: () => (JOURNEY?.stages ?? []).map((s) => ({ id: s.id, era: eraSlot(s.era), clues: s.clues.map((c) => c.id), machine: s.machine.id, solution: solution(s.machine) })),
     reach: (e) => {
       const was = world.future, P = world.path, C = world.colliders, G = 0.4, e0 = world.landmarks[0], seen = new Map<number, number>(), q: number[] = [];
       world.setFuture(e === 3); C.setEra(e);

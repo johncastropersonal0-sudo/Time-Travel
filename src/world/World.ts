@@ -1,6 +1,6 @@
 import { Garden } from './Garden';
 import * as THREE from 'three';
-import { MountainPath } from './MountainPath';
+import { MountainPath, type Nearest } from './MountainPath';
 import type { AssetManager } from '../core/AssetManager';
 import { applyPBRSet, patchWeathering } from '../materials/Weathering';
 import { createMaterials, type Mats } from '../materials/Materials';
@@ -71,14 +71,14 @@ export class World {
     const hw = n.hw;
     let h = n.py - 0.6 + 0.3 * smooth(hw, hw + 2, n.d);
     // Hillside rises on the inland side and falls away on the south-east side, opening the Kyoto valley vista.
-    const sv = n.d > 1e-3 ? ((x - n.px) * 0.6 + (z - n.pz) * 0.8) / Math.hypot(x - n.px, z - n.pz) : 0;
+    const sv = n.d > 1e-3 ? ((x - n.px) * 0.6 + (z - n.pz) * 0.8) / Math.sqrt((x - n.px) ** 2 + (z - n.pz) ** 2) : 0;
     const wall = 1 - 1.95 * smooth(0.15, 0.7, sv);
     h += wall * 70 * Math.tanh((Math.max(0, n.d - hw - 1.5) * 0.45) / 70);
     if (withEdge) { const edge = Math.min(x - BOUNDS.x0, BOUNDS.x1 - x, z - BOUNDS.z0, BOUNDS.z1 - z); h -= 150 * smooth(46, 0, edge); }
     h += fbm(x * 0.018, z * 0.018, 4) * 16 * smooth(hw + 4, hw + 45, n.d);
     h += fbm(x * 0.13, z * 0.13, 3) * 1.1 * smooth(hw + 3, hw + 16, n.d);
     if (withPond) {
-      for (const p of this.pads) h += (p.y - h) * (1 - smooth(p.r, p.r + p.blend, Math.hypot(x - p.x, z - p.z)));
+      for (const p of this.pads) h += (p.y - h) * (1 - smooth(p.r, p.r + p.blend, Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2)));
     }
     return h;
   }
@@ -111,8 +111,9 @@ export class World {
   }
 
   /** Walkable surface height: stepped stair/landing tops on the path, terrain elsewhere. */
+  private near: Nearest = { d: 0, s: 0, hw: 0, py: 0, px: 0, pz: 0 };   // reused: the ground is asked for some twenty times a frame
   groundAt(x: number, z: number): number {
-    const n = this.path.nearest(x, z);
+    const n = this.path.nearest(x, z, this.near);
     if (n.d < n.hw) return this.path.steppedY(n.s);
     return this.futureMode ? this.futureHeight(x, z, n) : this.baseHeight(x, z, n);
   }

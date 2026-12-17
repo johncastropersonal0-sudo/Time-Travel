@@ -3,6 +3,8 @@
  * `?quality=low|medium|high` or the settings panel (stored in localStorage), and stepped DOWN at run time when the
  * frame time stays over budget. Every number a tier controls lives in TIERS so it is easy to tune.
  */
+import type { Material, Mesh, MeshPhysicalMaterial, Object3D } from 'three';
+
 export type TierName = 'low' | 'medium' | 'high';
 
 export interface Tier {
@@ -23,14 +25,20 @@ export interface Tier {
   cover: number;
   /** particle / leaf budget multiplier */
   particles: number;
+  /** pooled lamp lights that shade the scene (each one is paid for in every pixel) */
+  lamps: 2 | 4;
+  /** lacquer clear coat and cloth sheen: a second highlight per light */
+  coats: boolean;
+  /** how much earlier the coarser copies of far-away things are used (StaticDetail.ts) */
+  coarse: number;
   /** frame time (ms) above which, with the render scale already at its lowest, the next lower tier takes over */
   budgetMs: number;
 }
 
 export const TIERS: Record<TierName, Tier> = {
-  high:   { pixelRatioCap: 1.5, minScale: 0.7,  msaa: 4, shadow: 'medium',   ao: true,  rays: true,  bloom: true,  planar: true,  lod: 1.0,  cover: 1.0,  particles: 1.0,  budgetMs: 16.6 },
-  medium: { pixelRatioCap: 1.0, minScale: 0.6, msaa: 2, shadow: 'low', ao: true,  rays: true,  bloom: true,  planar: true,  lod: 0.8,  cover: 0.9,  particles: 0.7,  budgetMs: 20 },
-  low:    { pixelRatioCap: 1.0, minScale: 0.5,  msaa: 0, shadow: 'minimal',    ao: false, rays: false, bloom: false, planar: false, lod: 0.6,  cover: 0.75, particles: 0.4,  budgetMs: 30 },
+  high:   { pixelRatioCap: 1.5, minScale: 0.7,  msaa: 4, shadow: 'medium',   ao: true,  rays: true,  bloom: true,  planar: true,  lod: 1.0,  cover: 1.0,  particles: 1.0,  lamps: 4, coats: true,  coarse: 1,   budgetMs: 16.6 },
+  medium: { pixelRatioCap: 1.0, minScale: 0.6, msaa: 2, shadow: 'low', ao: true,  rays: true,  bloom: true,  planar: true,  lod: 0.8,  cover: 0.9,  particles: 0.7,  lamps: 4, coats: true,  coarse: 1,   budgetMs: 20 },
+  low:    { pixelRatioCap: 1.0, minScale: 0.5,  msaa: 0, shadow: 'minimal',    ao: false, rays: false, bloom: false, planar: false, lod: 0.6,  cover: 0.75, particles: 0.4,  lamps: 2, coats: false, coarse: 1.8, budgetMs: 30 },
 };
 export const ORDER: TierName[] = ['high', 'medium', 'low'];
 
@@ -40,8 +48,21 @@ export function requestedTier(stored: string | null): TierName | 'auto' {
   return q === 'low' || q === 'medium' || q === 'high' ? q : 'auto';
 }
 
+/** A device that had to be stepped down starts there next time instead of stuttering its way down again; forgotten after three days, in case it was only busy. */
+const SEEN = 'fushimi.autoTier', SEEN_MS = 3 * 864e5;
+export function rememberTier(tier: TierName | null): void {
+  try { if (tier) localStorage.setItem(SEEN, JSON.stringify({ tier, at: Date.now() })); else localStorage.removeItem(SEEN); } catch { /* storage may be unavailable */ }
+}
+function steppedDownTo(): TierName | null {
+  try { const s = JSON.parse(localStorage.getItem(SEEN) ?? 'null') as { tier?: TierName; at?: number } | null; return s?.tier && ORDER.includes(s.tier) && Date.now() - (s.at ?? 0) < SEEN_MS ? s.tier : null; } catch { return null; }
+}
+
 /** Start-up pick from GPU / device hints (no benchmark frames, so there is no start-up hitch). */
 export function detectTier(gl: WebGLRenderingContext | WebGL2RenderingContext): { tier: TierName; why: string } {
+  const d = fromDevice(gl), seen = steppedDownTo();
+  return seen && ORDER.indexOf(seen) > ORDER.indexOf(d.tier) ? { tier: seen, why: 'too slow at a higher setting last time' } : d;
+}
+function fromDevice(gl: WebGLRenderingContext | WebGL2RenderingContext): { tier: TierName; why: string } {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
   const nav = navigator as Navigator & { deviceMemory?: number };
@@ -51,6 +72,18 @@ export function detectTier(gl: WebGLRenderingContext | WebGL2RenderingContext): 
   if ((nav.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4) return { tier: 'low', why: 'few cores / little memory' };
   if (/NVIDIA|GeForce|RTX|GTX|Radeon RX|Radeon Pro/i.test(gpu)) return { tier: 'high', why: `discrete GPU (${gpu})` };
   return { tier: 'medium', why: `integrated / unknown GPU (${gpu || 'unknown'})` };
+}
+
+/** switch clear coat and sheen of every material under `root` off or back on (their shaders are rebuilt, so only while loading or when the player picks a tier) */
+export function setCoats(root: Object3D, on: boolean): void {
+  const done = new Set<Material>();
+  root.traverse((o) => {
+    const m = (o as Mesh).material as MeshPhysicalMaterial | undefined;
+    if (!m?.isMeshPhysicalMaterial || done.has(m)) return;
+    done.add(m);
+    const was = (m.userData.coats ??= [m.clearcoat, m.sheen]) as [number, number], cc = on ? was[0] : 0, sh = on ? was[1] : 0;
+    if (m.clearcoat !== cc || m.sheen !== sh) { m.clearcoat = cc; m.sheen = sh; m.needsUpdate = true; }
+  });
 }
 
 /**

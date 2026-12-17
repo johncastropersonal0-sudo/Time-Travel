@@ -32,6 +32,8 @@ export class MountainPath {
   readonly tx: Float32Array; readonly tz: Float32Array;
   readonly hwArr: Float32Array;
   private curve: THREE.CatmullRomCurve3;
+  private last = 0;
+  private gap = 0;        // largest distance between neighbouring samples
 
   constructor() {
     this.curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
@@ -58,6 +60,7 @@ export class MountainPath {
       this.curve.getPointAt(u, p);
       this.curve.getTangentAt(u, t);
       this.xs[i] = p.x; this.zs[i] = p.z;
+      if (i) this.gap = Math.max(this.gap, Math.hypot(p.x - this.xs[i - 1], p.z - this.zs[i - 1]));
       const l = Math.hypot(t.x, t.z) || 1;
       this.tx[i] = t.x / l; this.tz[i] = t.z / l;
       this.hwArr[i] = this.segAt(i).width / 2;
@@ -95,20 +98,24 @@ export class MountainPath {
     return out.normalize();
   }
 
-  nearest(x: number, z: number): Nearest {
-    let best = 1e18, bi = 0;
-    const { xs, zs, count } = this;
+  /** `out` is filled and returned when given (no allocation) */
+  nearest(x: number, z: number, out?: Nearest): Nearest {
+    const { xs, zs, count, gap } = this;
+    let bi = this.last, best = (x - xs[bi]) ** 2 + (z - zs[bi]) ** 2, bd = Math.sqrt(best);            // the last answer is usually close to this one
     for (let i = 0; i < count; i++) {
       const dx = x - xs[i], dz = z - zs[i];
       const d2 = dx * dx + dz * dz;
-      if (d2 < best) { best = d2; bi = i; }
+      if (d2 < best) { best = d2; bi = i; bd = Math.sqrt(d2); } else { const skip = (Math.sqrt(d2) - bd) / gap - 0.01; if (skip > 1) i += Math.floor(skip) - 1; }   // the next samples cannot be nearer yet
     }
+    this.last = bi;
     const dx = x - xs[bi], dz = z - zs[bi];
     const along = dx * this.tx[bi] + dz * this.tz[bi];
     const cross = dx * this.tz[bi] - dz * this.tx[bi];
     const s = Math.min(this.total, Math.max(0, bi + Math.max(-1, Math.min(1, along))));
     const beyond = Math.abs(along) > 1.0 && (bi === 0 || bi === count - 1);
     const d = beyond ? Math.sqrt(best) : Math.abs(cross);
-    return { d, s, hw: this.hwArr[bi], py: this.smoothY(s), px: xs[bi], pz: zs[bi] };
+    const n = out ?? { d: 0, s: 0, hw: 0, py: 0, px: 0, pz: 0 };
+    n.d = d; n.s = s; n.hw = this.hwArr[bi]; n.py = this.smoothY(s); n.px = xs[bi]; n.pz = zs[bi];
+    return n;
   }
 }

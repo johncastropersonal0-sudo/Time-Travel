@@ -94,6 +94,9 @@ export class Journey implements Aimable {
     this.checkpoint(st, true); this.arrive(false);
   }
 
+  /** the instructions panel opens or closes */
+  menu(open: boolean): void { this.hud.hold = open; }
+
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run') return;
     this.logic.enter(0); this.store();

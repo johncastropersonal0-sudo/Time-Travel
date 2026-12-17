@@ -6,7 +6,7 @@ const PLAYER_R = 0.28;
 const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
 const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
 /** (forward, right) offsets in metres sampled for camera clearance */
-const CLEAR_TAPS: [number, number][] = [[0, 0], [0.35, 0], [0.7, 0], [0.45, 0.4], [0.45, -0.4], [0, 0.45], [0, -0.45], [-0.3, 0]];
+const CLEAR_TAPS = [0, 0, 0.35, 0, 0.7, 0, 0.45, 0.4, 0.45, -0.4, 0, 0.45, 0, -0.45, -0.3, 0];
 
 /** First-person controller: pointer-lock look, WASD, Shift brisk, C crouch; eye = groundY + 1.7 / 0.9 (damped). */
 export class Controller {
@@ -21,6 +21,8 @@ export class Controller {
   private vel = new THREE.Vector2();
   private startX = 0; private startZ = 0; private startYaw = 0;
   onLockChange?: (locked: boolean) => void;
+  /** take the mouse (needs a click; the browser refuses right after Esc, then the next click works) */
+  enter(): void { if (!this.locked) Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ }); }
 
   constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement, private world: World) {
     camera.rotation.order = 'YXZ';
@@ -42,7 +44,7 @@ export class Controller {
       if (!this.locked) this.keys.clear();
       this.onLockChange?.(this.locked);
     });
-    dom.addEventListener('click', () => { if (!this.locked) void this.dom.requestPointerLock(); });
+    dom.addEventListener('click', () => this.enter());
   }
 
   /** test hook: hold exactly these key codes (e.g. ['KeyW','ShiftLeft']) */
@@ -121,7 +123,7 @@ export class Controller {
   private clearance(): number {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy;
     let h = -Infinity;
-    for (const [a, b] of CLEAR_TAPS) { const y = this.world.walkAt(this.pos.x + fx * a + rx * b, this.pos.z + fz * a + rz * b); if (y > h) h = y; }
+    for (let i = 0; i < CLEAR_TAPS.length; i += 2) { const a = CLEAR_TAPS[i], b = CLEAR_TAPS[i + 1], y = this.world.walkAt(this.pos.x + fx * a + rx * b, this.pos.z + fz * a + rz * b); if (y > h) h = y; }
     return h + 0.34;
   }
 

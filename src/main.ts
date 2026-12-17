@@ -2,7 +2,8 @@ import './materials/LightCulling';
 import { shadows as SH, shadowPresets } from './config/shadows.js';
 import { Ambience } from './world/Ambience';
 import { flamePhase, flicker } from './materials/Flame';
-import { TIERS, ORDER, requestedTier, detectTier, AdaptiveQuality, type TierName } from './core/Quality';
+import { TIERS, ORDER, requestedTier, detectTier, rememberTier, setCoats, AdaptiveQuality, type TierName } from './core/Quality';
+import type { Nearest } from './world/MountainPath';
 import { Weather, type WeatherId } from './world/Weather';
 import { KoiSchool } from './world/Koi';
 import { Wildlife, MAX_BIRDS, MAX_BUTTERFLIES } from './world/Wildlife';
@@ -200,7 +201,10 @@ async function main(): Promise<void> {
   if (journey) { scene.add(journey.group); interact.story = journey; }
   const viewDir = new THREE.Vector3();
   const info = document.getElementById('info')!;
-  controller.onLockChange = (l) => { info.style.display = l ? 'none' : 'block'; };
+  const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
+  controller.onLockChange = (l) => menu(!l);
+  info.addEventListener('click', () => controller.enter());
+  menu(true);
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && !e.repeat) { weather.next(); setWeather(weather.id); settings.setWeather(weather.id); }   // weather / light cycle
     if (e.code === 'KeyF' && !e.repeat) { const cur = settings.state.reflection, m = cur === 'planar' ? 'ssr' : cur === 'ssr' ? 'env' : 'planar'; settings.sync({ reflection: m }); reflAuto = true; toast(`Water reflections: ${m === 'planar' ? 'Planar (real-time mirror)' : m === 'ssr' ? (aoOn ? 'Screen-space (SSR)' : 'Screen-space (SSR) — needs AO (Q), using the environment map for now') : 'Environment map'}`); }
@@ -265,10 +269,12 @@ async function main(): Promise<void> {
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
     weather.streaks.setScale(tier.particles);
   };
+  /** what a tier leaves out of the shaders. They have to be built again, so this runs while loading and when the player picks a tier, not when the game steps down by itself. */
+  const applyShading = (): void => { lights.forEach((l, i) => { l.visible = i < tier.lamps; }); setCoats(scene, tier.coats); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) setAO(!aoOn); });
 
   function onSetting(st: SettingsState, k: keyof SettingsState): void {
-    if (k === 'quality') { if (st.quality === 'auto') { const d = detectTier(renderer.getContext()); applyTier(d.tier, d.why); } else applyTier(st.quality, 'chosen by you'); }
+    if (k === 'quality') { rememberTier(null); if (st.quality === 'auto') { const d = detectTier(renderer.getContext()); applyTier(d.tier, d.why); } else applyTier(st.quality, 'chosen by you'); applyShading(); }
     else if (k === 'dynRes') adaptive.enabled = dynAllowed && st.dynRes;
     else if (k === 'reflection') reflAuto = true;
     else if (k === 'volume') audio.setVolume(st.volume);
@@ -298,6 +304,8 @@ async function main(): Promise<void> {
   const lampCol = new THREE.Color();
   const fadeS = Math.max(0.1, buildingsData.defaults.transition.fadeSeconds);
   const offset = sunDir.clone().multiplyScalar(120);
+  const near: Nearest = { d: 0, s: 0, hw: 0, py: 0, px: 0, pz: 0 };                 // where along the path the player is (reused)
+  const tierText = (): string => `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
   renderer.setAnimationLoop(() => {
     const tFrame0 = performance.now();
     clock.update();
@@ -376,9 +384,9 @@ async function main(): Promise<void> {
     {
       wildlife.setAmounts(weather.birds, weather.flies * (1 - night));
       koi.update(dt, pondD);
-      const cp = controller.pos, mv = Math.hypot(cp.x - lastX, cp.z - lastZ); lastX = cp.x; lastZ = cp.z;
-      const pn = world.path.nearest(cp.x, cp.z);
-      const surf: Surface = pondD < 15 ? 'gravel' : pn.d < pn.hw ? 'stone' : 'earth';
+      const cp = controller.pos, mv = Math.sqrt((cp.x - lastX) ** 2 + (cp.z - lastZ) ** 2); lastX = cp.x; lastZ = cp.z;
+      world.path.nearest(cp.x, cp.z, near);
+      const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw ? 'stone' : 'earth';
       audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), surf, weather.wet);
       audioState.wind = rig.wind; audioState.pondDist = pondD; audioState.rain = weather.rain; audioState.wet = weather.wet; audioState.indoors = inside; audioState.altitude = Math.min(1, Math.max(0, cp.y / 240)); audioState.night = night;
       audio.update(dt, audioState);
@@ -422,7 +430,6 @@ async function main(): Promise<void> {
         if (far !== (cm.m.layers.mask === 1 << CULL_LAYER)) cm.m.layers.set(far ? CULL_LAYER : 0);
       }
     }
-    hud.tierText = `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
     const tFrame1 = performance.now();
     renderer.info.reset();
     // pond water: rain ripples every frame; the planar mirror pass only while the pond is on screen and close
@@ -439,7 +446,7 @@ async function main(): Promise<void> {
       if (ssrOn) ssr.update(camera, garden.pondCenter, water.u.uRadius.value, sharedUniforms.uTime.value, rig.wind, aoDepth);
       water.u.uPlanar.value = planar ? 1 : 0;
       world.forest.cull(camera, planar ? garden.pondCenter.y : null);
-      if (warmed) detail?.update(camera.position, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
+      if (warmed) detail?.update(camera.position, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), tier.coarse);
       if (planar) refl.render(renderer, scene, camera, garden.pondCenter.y, water.u.uTexMat.value);
       if (planar || ssrOn) {
         // automatic fallback to the environment map when frames run long while the mirror is on
@@ -450,26 +457,22 @@ async function main(): Promise<void> {
     composer.render();
     if (SYNC) renderer.getContext().finish();   // ?sync: include the GPU's (or software rasteriser's) work in the render time
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
-    let best: Landmark | null = null, bd = 1e9;
-    const ps = world.path.nearest(controller.pos.x, controller.pos.z).s;
-    for (const l of world.landmarks) {
-      if (l.id === 'koi') continue;
-      const d = Math.abs(l.s - ps);
-      if (d < bd) { bd = d; best = l; }
-    }
-    if (Math.hypot(world.pond.x - controller.pos.x, world.pond.z - controller.pos.z) < 40) best = world.landmarks[7];
-    const label = era.active ? `⏳ ${eraLabel(era.era, false)} → ${eraLabel(era.target, false)}  ${(era.progress * 100).toFixed(0)}%` : eraLabel(era.era, hud.bilingual);
     camera.getWorldDirection(viewDir);
     journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
-    const cur = packAt(era.era);
-    hud.update(rawDt, renderer, controller.pos.y, best, label + `  · ${weather.label.en}` + (aoOn ? '' : '  · AO off'), cur.locationLabel, cur.elevationLabel);
+    if (hud.tick(rawDt)) {                       // everything that builds text: four times a second
+      let best: Landmark | null = null, bd = 1e9;
+      for (const l of world.landmarks) { const d = Math.abs(l.s - near.s); if (l.id !== 'koi' && d < bd) { bd = d; best = l; } }
+      if (pondD < 40) best = lm('koi');
+      const cur = packAt(era.era), label = era.active ? `⏳ ${eraLabel(era.era, false)} → ${eraLabel(era.target, false)}  ${(era.progress * 100).toFixed(0)}%` : eraLabel(era.era, hud.bilingual);
+      hud.draw(renderer, controller.pos.y, best, label + `  · ${weather.label.en}` + (aoOn ? '' : '  · AO off'), cur.locationLabel, cur.elevationLabel, tierText);
+    }
     // adaptive quality: sustained frame time over budget -> render scale down a step; at the floor -> the next lower tier
     {
       const act = adaptive.update(rawDt, hud.avgMs, tier.budgetMs, tier.minScale);
       if (act === 'scale') applyRes();
-      else if (act === 'tier') { const nx = ORDER[ORDER.indexOf(tierName) + 1]; if (nx) applyTier(nx, `lowered automatically (frame time over ${tier.budgetMs} ms)`); }
+      else if (act === 'tier') { const nx = ORDER[ORDER.indexOf(tierName) + 1]; if (nx) { if (settings.state.quality === 'auto') rememberTier(nx); applyTier(nx, `lowered automatically (frame time over ${tier.budgetMs} ms)`); } }
     }
   });
   document.addEventListener('visibilitychange', () => { adaptive.cool = 3; adaptive.over = adaptive.under = 0; shadowDirty = true; });   // a hidden tab pauses rAF; do not mistake the gap for slowness
@@ -492,6 +495,7 @@ async function main(): Promise<void> {
   for (const g of [ambience.group, journey?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
+  applyShading();
   setLoad(92, 'Compiling shaders…');
   try {
     weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
@@ -500,7 +504,7 @@ async function main(): Promise<void> {
     // draw everything that exists once, shadows and pond mirror included, so no first visit, time travel or first rain has to stop for uploads
     setLoad(96, 'Warming up…');
     const was: [THREE.Object3D, boolean, boolean][] = [];
-    scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    scene.traverse((o) => { if ((o as THREE.Light).isLight) return; was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });   // not the lights: another number of them would mean other shaders
     renderer.shadowMap.needsUpdate = true;
     refl.render(renderer, scene, camera, garden.pondCenter.y, water.u.uTexMat.value); composer.render();
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
