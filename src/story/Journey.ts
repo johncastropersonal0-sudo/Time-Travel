@@ -97,6 +97,16 @@ export class Journey implements Aimable {
   /** the instructions panel opens or closes */
   menu(open: boolean): void { this.hud.hold = open; }
 
+  /** developer panel: straight to a stage */
+  jump(index: number): void {
+    if (this.phase !== 'idle' || this.era.active) return;
+    this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
+  }
+  /** developer panel: every clue of this stage */
+  readAll(): void { const L = this.logic; for (const c of L.stage.clues) L.read(c.id); this.store(); this.hud.stage(L.stage, L.index + 1, L.pack.stages.length, L.found); }
+  /** developer panel: what solving the machine does */
+  solve(): void { if (this.phase !== 'idle' || this.era.active) return; this.readAll(); this.logic.solved = true; this.finish(); }
+
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run') return;
     this.logic.enter(0); this.store();
@@ -181,8 +191,12 @@ export class Journey implements Aimable {
     this.audio.cue(r === 'solved' ? 'solved' : r === 'wrong' ? 'wrong' : L.stage.machine.puzzle.kind === 'sequence' ? 'ring' : r === 'place' ? 'place' : 'turn', i);
     if (r === 'wrong') this.hud.read(L.stage.machine.title, T('The note falls flat. Begin again with the first bell.', '音が濁った。はじめの鈴からもう一度。'), '');
     if (r !== 'solved') return;
-    this.phase = 'run'; this.clock = 0; this.store();
-    this.hud.card(L.stage.machine.title, L.stage.solved, 5); this.hud.working();
+    this.finish();
+  }
+  /** the machine starts: in a moment it carries the player to the next stage */
+  private finish(): void {
+    const s = this.logic.stage; this.phase = 'run'; this.clock = 0; this.store();
+    this.hud.card(s.machine.title, s.solved, 5); this.hud.working();
   }
 
   // ---------------------------------------------------------------- every frame

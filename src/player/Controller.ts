@@ -21,6 +21,8 @@ export class Controller {
   private vel = new THREE.Vector2();
   private startX = 0; private startZ = 0; private startYaw = 0;
   onLockChange?: (locked: boolean) => void;
+  /** developer panel only: no ground, no walls, and how many times faster */
+  fly = false; boost = 1;
   /** take the mouse (needs a click; the browser refuses right after Esc, then the next click works) */
   enter(): void { if (!this.locked) Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ }); }
 
@@ -71,7 +73,7 @@ export class Controller {
     const k = this.keys;
     const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
     const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
-    const speed = this.crouch ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK;
+    const speed = (this.crouch && !this.fly ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK) * this.boost;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     let wx = -sin * f + cos * r, wz = -cos * f - sin * r;
     const l = Math.hypot(wx, wz);
@@ -80,6 +82,11 @@ export class Controller {
     this.vel.x += (wx - this.vel.x) * a;
     this.vel.y += (wz - this.vel.y) * a;
 
+    if (this.fly) {
+      const up = (k.has('Space') ? 1 : 0) - (k.has('KeyC') ? 1 : 0) + f * Math.sin(this.pitch);
+      this.pos.x += this.vel.x * dt; this.pos.z += this.vel.y * dt; this.pos.y += up * speed * dt; this.eyeY = this.pos.y + EYE_STAND; this.grounded = false; this.vy = 0; this.apply();
+      return;
+    }
     if (!this.world.future) this.pullInside();
     const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     const cur = this.pos.y, lim = this.world.maxStep();

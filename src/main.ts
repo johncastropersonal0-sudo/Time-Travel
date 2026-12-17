@@ -290,6 +290,11 @@ async function main(): Promise<void> {
     });
   }
 
+  // the owner's panel (src/dev/DevPanel.ts): dev server only, and only where .env.local holds the passcode
+  if (import.meta.env.DEV && import.meta.env.VITE_DEV_PASSCODE) {
+    (await import('./dev/DevPanel')).installDevPanel(String(import.meta.env.VITE_DEV_PASSCODE), { world, era, controller, camera, journey, setWeather: (id) => { setWeather(id); settings.setWeather(id); } });
+  }
+
   addEventListener('resize', () => {
     applyRes();
     camera.aspect = innerWidth / innerHeight;
