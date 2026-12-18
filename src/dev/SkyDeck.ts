@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeoBuilder } from '../core/Geo';
 import type { Controller } from '../player/Controller';
+import { buildFutureCity, type FutureCity } from './FutureCity';
 import { BOUNDS, type World } from '../world/World';
 
 const HEIGHT = 900, RADIUS = 16;
@@ -10,6 +11,7 @@ const HEIGHT = 900, RADIUS = 16;
  * It exists only in the developer panel (dev server), so nobody else can reach it, and it is only solid for someone who is already up there.
  * The way out is locked: at the lock (E) a tiny coding test asks a question, and a right answer opens the lock and the gate's light, which carries the dev back down.
  * R always works as well (the checkpoint of the stage), so nobody is ever stuck.
+ * Once the lock is open a portal appears beside it, to the futuristic city (FutureCity.ts), which is built the first time somebody steps through.
  */
 export function buildSkyDeck(world: World, controller: Controller): { go: () => void; leave: () => boolean } {
   const at = world.landmarks.find((l) => l.id === 'summit') ?? world.landmarks[0];
@@ -30,7 +32,10 @@ export function buildSkyDeck(world: World, controller: Controller): { go: () => 
   const green = new THREE.MeshStandardMaterial({ color: 0x66ffa8, emissive: 0x22cc77, emissiveIntensity: 1.2 });
   const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.045, 8, 20, Math.PI), m.bronze); shackle.position.set(LX, 1.5, LZ); deck.add(shackle);
   const door = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.08, 32), green); door.position.set(0, 0.04, -4.2); door.visible = false; deck.add(door);
-  let lift = false, open = false;
+  const portal = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.16, 10, 48), new THREE.MeshBasicMaterial({ color: 0x35e8ff })), veil = new THREE.Mesh(new THREE.CircleGeometry(2.2, 36), new THREE.MeshBasicMaterial({ color: 0xff3fd0, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  portal.add(ring, veil); portal.position.set(-6.5, 2.4, 0); portal.rotation.y = Math.PI / 2; portal.visible = false; deck.add(portal);
+  let lift = false, open = false, city: FutureCity | null = null;
+  const spin = (): void => { ring.rotation.z += 0.02; veil.rotation.z -= 0.012; requestAnimationFrame(spin); }; spin();
   world.walkers.push((x, z) => ((lift || controller.pos.y > HEIGHT - 50) && Math.hypot(x - cx, z - cz) < RADIUS - 0.4 ? HEIGHT : -1e9));
   const up = (): boolean => controller.pos.y > HEIGHT - 50;
   const leave = (): boolean => { if (!open) return false; controller.place(at.x, at.z, at.yaw); return true; };
@@ -47,7 +52,7 @@ export function buildSkyDeck(world: World, controller: Controller): { go: () => 
   box.addEventListener('submit', (e) => {
     e.preventDefault();
     if (field.value.trim().toLowerCase() !== TESTS[ask][1]) { msg.textContent = 'The lock stays shut. Try another one.'; show(); return; }
-    open = true; shackle.rotation.z = 0.9; shackle.position.y = 1.62; door.visible = true; msg.textContent = ''; close();
+    open = true; shackle.rotation.z = 0.9; shackle.position.y = 1.62; door.visible = true; portal.visible = true; msg.textContent = ''; close();
   });
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && box.style.display !== 'none') { close(); return; }
@@ -56,10 +61,13 @@ export function buildSkyDeck(world: World, controller: Controller): { go: () => 
   // every fifth of a second: the hint at the lock, and the light of the open gate carries the dev back down
   window.setInterval(() => {
     tip.style.display = near() && !open && box.style.display === 'none' ? 'block' : 'none'; tip.textContent = 'E · the lock asks a question';
-    if (open && up() && Math.hypot(controller.pos.x - cx, controller.pos.z - (cz - 4.2)) < 1.6) { open = false; shackle.rotation.z = 0; shackle.position.y = 1.5; door.visible = false; controller.place(at.x, at.z, at.yaw); }
+    if (open && up() && Math.hypot(controller.pos.x - cx, controller.pos.z - (cz - 4.2)) < 1.6) { open = false; shackle.rotation.z = 0; shackle.position.y = 1.5; door.visible = false; portal.visible = false; controller.place(at.x, at.z, at.yaw); }
+    if (open && up() && !city?.inside() && Math.hypot(controller.pos.x - (cx + portal.position.x), controller.pos.z - cz) < 1.8) { city ??= buildFutureCity(world, controller, backFromCity); city.enter(); }
   }, 200);
+  // from the city's portal back to the deck, beside the deck's portal (the lock stays open)
+  const backFromCity = (): void => { lift = true; controller.place(cx - 3.5, cz + 3, -Math.PI / 2); lift = false; };
   return {
-    go: () => { open = false; shackle.rotation.z = 0; shackle.position.y = 1.5; door.visible = false; lift = true; controller.place(cx, cz + 4, Math.PI); lift = false; },
+    go: () => { open = false; shackle.rotation.z = 0; shackle.position.y = 1.5; door.visible = false; portal.visible = false; lift = true; controller.place(cx, cz + 4, Math.PI); lift = false; },
     leave,
   };
 }

@@ -16,7 +16,7 @@ export class Controller {
   eyeY = 0;
   crouch = false;
   grounded = true;
-  private vy = 0;
+  vy = 0;                                // vertical speed (the developer lift and taxi reset it)
   locked = false;
   private keys = new Set<string>();
   private vel = new THREE.Vector2();

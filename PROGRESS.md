@@ -400,3 +400,11 @@ New pack field `overgrowth.gateVines` (0..1, default 1; future pack 0.3): the sh
 - `src/world/ToriiModel.ts` loads it and builds a `THREE.LOD` with weathering-patched materials (the same era look as the other wood, black lacquer and stone: aged and mossy in 2126). `World.ts`: the model loads together with the lantern; the Ōtorii at the plaza end becomes the model in the Modern Day and the Reclaimed Future (era mask 9), the plain gate stays in Edo and Meiji (mask 6); pillar colliders follow the model's pillars (era-masked, the way through is 8.2 m wide). If the model fails to load, the plain gate stays in every era.
 - Only the one big gate uses it. The hundreds of small Senbon gates are unchanged.
 - Measured (Metal GPU, medium): the gate costs about 1 ms when looking at it (12.1 ms Modern vs 11.0 ms Edo with the plain gate, same view). Trees 1900 in every era. Loading adds about 11 MB (public/models/torii).
+
+## Extra: dev-only futuristic city beyond a sky-deck portal (done)
+- Sky deck: a cyan portal appears only once the lock is opened (hidden again on the way down); walking into it enters the city.
+- `src/dev/FutureCity.ts` (dev only, built on first entry): a floating district at y=2500, 700 m across, west of the map. About 150 skyscrapers in one merged mesh, neon torii-style gates down a main avenue, light poles, a plaza with a turning hologram gate, 52 flying cars (two instanced meshes, ring lanes and high skyways), signs.
+- Interactive: three kiosks (E: neon colour; traffic normal/off/rush; taxi tour over the city), a glass lift to a roof deck (E up and down), a return portal to the deck. R and "back down" still work.
+- Decision: window texture is horizontal light strips (the first version of random cells was too noisy from afar).
+- `HighView` now scales the near plane by clearance above the ground so tall things stay clear; `Controller.vy` is public (lift and taxi reset it).
+- Checks: tsc, build (no dev code or passcode in dist), test:packs 642, verify:journey, verify:visual --gpu (1900 trees each era). City frame cost about 2 ms on Low (headless). Not checked: sound (none added), High tier, taxi tour by eye, real hardware.

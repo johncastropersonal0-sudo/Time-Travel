@@ -38,7 +38,7 @@ body.bare #hud,body.bare #stage,body.bare #year,body.bare #prompt,body.bare #loc
 
 export function installDevPanel(passcode: string, ctx: DevContext): void {
   const { world, era, controller, camera, journey, rig, setWeather } = ctx;
-  const high = new HighView(ctx.scene, camera, controller), keep = (): void => { high.update(sessionStorage.getItem(OPENED) === '1'); requestAnimationFrame(keep); }; keep();
+  const high = new HighView(ctx.scene, camera, controller, world), keep = (): void => { high.update(sessionStorage.getItem(OPENED) === '1'); requestAnimationFrame(keep); }; keep();
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
   let timer = 0, instant = false, sync = (): void => { /* no buttons yet */ };

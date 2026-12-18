@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Controller } from '../player/Controller';
+import type { World } from '../world/World';
 import { VALLEY_Y } from '../world/FarLand';
 
 /**
@@ -14,7 +15,7 @@ export class HighView {
   private readonly roam: number;
   private density = 0; private raised = false;
 
-  constructor(scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private controller: Controller) {
+  constructor(scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private controller: Controller, private world: World) {
     this.fog = scene.fog instanceof THREE.FogExp2 ? scene.fog : null; this.roam = controller.roam;
     this.ground.visible = false; this.ground.frustumCulled = false; this.ground.renderOrder = -2; this.ground.position.y = VALLEY_Y - 2.2; scene.add(this.ground);
   }
@@ -27,7 +28,9 @@ export class HighView {
     if (h > 0) {
       this.raised = true; this.ground.visible = true; this.ground.position.x = c.position.x; this.ground.position.z = c.position.z;
       if (fog) fog.density = this.density / (1 + h / 150);
-      c.far = FAR_BASE + h * 14; c.near = NEAR_BASE + h * 0.004; c.updateProjectionMatrix();
+      // flying: the view reaches far over everything; standing on a deck or in the city: far enough for the world below and the skyline, with the near plane close
+      const clear = Math.max(0, y - this.world.walkAt(c.position.x, c.position.z)), up = this.controller.grounded ? Math.min(h * 3, 9000) : h * 14;
+      c.far = FAR_BASE + up; c.near = NEAR_BASE + Math.max(0, clear - 60) * 0.004; c.updateProjectionMatrix();
     } else if (this.raised) {
       this.raised = false; this.ground.visible = false; if (fog) fog.density = this.density;
       c.far = FAR_BASE; c.near = NEAR_BASE; c.updateProjectionMatrix();
