@@ -12,7 +12,7 @@ export const edoPack: EraDataPack = {
     windSway: 0.7, aoDefault: true, lampColor: 0xffa855, lampIntensity: 5, glowColor: 0xffa24a,
   },
   gates: { keep: 'every3rd', ruined: false },
-  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, targetScale: 1, windScale: 1 },
+  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, gateVines: 1, targetScale: 1, windScale: 1 },
   props: { family: 'edo', lamps: 'lit', rails: 'wood', signs: true, valley: 'rural' },
   decay: 0.12,
   backdrop: {

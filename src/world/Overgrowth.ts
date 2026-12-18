@@ -114,19 +114,19 @@ export function buildOvergrowth(w: UndergrowthHost, mats: Mats, rand: () => numb
   // vines: gate posts, stone lanterns, stair edges
   if (og.vines > 0) {
     const geo = vineGeometry(rand);
-    const items: Item[] = [], cover = og.vines;
+    const items: Item[] = [], cover = og.vines, gate = og.vines * og.gateVines;                    // the gates get fewer vines than the lanterns and the stairs
     const flowerItems: Item[] = [], white = () => tone(1, 1, 1, 0.08), dir = new THREE.Vector3();
     // vines and blossoms follow every pillar and beam in its FINAL 2126 pose (leaning, fallen or sunken), so they hug the wood
     for (const st of stems) {
       dir.set(st.bx - st.ax, st.by - st.ay, st.bz - st.az); const len = dir.length(); if (len < 0.2) continue; dir.divideScalar(len);
       const tilt = dir.clone(), off = st.kind === 'pillar' ? 0.17 : 0.13, k = (1.0 + rand() * 0.5) * S;
       for (let j = 0; j < (st.kind === 'pillar' ? 2 : 1); j++) {
-        if (rand() > 0.94 * cover) continue;
+        if (rand() > 0.94 * gate) continue;
         const a = rand() * 6.283, ox = Math.cos(a) * off * 0.4, oz = Math.sin(a) * off * 0.4;
         items.push({ x: st.ax + ox, y: st.ay - 0.02, z: st.az + oz, yaw: rand() * 6.283, sx: k, sy: Math.min(len * (0.85 + rand() * 0.2), 4.2) / 1.0, sz: k, tilt, c: tone(0.85, 1.0, 0.7, 0.2) });
       }
-      if (rand() < 0.8 * cover) flowerItems.push({ x: st.ax, y: st.ay + 0.05, z: st.az, yaw: rand() * 6.283, sx: S, sy: Math.min(len, 3.6) * (0.7 + rand() * 0.3), sz: S, tilt, c: white() });
-      if (st.kind === 'beam' && rand() < 0.8 * cover) { // curtain of vines hanging off the beam
+      if (rand() < 0.8 * gate) flowerItems.push({ x: st.ax, y: st.ay + 0.05, z: st.az, yaw: rand() * 6.283, sx: S, sy: Math.min(len, 3.6) * (0.7 + rand() * 0.3), sz: S, tilt, c: white() });
+      if (st.kind === 'beam' && rand() < 0.8 * gate) { // curtain of vines hanging off the beam
         for (let h = 0; h < 2; h++) { const t = rand(); items.push({ x: st.ax + (st.bx - st.ax) * t, y: st.ay + (st.by - st.ay) * t - 0.08, z: st.az + (st.bz - st.az) * t, yaw: rand() * 6.283, sx: S * 0.8, sy: 0.7 + rand() * 1.1, sz: S * 0.8, tilt: new THREE.Vector3(0, -1, 0), c: tone(0.85, 1.0, 0.7, 0.2) }); }
       }
     }

@@ -12,7 +12,7 @@ export const meijiPack: EraDataPack = {
     windSway: 0.65, aoDefault: true, lampColor: 0xffd27a, lampIntensity: 4.5, glowColor: 0xffd88a,
   },
   gates: { keep: 'skipSecondOfThree', ruined: false },
-  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, targetScale: 1, windScale: 1 },
+  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, gateVines: 1, targetScale: 1, windScale: 1 },
   props: { family: 'meiji', lamps: 'lit', rails: 'iron', signs: false, valley: 'rail' },
   decay: 0.06,
   backdrop: {

@@ -77,7 +77,7 @@ export function validatePack(raw: unknown, base: EraDataPack = SAFE_DEFAULTS): V
     gates: { keep: r.pick('gates.keep', g.keep, GATE_KEEPS, base.gates.keep), ruined: r.bool('gates.ruined', g.ruined, base.gates.ruined) },
     overgrowth: {
       weeds: r.num('overgrowth.weeds', o.weeds, ob.weeds, 0, 1), ferns: r.num('overgrowth.ferns', o.ferns, ob.ferns, 0, 1),
-      moss: r.num('overgrowth.moss', o.moss, ob.moss, 0, 1), vines: r.num('overgrowth.vines', o.vines, ob.vines, 0, 1),
+      moss: r.num('overgrowth.moss', o.moss, ob.moss, 0, 1), vines: r.num('overgrowth.vines', o.vines, ob.vines, 0, 1), gateVines: r.num('overgrowth.gateVines', o.gateVines, ob.gateVines, 0, 1),
       targetScale: r.num('overgrowth.targetScale', o.targetScale, ob.targetScale, 0.3, 3), windScale: r.num('overgrowth.windScale', o.windScale, ob.windScale, 0, 3),
     },
     props: {

@@ -47,6 +47,8 @@ export interface GatePack {
 export interface Overgrowth {
   weeds: number; ferns: number; moss: number; vines: number;             // coverage 0..1 (fraction of the full instance budget)
   targetScale: number;                                                   // final plant scale multiplier
+  /** how much of the vines and blossoms (0..1) the gate posts and beams get, on top of `vines` (lanterns and stair edges keep their full share) */
+  gateVines: number;
   windScale: number;                                                     // extra sway on the overgrowth layer
 }
 
@@ -200,7 +202,7 @@ export const SAFE_DEFAULTS: EraDataPack = {
     lampColor: 0xffd9a0, lampIntensity: 4, glowColor: 0xffe2b0,
   },
   gates: { keep: 'all', ruined: false },
-  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, targetScale: 1, windScale: 1 },
+  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, gateVines: 1, targetScale: 1, windScale: 1 },
   props: { family: 'modern', lamps: 'lit', rails: 'steel', signs: true, valley: 'city' },
   decay: 0,
   backdrop: {

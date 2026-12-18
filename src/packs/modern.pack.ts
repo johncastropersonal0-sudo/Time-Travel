@@ -12,7 +12,7 @@ export const modernPack: EraDataPack = {
     windSway: 0.6, aoDefault: true, lampColor: 0xffd9a0, lampIntensity: 4, glowColor: 0xffe2b0,
   },
   gates: { keep: 'all', ruined: false },
-  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, targetScale: 1, windScale: 1 },
+  overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, gateVines: 1, targetScale: 1, windScale: 1 },
   props: { family: 'modern', lamps: 'lit', rails: 'steel', signs: true, valley: 'city' },
   decay: 0,
   backdrop: {

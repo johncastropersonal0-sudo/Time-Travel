@@ -15,7 +15,7 @@ export const futurePack: EraDataPack = {
     windSway: 1.15, aoDefault: true, lampColor: 0x9fe0c0, lampIntensity: 1.5, glowColor: 0x8fd8b8,
   },
   gates: { keep: 'all', ruined: true },
-  overgrowth: { weeds: 1, ferns: 1, moss: 1, vines: 1, targetScale: 1.25, windScale: 1.4 },
+  overgrowth: { weeds: 1, ferns: 1, moss: 1, vines: 1, gateVines: 0.3, targetScale: 1.25, windScale: 1.4 },
   props: { family: 'modern', lamps: 'dead', rails: 'steel', signs: false, valley: 'ruins' },
   decay: 1,
   backdrop: {
