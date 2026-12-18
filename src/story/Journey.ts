@@ -14,6 +14,7 @@ import type { StageHUD } from '../ui/StageHUD';
 import { Foxfire } from './Foxfire';
 import { Guardian } from './Guardian';
 import { Ending } from './Ending';
+import { Flashback, type FlashKind } from './Flashback';
 import { Opening } from './Opening';
 import { Inscriptions } from './Inscriptions';
 import { buildClue, buildMachine, RELIC_Y, type ClueProp, type Machine } from './Props';
@@ -31,6 +32,8 @@ interface ClueStand extends Stand { clue: CluePack; prop: ClueProp }
 interface MachineStand extends Stand { machine: Machine; aims: THREE.Vector3[]; rest: number[]; done: number[] }
 
 const T = (en: string, ja: string): Text => ({ en, ja });
+/** the stages whose memory is played out as a scene (see Flashback.ts) */
+const FLASHBACKS: Record<string, FlashKind> = { 'stage-future': 'flame-out' };
 
 /**
  * Plays the journey pack: puts its clues and machines into the world, lets the player read and work them, and when a machine is solved
@@ -45,6 +48,8 @@ export class Journey implements Aimable {
   readonly speech = new Speech();
   readonly opening: Opening;
   readonly ending: Ending;
+  /** the memory scenes the guardian's stories play: by stage */
+  readonly flash: Flashback;
   private nameBox: NameBox;
   /** the name box is open: the mouse was let go on purpose, so the instructions panel must not open */
   get asking(): boolean { return this.nameBox.open; }
@@ -98,7 +103,8 @@ export class Journey implements Aimable {
     this.opening = new Opening(pack.guardian.opening, pack.name, (done) => this.nameBox.ask(done), () => this.nameBox.open, player, this.speech, audio, () => { this.store(); this.progress(); });
     this.ending = new Ending(pack.ending, world, player, this.speech, this.guardian, audio, this.opening, this.group);
     this.ending.onChoose = (what) => this.after(what);
-    this.speech.onLine = (l) => { this.guardian.feel(l.mood, 600); this.opening.heard(l); };
+    this.flash = new Flashback(world, player, audio, this.opening, this.group);
+    this.speech.onLine = (l) => { this.guardian.feel(l.mood, 600); this.opening.heard(l); this.flash.heard(); };
     this.speech.onEnd = (m) => this.guardian.feel(m, 1.2);      // the mood lasts as long as the sentence and a little longer
     this.speech.onLetter = (m) => audio.voice(m);
   }
@@ -166,7 +172,7 @@ export class Journey implements Aimable {
   /** developer panel: straight to a stage */
   jump(index: number): void {
     if (this.phase !== 'idle' || this.era.active) return;
-    this.finished = false; this.ending.abort(); Ending.forget(); this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
+    this.finished = false; this.ending.abort(); this.flash.abort(); Ending.forget(); this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
   }
   /** developer panel: every clue of this stage */
   readAll(): void { const L = this.logic; for (const c of L.stage.clues) L.read(c.id); this.store(); this.hud.stage(L.stage, L.index + 1, L.pack.stages.length, L.found); }
@@ -175,7 +181,7 @@ export class Journey implements Aimable {
 
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run' || this.ending.playing) return;
-    this.finished = false; this.ending.abort(); Ending.forget(); PlayerName.clear(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
+    this.finished = false; this.ending.abort(); this.flash.abort(); Ending.forget(); PlayerName.clear(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
     for (const m of this.machines) m.machine.reset();
     this.begin();
   }
@@ -278,6 +284,7 @@ export class Journey implements Aimable {
   private finish(): void {
     const s = this.logic.stage; this.phase = 'run'; this.clock = 0; if (this.logic.index === this.logic.pack.stages.length - 1) Ending.mark('pending'); this.store(); this.speech.stop(); this.turned = -1; this.guardian.feel('happy', 600);
     this.hud.card(s.machine.title, s.solved, 5); this.hud.working();
+    const scene = FLASHBACKS[s.id]; if (scene && s.memory.length) this.flash.start(scene);
     if (s.memory.length) this.speech.say(s.memory);
   }
 
@@ -286,7 +293,7 @@ export class Journey implements Aimable {
     const L = this.logic, E = this.era; this.time += dt;
     if (this.phase === 'run') {
       this.clock += dt; this.run = Math.min(1, this.clock / RUN_BEFORE);
-      if (this.clock >= RUN_BEFORE && !this.speech.busy) this.leave();                    // time does not move before the memory has been told
+      if (this.clock >= RUN_BEFORE && !this.speech.busy && !this.flash.active) this.leave();                    // time does not move before the memory has been told
     } else if (this.phase === 'travel' && !E.active) {
       const goal = eraSlot(L.pack.stages[L.nextIndex].era) as EraId;
       if (E.era === goal) this.land();
@@ -307,11 +314,11 @@ export class Journey implements Aimable {
     }
     this.flames(px); this.lead(dt);
     const talk = this.speech.update(dt, bilingual, this.hud.hold && !this.serving && this.phase !== 'ending');
-    this.ending.update(dt, bilingual, talk, cam);
+    this.ending.update(dt, bilingual, talk, cam); this.flash.update(dt, this.speech.busy);
     const opening = this.opening.active; this.opening.bilingual = bilingual;
     if (this.titled && !this.speech.busy && !opening) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
     if (this.phase === 'idle' && !opening && !this.serving && !this.finished) this.watch(dt);
-    this.guardian.show(!this.finished && (this.phase === 'idle' || this.phase === 'run' || (this.phase === 'ending' && this.ending.guardianOn)));
+    this.guardian.show(!this.finished && !this.flash.active && (this.phase === 'idle' || this.phase === 'run' || (this.phase === 'ending' && this.ending.guardianOn)));
     this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy || opening || this.serving, talk);
     this.hud.update(dt, bilingual, this.phase === 'idle' ? Math.abs(this.targetS - this.walkS) : -1, Math.atan2(this.guide.x - cam.x, cam.z - this.guide.z) + yaw);
   }
@@ -381,5 +388,5 @@ export class Journey implements Aimable {
     return [...this.clues.map((c) => of(c.clue.id, c, false)), ...this.machines.map((m, i) => of(this.logic.pack.stages[i].machine.id, m, true))];
   }
 
-  dispose(): void { this.ending.dispose(); for (const m of this.machines) m.machine.dispose?.(); this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
+  dispose(): void { this.flash.dispose(); this.ending.dispose(); for (const m of this.machines) m.machine.dispose?.(); this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }

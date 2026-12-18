@@ -440,3 +440,13 @@ New pack field `overgrowth.gateVines` (0..1, default 1; future pack 0.3): the sh
 - **Address:** https://johncastropersonal0-sudo.github.io/Time-Travel/ (given by the user). Built with `node claude-kit/scripts/build-site.mjs --url=https://johncastropersonal0-sudo.github.io/Time-Travel` into `site-dist/` (git-ignored): the page at the root, the game in `play/` (relative base, so it works under `/Time-Travel/`). Page 1.8 MB, game 38.1 MB.
 - **Checks:** canonical, og:image, sitemap and robots carry the real address (no `%SITE_URL%` left); `check-site.mjs --play --base=/Time-Travel` passes (no errors, no outside requests, no broken images, no sideways scroll, language toggle works, game loads under the sub-path); build has no developer code or passcode.
 - **Still open before it goes public:** (1) lantern, torii and koi models have no confirmed licence (`src/assets/README.md`); (2) credits block in the page (`LICENCE-CHECK` comment in `claude-kit/site/index.html`); (3) deployment needs a push (Pages from a `gh-pages` branch or an Actions workflow), not done.
+
+## 10 GitHub Pages (workflow added, waiting for the user's OK to push)
+- `.github/workflows/pages.yml`: on every push to `main` (or by hand), `npm ci`, `build-site.mjs --url=https://<owner>.github.io/<repo>`, publish `site-dist/`. Tested: a clean clone of the repository builds the same site (page 1.8 MB, game 38.1 MB).
+- **One click the user must do on GitHub:** Settings -> Pages -> Source: "GitHub Actions". `gh` is not installed here, so I could not do it.
+- Open: model licences (lantern, torii, koi) are still unconfirmed; the user chose not to replace them.
+
+## 7 Memory cutscenes (first one built, waiting for the user's OK)
+- `src/story/Flashback.ts`: the guardian's memory is played out around the player (camera taken over, golden tone + soft focus, a pale figure). Steered by the sentences (`Flashback.heard()` from `speech.onLine`). Which stage plays which scene: `FLASHBACKS` in Journey.ts (kept in code, not in the pack, so the player-name session's files stay untouched).
+- Memory 4 ("flame-out", stage-future): figure climbs the path with a flame, the wind guts it, it goes out, time breaks (cracks, flash, colour drains, shake), then heals. Enter/Space skips only after it was seen once (`fushimi.seen`). The time to the next stage waits for it to end.
+- Next: memories 1, 2, 3 and 5 (see the proposal), one at a time.

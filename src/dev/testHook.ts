@@ -38,6 +38,7 @@ export interface TestHook {
   endingJump: (part: string) => void;
   endingShot: (v: number[] | null) => void;
   endingPortal: () => number[] | null;
+  solveStage: () => void;
   gateCounts: () => Record<string, number>;
 /** what stands on the hills around the mountain, and each building plot as [x, z, width, depth, yaw, floor height] */
   country: () => { stats: Record<string, unknown>; plots: number[][] };
@@ -179,7 +180,7 @@ export function installTestHook(ctx: TestContext): void {
     setFly: (on) => { controller.fly = on; },
     setPose: (x, y, z, yaw, pitch) => { controller.pos.set(x, y, z); controller.yaw = yaw; controller.pitch = pitch; controller.eyeY = y + 1.7; },
     teleport,
-    endingJump: (part) => journey?.ending.jump(part), endingShot: (v) => journey?.ending.shot(v), endingPortal: () => journey?.ending.portalAt ?? null,
+    endingJump: (part) => journey?.ending.jump(part), endingShot: (v) => journey?.ending.shot(v), endingPortal: () => journey?.ending.portalAt ?? null, solveStage: () => journey?.solve(),
     stats: () => ({ torii: world.toriiCount, lanterns: world.lanterns.length, trees: world.forest.trees.length, lod: world.forest.stats(), colliders: world.colliders.count, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     setYawPitch: (yaw, pitch) => { controller.yaw = yaw; controller.pitch = pitch; },
     setEra: (e) => era.setImmediate(eraIdx(e)),

@@ -50,7 +50,7 @@ const ease = (u: number): number => { u = Math.min(1, Math.max(0, u)); return u 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** a soft round glow, and a four-pointed star, painted once */
-function glowTexture(star: boolean): THREE.CanvasTexture {
+export function glowTexture(star: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.12, 'rgba(255,236,190,0.85)'); r.addColorStop(0.45, 'rgba(255,170,80,0.22)'); r.addColorStop(1, 'rgba(255,140,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   if (star) { g.globalCompositeOperation = 'lighter'; for (const [w, h] of [[2.4, 62], [62, 2.4]]) { const l = g.createLinearGradient(64 - w, 64 - h, 64 + w, 64 + h); l.addColorStop(0, 'rgba(255,230,170,0)'); l.addColorStop(0.5, 'rgba(255,250,235,0.95)'); l.addColorStop(1, 'rgba(255,230,170,0)'); g.fillStyle = l; g.fillRect(64 - w, 64 - h, w * 2, h * 2); } }
