@@ -3,6 +3,8 @@ import { mulberry32, smooth, vnoise } from '../core/noise';
 import { ERA_BITS, patchEraOnly } from '../materials/Weathering';
 import { eraBits } from '../packs/registry';
 import { DESIGNS, hex, pick, plainColour, Shape, type DesignName, type Rand } from './Huts';
+/** smooth balls for the far trees (built once; vertex-lit like every other far shape) */
+const BALL = new THREE.SphereGeometry(1, 8, 4), BALL_SMALL = new THREE.SphereGeometry(1, 6, 3);
 
 /**
  * Everything beyond the walkable hills: the valley in the south (farmland with a river in Edo, a brick and timber town in Meiji, the city
@@ -50,7 +52,13 @@ export class Far {
   /** one ground-hugging patch between four corners */
   patch(c: C3, p: number[][]): void { const n0 = this.pos.length / 3; for (const q of p) { this.pos.push(q[0], q[1], q[2]); this.col.push(c[0], c[1], c[2], 0); } for (let i = 1; i + 1 < p.length; i++) this.idx.push(n0, n0 + i, n0 + i + 1); }
   conifer(r: Rand, x: number, y: number, z: number): void { const h = 11 + r() * 12, q = h * (0.2 + r() * 0.08), v = 0.75 + r() * 0.5, c: C3 = [0.075 * v, 0.13 * v, 0.075 * v]; this.shaft(c, q, q * 0.35, h * 0.55, 5, x, y + h * 0.06, z, r() * 6); this.shaft([c[0] * 1.15, c[1] * 1.15, c[2] * 1.1], q * 0.72, 0, h * 0.62, 5, x, y + h * 0.4, z, r() * 6); }
-  broadleaf(r: Rand, x: number, y: number, z: number, autumn: number): void { const k = 4 + r() * 4, c = hex(r() < autumn ? pick(r, [0xb9562e, 0xd19a35, 0xa8662e, 0xc77a34]) : pick(r, [0x5d7f3e, 0x4c6f3a, 0x7a8f46, 0x3f6238])); this.shaft(c, k * 0.72, k, k * 0.6, 6, x, y + k * 0.25, z, r() * 6); this.shaft([c[0] * 1.15, c[1] * 1.15, c[2] * 1.1], k, k * 0.3, k * 0.75, 6, x, y + k * 0.85, z, r() * 6); }
+  /** a round crown (two overlapping smooth balls, lighter on top) on a short trunk; the balls are shared, so only their positions are new */
+  broadleaf(r: Rand, x: number, y: number, z: number, autumn: number): void {
+    const k = 4 + r() * 4, c = hex(r() < autumn ? pick(r, [0xb9562e, 0xd19a35, 0xa8662e, 0xc77a34]) : pick(r, [0x5d7f3e, 0x4c6f3a, 0x7a8f46, 0x3f6238])), a = r() * 6.283, v = 0.9 + r() * 0.2;
+    this.shaft([0.2, 0.14, 0.1], k * 0.1, k * 0.07, k * 0.9, 4, x, y, z, r() * 6);
+    this.form(BALL, [c[0] * v, c[1] * v, c[2] * v], x, y + k * 0.95, z, k * 0.95, k * 0.78, k * 0.95);
+    this.form(BALL_SMALL, [c[0] * 1.14, c[1] * 1.14, c[2] * 1.08], x + Math.cos(a) * k * 0.32, y + k * 1.5, z + Math.sin(a) * k * 0.32, k * 0.62, k * 0.5, k * 0.62);
+  }
   mesh(mask: number, name: string): THREE.Mesh {
     const g = new THREE.BufferGeometry(), n = this.pos.length / 3; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(this.col, (v) => Math.min(255, v * 255)), 4, true));
     g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.idx), 1) : new THREE.BufferAttribute(new Uint16Array(this.idx), 1)); g.computeBoundingSphere();
