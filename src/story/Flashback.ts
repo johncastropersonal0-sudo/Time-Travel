@@ -11,7 +11,7 @@ import type { Opening } from './Opening';
  * the figure up the path with a flame, the third lets the wind come and the flame go out, and time breaks (sparks fly from the dead flame, a ring of light runs out, the picture stutters, a flash, the colour drains), the
  * fourth lets it heal. Movement and every key are held back; Enter or Space skips it, but only a flashback that has been seen once before.
  */
-export type FlashKind = 'flame-out' | 'hands' | 'bearers';
+export type FlashKind = 'flame-out' | 'hands' | 'bearers' | 'wire';
 const SPARKS = 80;
 const SEEN = 'fushimi.seen';
 const FREE = new Set(['KeyL', 'KeyM', 'KeyO', 'KeyP', 'Escape', 'Tab']);
@@ -38,6 +38,7 @@ export class Flashback {
   private s0 = 0; private dir = 1; private u = 0; private out = 0; private broke = 0; private blur = -1;
   private cam = new THREE.Vector3(); private target = new THREE.Vector3(); private yaw = 0; private pitch = 0; private fig = new THREE.Vector3(); private seen = new Set<string>();
   private sparks: THREE.Points; private spark = new Float32Array(SPARKS * 3); private sv = new Float32Array(SPARKS * 3); private sparkT = -1; private ring: THREE.Mesh; private home = new THREE.Vector3(); private homeYaw = 0; private canvas: HTMLElement | null = null; private stut = -1; private wp = new THREE.Vector3();
+  private lampBox: THREE.Mesh | null = null; private pulses: THREE.Sprite[] = []; private wire = new THREE.Group(); private click = -1;
   private line: THREE.Group[] = []; private poles: THREE.Object3D[] = [];
   private lastGrey = -1; private lastTone = -1; private lastWhite = -1;
 
@@ -60,7 +61,7 @@ export class Flashback {
     };
     person(this.elder, 1.5, 0.3, 0.16); person(this.kid, 0.82, 0.17, 0.04);
     const warm = new THREE.MeshBasicMaterial({ color: 0xffcf7a, fog: false }); this.mats.push(warm);
-    const lamp = new THREE.Mesh(this.own(new THREE.BoxGeometry(0.1, 0.14, 0.1)), warm); lamp.position.set(0, 0.5, 0.05); this.pair.add(lamp);
+    const lamp = new THREE.Mesh(this.own(new THREE.BoxGeometry(0.1, 0.14, 0.1)), warm); lamp.position.set(0, 0.5, 0.05); this.pair.add(lamp); this.lampBox = lamp;
     this.lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, color: new THREE.Color(2.4, 1.6, 0.7), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); this.mats.push(this.lamp.material);
     this.lamp.position.set(0, 0.52, 0.05); this.pair.add(this.lamp, this.elder, this.kid); this.pair.visible = false; group.add(this.pair);
     for (const [x, a] of [[-0.18, 0.55], [0.18, -0.55]] as const) { const arm = new THREE.Mesh(this.own(new THREE.CylinderGeometry(0.035, 0.03, 0.62, 6)), mat); arm.position.set(x, 0.78, 0.04); arm.rotation.z = a; this.pair.add(arm); }
@@ -73,6 +74,13 @@ export class Flashback {
       for (const x of [-0.55, 0.55]) { const b = new THREE.Mesh(this.own(new THREE.BoxGeometry(0.17, 0.19, 0.17)), bucket); b.position.set(x, -0.28, 0); pole.add(b); }
       g.visible = false; group.add(g); this.line.push(g);
     }
+    // the fourth scene: a telegraph wire between two poles above the pair; pulses of light run down it, then the flame is passed from the old hand to the small one
+    const dark = new THREE.MeshBasicMaterial({ color: 0x1a1410, fog: false }); this.mats.push(dark);
+    for (const z of [-9, 9]) { const pole = new THREE.Mesh(this.own(new THREE.CylinderGeometry(0.07, 0.09, 3.2, 6)), dark); pole.position.set(1.1, 1.6, z); this.wire.add(pole); }
+    const cord = new THREE.Mesh(this.own(new THREE.BoxGeometry(0.02, 0.02, 18)), dark); cord.position.set(1.1, 3.0, 0); this.wire.add(cord);
+    const pm = new THREE.SpriteMaterial({ map: this.tex, color: new THREE.Color(1.6, 1.9, 2.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }); this.mats.push(pm);
+    for (let i = 0; i < 6; i++) { const sp = new THREE.Sprite(pm); sp.scale.setScalar(0.5); sp.visible = false; this.wire.add(sp); this.pulses.push(sp); }
+    this.wire.visible = false; this.pair.add(this.wire);
     // time breaking: sparks out of the dead flame and one ring of light that runs out from it
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(this.spark, 3)); this.geos.push(sg);
     const sm = new THREE.PointsMaterial({ map: this.tex, color: new THREE.Color(2.2, 1.5, 0.8), size: 0.34, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }); this.mats.push(sm);
@@ -92,14 +100,14 @@ export class Flashback {
   /** the memory begins: call before its first sentence is said */
   start(kind: FlashKind): void {
     if (this.active) return;
-    this.kind = kind; this.active = true; this.t = this.beat = this.beatAt = this.out = this.broke = this.shake = 0; this.u = 0; this.stut = -1; this.sparkT = -1; this.can = this.seen.has(kind);
+    this.kind = kind; this.active = true; this.t = this.beat = this.beatAt = this.out = this.broke = this.shake = 0; this.u = 0; this.stut = -1; this.sparkT = -1; this.click = -1; this.can = this.seen.has(kind);
     this.seen.add(kind); try { localStorage.setItem(SEEN, JSON.stringify([...this.seen])); } catch { /* storage may be unavailable */ }
     const p = this.player; this.home.copy(p.pos); this.homeYaw = p.yaw; this.onStage?.(true);
     const gate = this.world.landmarks.find((l) => l.id === 'entrance'); if (gate) p.place(gate.x, gate.z, gate.yaw);
     const n = this.world.path.nearest(p.pos.x, p.pos.z); this.s0 = n.s + SPAN * 0.5;
     const up = this.world.frame(n.s + 8, 0), down = this.world.frame(n.s - 8, 0); this.dir = this.world.walkAt(up.x, up.z) >= this.world.walkAt(down.x, down.z) ? 1 : -1;
     this.cam.set(p.pos.x, p.pos.y + 1.7, p.pos.z); this.yaw = p.yaw; this.pitch = p.pitch; this.target.copy(this.cam);
-    const hands = kind === 'hands', bear = kind === 'bearers'; this.figure.visible = kind === 'flame-out'; this.pair.visible = hands; this.flame.visible = kind === 'flame-out'; for (const g of this.line) g.visible = bear; this.place(0); this.player.crouch = false; this.player.scene = this.frame;
+    const hands = kind === 'hands' || kind === 'wire', bear = kind === 'bearers'; this.wire.visible = kind === 'wire'; this.figure.visible = kind === 'flame-out'; this.pair.visible = hands; this.flame.visible = kind === 'flame-out'; for (const g of this.line) g.visible = bear; this.place(0); this.player.crouch = false; this.player.scene = this.frame;
     document.body.classList.add('flash'); this.paint(0, 0, 0);
   }
   /** the next sentence of the memory is being said */
@@ -107,7 +115,7 @@ export class Flashback {
   /** over, however it came to that */
   end(): void {
     if (!this.active) return;
-    this.active = false; this.figure.visible = false; this.pair.visible = false; for (const g of this.line) g.visible = false; this.player.scene = null; document.body.classList.remove('flash'); this.paint(0, 0, 0); this.setBlur(0);
+    this.active = false; this.figure.visible = false; this.pair.visible = false; this.wire.visible = false; for (const g of this.line) g.visible = false; this.player.scene = null; document.body.classList.remove('flash'); this.paint(0, 0, 0); this.setBlur(0);
     this.sparks.visible = false; this.ring.visible = false; if (this.canvas) this.canvas.style.transform = '';
     this.player.place(this.home.x, this.home.z, this.homeYaw); this.onStage?.(false);
   }
@@ -115,9 +123,9 @@ export class Flashback {
 
   /** the figure at `u` (0..1) along its climb */
   private place(u: number): void {
-    const span = this.kind === 'hands' ? 11 : SPAN, s = this.s0 + this.dir * (-span + 2 * span * u), f = this.world.frame(s, 0), ahead = this.world.frame(s + this.dir * 1.5, 0);
+    const near = this.kind === 'hands' || this.kind === 'wire', span = near ? 11 : SPAN, s = this.s0 + this.dir * (-span + 2 * span * u), f = this.world.frame(s, 0), ahead = this.world.frame(s + this.dir * 1.5, 0);
     this.rx = f.rx; this.rz = f.rz; this.tx = ahead.x - f.x; this.tz = ahead.z - f.z;
-    this.fig.set(f.x, this.world.walkAt(f.x, f.z), f.z); const o = this.kind === 'hands' ? this.pair : this.figure; o.position.copy(this.fig); o.rotation.y = Math.atan2(this.tx, this.tz);
+    this.fig.set(f.x, this.world.walkAt(f.x, f.z), f.z); const o = near ? this.pair : this.figure; o.position.copy(this.fig); o.rotation.y = Math.atan2(this.tx, this.tz);
   }
   private setBlur(b: number): void { if (Math.abs(b - this.blur) > 0.05) { this.blur = b; this.opening.look(1, b); } }
 
@@ -131,6 +139,7 @@ export class Flashback {
     if (!this.active) return;
     if (this.kind === 'hands') { this.hands(dt, waiting); return; }
     if (this.kind === 'bearers') { this.bearers(dt, waiting); return; }
+    if (this.kind === 'wire') { this.passing(dt, waiting); return; }
     const t = (this.t += dt), c = this.beat, since = t - this.beatAt;
     // the climb: starts with the second sentence, stops when the wind has taken the flame
     const climbing = c >= 2 && this.out < 1; if (climbing) this.u = Math.min(1, this.u + dt / CLIMB);
@@ -192,6 +201,25 @@ export class Flashback {
     const dx = this.fig.x - this.cam.x, dy = this.fig.y + 1.2 - this.cam.y, dz = this.fig.z - this.cam.z, k = 1 - Math.exp(-dt * 2);
     this.yaw += wrap(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
     if (c >= 3 && !waiting && since > 7) this.end();
+  }
+
+  /** the third memory: a message runs down the wire (clicks, pulses of light), and the flame is passed from the old hand to the small one */
+  private passing(dt: number, waiting: boolean): void {
+    const t = (this.t += dt), c = this.beat, since = t - this.beatAt;
+    this.place(0.5); this.elder.position.set(0.5, 0, 0); this.kid.position.set(-0.5, 0, 0);
+    const give = c >= 3 ? ease(since / 2.6) : 0, lamp = this.lampBox!;
+    lamp.position.set(0.18 - 0.36 * give, 0.9 - 0.3 * give, 0.05); this.lamp.position.set(lamp.position.x, lamp.position.y + 0.02, 0.05);
+    this.lamp.scale.setScalar(0.45 + 0.03 * Math.sin(t * 7) + 1.3 * Math.sin(Math.min(1, since / 4) * Math.PI) * (c >= 3 ? 1 : 0));
+    const on = c >= 2 && c < 4;
+    for (let i = 0; i < 6; i++) { const sp = this.pulses[i], p = (t * 3 + i * 3) % 18; sp.visible = on; sp.position.set(1.1, 3.04, 9 - p); }
+    if (on && c < 3) { const k = Math.floor(t * 3); if (k !== this.click) { this.click = k; this.audio.cue('turn'); } }
+    this.paint(ease(Math.min(1, t / 2.5)) * (1 - (c >= 3 ? ease((since - 4) / 3) * 0.7 : 0)), c >= 3 ? Math.sin(Math.min(1, since / 3) * Math.PI) * 0.2 : 0, 0);
+    this.setBlur(2.2 * ease(Math.min(1, t / 2.5)) * (c >= 3 ? 1 - ease((since - 4) / 3) : 1));
+    const tl = Math.hypot(this.tx, this.tz) || 1, bx = this.fig.x - (this.tx / tl) * 1.6 + this.rx * 3.4, bz = this.fig.z - (this.tz / tl) * 1.6 + this.rz * 3.4, by = this.world.walkAt(bx, bz) + 1.3;
+    if (t < 0.05) this.cam.set(bx, by, bz); this.cam.lerp(this.target.set(bx, by, bz), 1 - Math.exp(-dt * 1.8));
+    const dx = this.fig.x - this.cam.x, dy = this.fig.y + 1.1 - this.cam.y, dz = this.fig.z - this.cam.z, k = 1 - Math.exp(-dt * 2.4);
+    this.yaw += wrap(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
+    if (c >= 4 && !waiting && since > 5) this.end();
   }
 
   /** the golden tone, a white flash, and how grey the picture is; each touches the page only when it changed */
