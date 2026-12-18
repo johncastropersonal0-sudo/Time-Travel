@@ -22,6 +22,8 @@ export interface ValleySites { fronts: Record<'city' | 'rural' | 'rail', number[
 
 const VAL_CITY = eraBits((p) => p.props.valley === 'city'), VAL_OLD = eraBits((p) => p.props.valley !== 'ruins'), VAL_RAIL = eraBits((p) => p.props.valley === 'rail');
 const SUN = new THREE.Vector3(-0.45, 0.62, -0.5).normalize(), SOUTH_EDGE = 330;
+/** metres from the middle of the mountain ring (-80, -300) where its first slope begins to rise: nothing is built further out than this, or it would stand inside the hillside */
+const FOOT = 2030;
 
 /** collects coloured faces; the fourth colour channel marks walls that carry rows of windows */
 export class Far {
@@ -94,7 +96,7 @@ export function buildFarLand(land: (x: number, z: number) => number, add: (o: TH
   for (const o of mountains()) add(o, VAL_OLD);
 
   // ---------- villages, fields and woods around the hills (west, north, east), then the same in the open parts of the valley ----------
-  const SECT = 10, shared = Array.from({ length: SECT }, () => new Far()), old: Far[][] = [0, 1, 2].map(() => Array.from({ length: SECT }, () => new Far())), sector = (x: number, z: number): number => Math.floor(((Math.atan2(z + 300, x + 100) / 6.2832) + 1) * SECT) % SECT;
+  const SECT = 10, shared = Array.from({ length: SECT + 1 }, () => new Far()), old: Far[][] = [0, 1, 2].map(() => Array.from({ length: SECT + 1 }, () => new Far())), sector = (x: number, z: number): number => Math.floor(((Math.atan2(z + 300, x + 100) / 6.2832) + 1) * SECT) % SECT;
   const names: DesignName[][] = [['house', 'cube', 'house', 'tinMinka', 'kura', 'flats', 'shop'], ['minka', 'gassho', 'machiya', 'kura', 'minka', 'woodhut', 'takakura'], ['minka', 'western', 'machiya', 'tinMinka', 'kura', 'brickhall', 'school']], CROPS: C3[] = [[0.2, 0.3, 0.09], [0.45, 0.36, 0.12], [0.27, 0.3, 0.1], [0.33, 0.25, 0.14], [0.22, 0.28, 0.24], [0.5, 0.42, 0.17]];
   const r = mulberry32(4242), river = (x: number): number => 742 + 95 * Math.sin(x * 0.0031 + 0.6) + 46 * Math.sin(x * 0.0083);
   const tooClose = (x: number, z: number, m: number): boolean => x > -572 - m && x < 382 + m && z > -992 - m && z < SOUTH_EDGE + 24 + m;
@@ -103,15 +105,16 @@ export function buildFarLand(land: (x: number, z: number) => number, add: (o: TH
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const a = (i - cols / 2) * W, b = (j - rows / 2) * D, m = at(a + W / 2, b + D / 2); if (r() < 0.14 || !keep(m[0], m[2])) continue; const v = 0.85 + r() * 0.3, q = pick(r, CROPS); f.patch([q[0] * v, q[1] * v, q[2] * v], [at(a + 1.2, b + 1.2), at(a + W - 1.2, b + 1.2), at(a + W - 1.2, b + D - 1.2), at(a + 1.2, b + D - 1.2)]); }
   };
   for (let gx = -1640; gx < 1560; gx += 128) for (let gz = -2080; gz < 1960; gz += 128) {
-    const x = gx + r() * 100, z = gz + r() * 100, kind = r(), k = sector(x, z), south = z > SOUTH_EDGE, dry = (a: number, b: number): boolean => !tooClose(a, b, 6) && (!south || Math.abs(b - river(a)) > 34);
+    const x = gx + r() * 100, z = gz + r() * 100, kind = r(), k = Math.hypot(x + 80, z + 300) > FOOT ? SECT : sector(x, z), south = z > SOUTH_EDGE, dry = (a: number, b: number): boolean => !tooClose(a, b, 6) && (!south || Math.abs(b - river(a)) > 34);
     if (!dry(x, z) || Math.hypot(x + 100, z + 100) > 2150) continue;
     const wild = smooth(0.42, 0.62, vnoise(x * 0.0021 + 7, z * 0.0021)) * (south ? 0.4 : 1);                                // where the woods are
     if (kind < 0.34 + 0.4 * wild) { const n = 9 + Math.floor(r() * 12 + wild * 10), ever = r() < 0.55, aut = 0.25 + r() * 0.6, rad = 26 + r() * 40; for (let i = 0; i < n; i++) { const a = r() * 6.283, q = rad * Math.sqrt(r()), px = x + Math.cos(a) * q * 1.4, pz = z + Math.sin(a) * q; if (!dry(px, pz)) continue; const y = ground(px, pz) - 0.8; if (ever ? r() < 0.85 : r() < 0.12) shared[k].conifer(r, px, y, pz); else shared[k].broadleaf(r, px, y, pz, aut); } continue; }
     const yaw = r() * 3.14; fields(shared[k], x, z, yaw, 2 + Math.floor(r() * 3), 2 + Math.floor(r() * 3), dry); if (kind > 0.8 - 0.1 * wild) continue;
     const n = 4 + Math.floor(r() * 7), a0 = yaw + 1.57, ox = Math.cos(a0) * 46, oz = Math.sin(a0) * 46;
-    for (let i = 0; i < n; i++) { const px = x + ox + (i - n / 2) * Math.cos(yaw) * 17 + (r() - 0.5) * 16, pz = z + oz - (i - n / 2) * Math.sin(yaw) * 17 + (r() - 0.5) * 26, turn = yaw + (Math.floor(r() * 4) * Math.PI) / 2 + (r() - 0.5) * 0.4, seed = Math.floor(r() * 1e9); if (!dry(px, pz)) continue; const y = ground(px, pz); for (let e = 0; e < 3; e++) { const f = old[e][k].building(names[e][(seed >> (e * 3)) % names[e].length], mulberry32(seed), px, y, pz, turn, 0.95 + (seed % 100) / 330); if (south && e === 1) { sites.fronts.rural.push(px, y, pz - f.d / 2, f.w * 0.6, 3); sites.hearths.push(px, y + f.h + 0.5, pz); } } if (r() < 0.6) shared[k].broadleaf(r, px + 11, y - 0.5, pz + 9, 0.5); }
+    for (let i = 0; i < n; i++) { const px = x + ox + (i - n / 2) * Math.cos(yaw) * 17 + (r() - 0.5) * 16, pz = z + oz - (i - n / 2) * Math.sin(yaw) * 17 + (r() - 0.5) * 26, turn = yaw + (Math.floor(r() * 4) * Math.PI) / 2 + (r() - 0.5) * 0.4, seed = Math.floor(r() * 1e9); if (!dry(px, pz)) continue; const y = ground(px, pz); for (let e = 0; e < 3; e++) { const f = old[e][k].building(names[e][(seed >> (e * 3)) % names[e].length], mulberry32(seed), px, y, pz, turn, 0.95 + (seed % 100) / 330); if (south && e === 1 && k !== SECT) { sites.fronts.rural.push(px, y, pz - f.d / 2, f.w * 0.6, 3); sites.hearths.push(px, y + f.h + 0.5, pz); } } if (r() < 0.6) shared[k].broadleaf(r, px + 11, y - 0.5, pz + 9, 0.5); }
   }
-  shared.forEach((f) => add(f.mesh(VAL_OLD, 'far-land'), VAL_OLD)); old.forEach((l, e) => l.forEach((f) => add(f.mesh(ERA_BITS[e], 'far-villages'), ERA_BITS[e])));
+  // the last sector of each list takes what would stand on the foot of the first mountains: it is built (so that the rest of the land stays as it was) but never shown
+  shared.slice(0, SECT).forEach((f) => add(f.mesh(VAL_OLD, 'far-land'), VAL_OLD)); old.forEach((l, e) => l.slice(0, SECT).forEach((f) => add(f.mesh(ERA_BITS[e], 'far-villages'), ERA_BITS[e])));
 
   // ---------- the river, and Tō-ji's five-storey pagoda (all old eras) ----------
   const common = new Far(), bank = (x: number, o: number): number[] => [x, Y + 0.3, river(x) + o]; for (let x = -2600; x < 2600; x += 40) { common.patch([0.36, 0.45, 0.5], [bank(x, -13), bank(x + 40, -13), bank(x + 40, 13), bank(x, 13)]); for (const s of [-1, 1]) common.patch([0.42, 0.39, 0.3], [bank(x, s * 13), bank(x + 40, s * 13), bank(x + 40, s * 18), bank(x, s * 18)]); }
