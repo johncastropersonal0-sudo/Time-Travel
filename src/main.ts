@@ -27,7 +27,7 @@ import { AssetManager } from './core/AssetManager';
 import { World, BOUNDS, type Landmark } from './world/World';
 import { Controller } from './player/Controller';
 import { HUD } from './ui/HUD';
-import { sharedUniforms } from './materials/Weathering';
+import { sharedUniforms, type EraId } from './materials/Weathering';
 import { EraTransitionManager, LightingRig } from './era/Era';
 import { eraLabel } from './era/EraData';
 import { JOURNEY, packAt } from './packs/registry';
@@ -234,7 +234,14 @@ async function main(): Promise<void> {
   composer.addPass(ssr.pass);
   const finish = new FinishPass();             // god rays + bloom + tone mapping + grade + SMAA
   composer.addPass(finish);
-  if (journey) { journey.opening.onBlur = (v) => { finish.soft = v; }; journey.ending.onClear = (k) => { rig.clear = k; rig.reapply(); }; }
+  if (journey) { journey.opening.onBlur = (v) => { finish.soft = v; }; journey.ending.onClear = (k) => { rig.clear = k; rig.reapply(); };
+    let back: { era: EraId; weather: WeatherId } | null = null;      // a memory is played in the modern day at night, then everything goes back
+    journey.flash.onStage = (on) => {
+      if (on) { back = { era: era.era, weather: weather.id }; era.setImmediate(0); weather.set('night', true); }
+      else if (back) { era.setImmediate(back.era); weather.set(back.weather, true); back = null; }
+      rig.reapply();
+    };
+  }
   let aoOn = true;
   const setAO = (on: boolean) => { aoOn = on; ao.enabled = on; plain.enabled = !on; setMsaa(); };
 

@@ -33,7 +33,7 @@ interface MachineStand extends Stand { machine: Machine; aims: THREE.Vector3[]; 
 
 const T = (en: string, ja: string): Text => ({ en, ja });
 /** the stages whose memory is played out as a scene (see Flashback.ts) */
-const FLASHBACKS: Record<string, FlashKind> = { 'stage-future': 'flame-out' };
+const FLASHBACKS: Record<string, FlashKind> = { 'stage-modern': 'hands', 'stage-future': 'flame-out' };
 
 /**
  * Plays the journey pack: puts its clues and machines into the world, lets the player read and work them, and when a machine is solved

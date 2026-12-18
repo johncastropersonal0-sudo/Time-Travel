@@ -450,3 +450,7 @@ New pack field `overgrowth.gateVines` (0..1, default 1; future pack 0.3): the sh
 - `src/story/Flashback.ts`: the guardian's memory is played out around the player (camera taken over, golden tone + soft focus, a pale figure). Steered by the sentences (`Flashback.heard()` from `speech.onLine`). Which stage plays which scene: `FLASHBACKS` in Journey.ts (kept in code, not in the pack, so the player-name session's files stay untouched).
 - Memory 4 ("flame-out", stage-future): figure climbs the path with a flame, the wind guts it, it goes out, time breaks (cracks, flash, colour drains, shake), then heals. Enter/Space skips only after it was seen once (`fushimi.seen`). The time to the next stage waits for it to end.
 - Next: memories 1, 2, 3 and 5 (see the proposal), one at a time.
+
+## 7b Memory scenes reworked (user: wrong place, wrong era, not night, ugly cracks)
+- Both scenes (memory 4, memory 1) now play at the great gate (landmark `entrance`, where the player woke), in the modern day, at night. `Flashback.onStage(on)` is set in main.ts: it saves the era and weather, switches to era 0 and a new `night` weather (not in WEATHER_ORDER), and puts both back at the end. The player is placed at the gate and put back afterwards.
+- The jagged cracks are gone. Time breaking is now: sparks out of the dead flame, a ring of light running out, a short stutter of the picture in steps, a flash and the colour draining. Memory 4's first line now says "the great gate".

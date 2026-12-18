@@ -15,7 +15,7 @@ import { sharedUniforms } from '../materials/Weathering';
  *  5 Misty Twilight     12000 K indigo ambient, dense valley fog, 2200 K lantern glow
  *  6 Rain -> Post-rain  streaks and ripples, uWetness 0.9; after ~55 s clears to sunbeams with uWetness 0.65
  */
-export type WeatherId = 'overcast' | 'morning' | 'golden' | 'sunset' | 'twilight' | 'rain';
+export type WeatherId = 'overcast' | 'morning' | 'golden' | 'sunset' | 'twilight' | 'rain' | 'night';
 export const WEATHER_ORDER: WeatherId[] = ['overcast', 'morning', 'golden', 'sunset', 'twilight', 'rain'];
 
 export interface WeatherMod {
@@ -48,6 +48,8 @@ export const WEATHER: Record<WeatherId, Target> = {
   golden: T({ en: 'Golden Hour', ja: '黄金の刻', kelvin: '3600 K', sunMul: 1.05, sunTint: 0xffc690, sunTintK: 0.3, elevAdd: -2, skyElevAdd: -2, hemiMul: 0.97, hemiTint: 0xe8c9a0, hemiTintK: 0.12, fogTint: 0xe9c497, fogTintK: 0.2, fogMul: 1.05, envMul: 0.95, rayAdd: 0.05, soft: 1 }),
   sunset: T({ en: 'Sunset', ja: '夕焼け', kelvin: '2600 K', sunMul: 0.9, sunTint: 0xff7a3a, sunTintK: 0.92, elevAdd: -12, skyElevAdd: -15, hemiMul: 0.75, hemiTint: 0x8a5262, hemiTintK: 0.6, fogTint: 0xc4553a, fogTintK: 0.6, fogMul: 1.4, exposureMul: 1.0, envMul: 0.7, turbAdd: 3, rayAdd: 0.25, lampMul: 1.7, cloud: 0.2, soft: 0.8, birds: 0.8, flies: 0.3 }),
   twilight: T({ en: 'Misty Twilight', ja: '霧の黄昏', kelvin: '12000 K', sunMul: 0.1, sunTint: 0x6070b8, sunTintK: 1, elevAdd: -14, skyElevAdd: -16, hemiMul: 1.6, hemiTint: 0x4452a0, hemiTintK: 0.85, fogTint: 0x56619f, fogTintK: 0.92, fogMul: 2.3, exposureMul: 1.7, envMul: 0.7, turbAdd: -2, lampMul: 3.4, cloud: 0.55, soft: 2.5, birds: 0, flies: 0 }),
+  // not in WEATHER_ORDER: only the memory scenes use it
+  night: T({ en: 'Night', ja: '夜', kelvin: '9000 K', sunMul: 0.02, sunTint: 0x4060b0, sunTintK: 1, elevAdd: -40, skyElevAdd: -40, hemiMul: 1.1, hemiTint: 0x1c2858, hemiTintK: 0.9, fogTint: 0x0b1230, fogTintK: 0.95, fogMul: 1.8, exposureMul: 1.5, envMul: 0.35, turbAdd: -2, lampMul: 4, cloud: 0.1, soft: 2, birds: 0, flies: 0 }),
   rain: T({ en: 'Rain', ja: '雨', kelvin: '6800 K', sunMul: 0.2, sunTint: 0xcfd8e6, sunTintK: 0.85, elevAdd: 6, skyElevAdd: 6, hemiMul: 0.95, hemiTint: 0xb5c0cc, hemiTintK: 0.5, fogTint: 0x8e99a2, fogTintK: 0.8, fogMul: 2.3, exposureMul: 1.1, envMul: 0.6, turbAdd: 6, lampMul: 1.4, cloud: 1, wet: 0.9, rain: 1, birds: 0, flies: 0, soft: 2.6 }),
 };
 /** the clearing phase of the Rain state: sunbeams on wet ground */

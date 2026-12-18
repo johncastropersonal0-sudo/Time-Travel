@@ -184,7 +184,7 @@ export const journeyPack: JourneyPack = {
       },
       solved: { en: 'The old landing stands whole in the blue light. The ring of time turns, and the fallen gates get up.', ja: '古い踊り場が、青い光の中でもとの姿に戻る。時の輪が回り、倒れた鳥居が立ち上がる。' },
       memory: [
-        { mood: 'sad', en: 'The stones remember. I can see a night on this landing, long ago.', ja: '石が思い出している。ずっと昔の、この踊り場の夜が見える。' },
+        { mood: 'sad', en: 'The stones remember. I can see a night at the great gate, long ago.', ja: '石が思い出している。ずっと昔の、大鳥居の夜が見える。' },
         { mood: 'worried', en: 'Someone climbs in the dark, carrying a small flame in both hands. Then the wind comes.', ja: '暗い中を、小さな火を両手に包んで登る人。そこへ、風が吹く。' },
         { mood: 'sad', en: 'The flame goes out in their hands. And that is the moment time broke apart.', ja: '火が、その手の中で消える。そのとき、時がほどけてしまった。' },
         { mood: 'calm', en: 'That someone was you. That is your fourth memory. One is left, the last, and the most important.', ja: 'その人は、きみだった。それが四つ目の記憶。残るはあと一つ。最後の、いちばん大切な記憶。' },
