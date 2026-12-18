@@ -102,7 +102,8 @@ void main(){
   // arms: a bent line from the shoulder to the hand, thin, ending in a small flame
   vec2 a = vec2(abs(p.x), p.y), A = vec2(0.1, -0.4), B = vec2(k_ex, k_ey), H = vec2(k_hx, k_hy); float ph = side * 0.9;
   H += vec2(0.03 * sin(t * 1.3 + ph), 0.04 * sin(t * 1.7 + ph * 1.3)) + k_arc * vec2(0.04 * sin(t * 7.0 + ph), 0.07 * sin(t * 8.2 + ph)) + uFace.w * vec2(0.05, 0.06) * sin(t * 4.3 + ph * 2.0);
-  B.y += 0.025 * sin(t * 1.1 + ph);
+  B.y += 0.025 * sin(t * 1.1 + ph) + uBody.y * 0.1;
+  H += uBody.y * vec2(0.2 * sin(t * 9.0 + ph * 2.0), 0.12 * cos(t * 9.0 + ph * 2.0));                                      // waving
   float arm = 1e3, along = 0.0; vec2 s0 = A;
   for (int i = 1; i <= 10; i++) {
     float v = float(i) * 0.1; vec2 s1 = mix(mix(A, B, v), mix(B, H, v), v), e = s1 - s0, r = a - s0; float k = clamp(dot(r, e) / dot(e, e), 0.0, 1.0), l = length(r - e * k);
@@ -156,6 +157,8 @@ export class Guardian {
   private shown = 0; private wanted = 0; private pop = 0;               // 0 hidden .. 1 there
   private at = new THREE.Vector3(); private goal = new THREE.Vector3(); private vel = new THREE.Vector3(); private tmp = new THREE.Vector3();
   private side = 1; private reach = 2.35; private acc = 1;
+  /** the ending: it stays at this point instead of following the visitor (null: free again), and waves */
+  private pinAt: THREE.Vector3 | null = null; private waving = 0;
   private blinkAt = 2; private blink = 0; private glance = 4; private mouth = 0;
 
   constructor(private world: World) {
@@ -173,6 +176,10 @@ export class Guardian {
   feel(mood: Mood, seconds = 0): void { this.mood = mood; this.moodT = seconds; if (!seconds) this.back = mood; }
   /** there or not; it grows out of a spark and shrinks back into one */
   show(on: boolean): void { this.wanted = on ? 1 : 0; }
+  /** keeps it at this point (it still glides there), or lets it go with null */
+  pin(p: THREE.Vector3 | null): void { if (p) { if (!this.pinAt) this.pinAt = new THREE.Vector3(); this.pinAt.copy(p); } else this.pinAt = null; }
+  /** waves with both arms, or stops */
+  wave(on: boolean): void { this.waving = on ? 1 : 0; }
   /** at once to a place */
   put(x: number, y: number, z: number): void { this.at.set(x, y, z); this.goal.copy(this.at); this.vel.set(0, 0, 0); this.acc = 1; }
 
@@ -199,15 +206,16 @@ export class Guardian {
     }
     // an angry guardian is gigantic: it stands back so that it towers over the visitor instead of swallowing the view, and rises with its size
     const huge = Math.max(0, v[K.scale] - 1.2), back = this.reach * (1 + huge * 0.32);
-    if (close) this.goal.set(cam.x - sin * back + cos * this.side * back * 0.36, cam.y + 0.1 + huge * 0.9, cam.z - cos * back - sin * this.side * back * 0.36);
+    if (this.pinAt) this.goal.copy(this.pinAt);
+    else if (close) this.goal.set(cam.x - sin * back + cos * this.side * back * 0.36, cam.y + 0.1 + huge * 0.9, cam.z - cos * back - sin * this.side * back * 0.36);
     else {
       const d = this.tmp.subVectors(guide, cam), l = Math.hypot(d.x, d.z);
       if (l > 8) { const x = cam.x + (d.x / l) * 6.5, z = cam.z + (d.z / l) * 6.5; this.goal.set(x, this.world.walkAt(x, z) + 1.45, z); } else this.goal.copy(guide);
     }
-    if (close) this.goal.y = Math.max(this.goal.y, this.world.walkAt(this.goal.x, this.goal.z) + 0.85);
+    if (close && !this.pinAt) this.goal.y = Math.max(this.goal.y, this.world.walkAt(this.goal.x, this.goal.z) + 0.85);
     const d = this.tmp.subVectors(this.goal, this.at), far = d.length();
     if (far > 45) { this.at.copy(this.goal); this.vel.set(0, 0, 0); this.shown = 0.02; }
-    else { const k = 1 - Math.exp(-dt * (close ? 3.4 : 1.7)), step = Math.min(1, (14 * dt) / Math.max(far * k, 1e-5)); this.vel.lerp(d.multiplyScalar((k * step) / Math.max(dt, 1e-3)), 1 - Math.exp(-dt * 8)); this.at.addScaledVector(this.vel, dt); }
+    else { const k = 1 - Math.exp(-dt * (this.pinAt ? 7 : close ? 3.4 : 1.7)), step = Math.min(1, (14 * dt) / Math.max(far * k, 1e-5)); this.vel.lerp(d.multiplyScalar((k * step) / Math.max(dt, 1e-3)), 1 - Math.exp(-dt * 8)); this.at.addScaledVector(this.vel, dt); }
 
     // bobbing, the happy bounce with squash and stretch, shivering, a small spring when it appears
     const b = Math.sin(t * v[K.rate]), hop = clamp((v[K.bob] - 0.07) * 10, 0, 1), y = THREE.MathUtils.lerp(b, Math.abs(b) * 2 - 1, hop) * v[K.bob], flat = hop * (1 - Math.abs(b)), sh = v[K.shiver];
@@ -219,7 +227,7 @@ export class Guardian {
     // seen from the visitor: sideways speed bends the body, the head turns to what matters
     const tx = cam.x - this.at.x, tz = cam.z - this.at.z, tl = Math.max(Math.hypot(tx, tz), 1e-3), rx = tz / tl, rz = -tx / tl;
     this.body.x = damp(this.body.x, clamp((this.vel.x * rx + this.vel.z * rz) * 0.16, -0.7, 0.7), 7, dt);
-    this.body.z = damp(this.body.z, clamp(-this.body.x * 0.25, -0.2, 0.2) + 0.035 * Math.sin(t * 0.8), 6, dt); this.body.w = this.shown;
+    this.body.z = damp(this.body.z, clamp(-this.body.x * 0.25, -0.2, 0.2) + 0.035 * Math.sin(t * 0.8), 6, dt); this.body.w = this.shown; this.body.y = damp(this.body.y, this.waving, 8, dt);
     this.glance -= dt; if (this.glance < -1.6) this.glance = 3 + Math.random() * 3;
     const gx = guide.x - this.at.x, gz = guide.z - this.at.z, gl = Math.hypot(gx, gz), away = this.glance < 0 && gl > 0.6 ? clamp((gx * rx + gz * rz) / gl, -1, 1) : 0;
     this.face.x = damp(this.face.x, away * 0.9 + 0.12 * Math.sin(t * 0.6), 6, dt);

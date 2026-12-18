@@ -3,6 +3,7 @@ import { BOUNDS, FAR, type World } from '../world/World';
 
 const EYE_STAND = 1.7, EYE_CROUCH = 0.9;
 const PLAYER_R = 0.28;
+const ARROW_TURN = 1.9;                                         // radians a second the arrow keys turn the head
 const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
 /** how far out onto the open hills you may walk (the Reclaimed Future has a natural barrier of bamboo, rock and fallen cedars there) */
 const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
@@ -35,6 +36,7 @@ export class Controller {
     camera.rotation.order = 'YXZ';
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
+      if (this.locked && e.code.startsWith('Arrow')) e.preventDefault();
       if (e.code === 'KeyC' && !e.repeat) this.crouch = !this.crouch;
       if (e.code === 'Space' && !e.repeat && this.locked && this.grounded && !this.crouch) { this.vy = JUMP_V; this.grounded = false; e.preventDefault(); }
       if (e.code === 'KeyR' && !e.repeat) this.reset();
@@ -77,6 +79,10 @@ export class Controller {
   update(dt: number): void {
     if (this.scene) { this.vel.set(0, 0); this.scene(dt, this.camera); return; }
     const k = this.keys;
+    if (this.locked) {                                                                // the arrow keys turn the head like the mouse: up and down look up and down
+      this.yaw += ((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * dt * ARROW_TURN;
+      this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + ((k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0)) * dt * ARROW_TURN * 0.8));
+    }
     const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
     const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     const speed = (this.crouch && !this.fly ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK) * this.boost;

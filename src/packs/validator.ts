@@ -1,5 +1,5 @@
 import {
-  CLUE_PROPS, GATE_KEEPS, GATE_ODDS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
+  CLUE_PROPS, ENDING_MEMORIES, GATE_KEEPS, GATE_ODDS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
   type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
 } from './schema';
 
@@ -115,7 +115,7 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
   };
   /** a missing step repeats where to look */
   const help = (at: string, v: unknown, where: unknown): Text[] => { const l = r.list(at, v); return Array.from({ length: HELP_STEPS }, (_, i) => r.text(`${at}[${i}]`, l[i] ?? where)); };
-  const say = (at: string, v: unknown): Say[] => r.list(at, v).map((x, i) => ({ ...r.text(`${at}[${i}]`, x), mood: r.pick(`${at}[${i}].mood`, (isObj(x) ? x : {}).mood, MOODS, 'calm'), you: isObj(x) && x.you === true }));
+  const say = (at: string, v: unknown): Say[] => r.list(at, v).map((x, i) => ({ ...r.text(`${at}[${i}]`, x), mood: r.pick(`${at}[${i}].mood`, (isObj(x) ? x : {}).mood, MOODS, 'calm'), you: isObj(x) && x.you === true, mom: isObj(x) && x.mom === true }));
   const ids = new Set<string>();
   const id = (at: string, v: unknown): string => { const s = r.str(`${at}.id`, v, at); if (ids.has(s)) broken.push(`${at}.id "${s}" is used twice`); ids.add(s); return s; };
   const puzzle = (at: string, v: unknown, clues: number): PuzzlePack => {
@@ -186,6 +186,12 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
   if (end > 0.98) { r.issues.push(`gateBuild: the last gate would not be finished in time (${end.toFixed(2)}); spread shortened`); gateBuild.spread = Math.max(0, 0.98 - gateBuild.duration - gateBuild.jitter); }
   const f = r.sub('finale', raw.finale), gu = r.sub('guardian', raw.guardian), op = r.sub('guardian.opening', gu.opening);
   const guardian = { opening: { dark: say('guardian.opening.dark', op.dark), lying: say('guardian.opening.lying', op.lying), risen: say('guardian.opening.risen', op.risen) }, back: say('guardian.back', gu.back), wrong: say('guardian.wrong', gu.wrong) };
-  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) } };
+  const en = r.sub('ending', raw.ending), memories = r.list('ending.memories', en.memories).map((m, i) => r.text(`ending.memories[${i}]`, m));
+  if (memories.length !== ENDING_MEMORIES) broken.push(`ending.memories needs exactly ${ENDING_MEMORIES} lines (one for each memory)`);
+  const ending = {
+    wake: say('ending.wake', en.wake), mom: say('ending.mom', en.mom), write: r.text('ending.write', en.write), title: r.text('ending.title', en.title), closing: r.text('ending.closing', en.closing), memories,
+    credits: r.list('ending.credits', en.credits).map((m, i) => r.text(`ending.credits[${i}]`, m)), walk: r.text('ending.walk', en.walk), again: r.text('ending.again', en.again),
+  };
+  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) }, ending };
   return { pack: broken.length ? null : pack, issues: [...broken, ...r.issues] };
 }

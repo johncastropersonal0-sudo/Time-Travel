@@ -76,9 +76,22 @@ for (const [n, stage] of plan.entries()) {
   }
   for (const part of stage.solution) { const { parts } = await D('story'); await face(parts[part], machine.yaw, 2.2); await press(); }   // each part is walked up to: the broken pieces lie metres away
   if (next.era !== stage.era) await page.waitForFunction(() => window.__DEBUG_CAMERA__.eraState().active, null, { timeout: LONG }).catch(() => fail(`${stage.machine} started no time travel`));
-  await page.waitForFunction((id) => { const t = window.__DEBUG_CAMERA__.story(); return t.stage === id && t.phase === 'idle'; }, next.id, { timeout: LONG }).catch(() => fail(`${stage.id} did not lead to ${next.id}`));
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fushimi.progress') ?? 'null')?.stage);
-  if (saved !== next.id) fail(`saved stage is ${saved}, expected ${next.id}`);
+  const lastStage = n === plan.length - 1;
+  if (lastStage) {                                                          // the end of the journey is the ending, not the first stage again
+    await page.waitForFunction(() => window.__DEBUG_CAMERA__.story().ending === 'portal', null, { timeout: LONG }).catch(() => fail(`${stage.id} did not open the portal of the ending`));
+    const kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('fushimi.progress') ?? 'null')?.stage, localStorage.getItem('fushimi.ending')]);
+    if (kept[0] !== stage.id || kept[1] !== 'pending') fail(`during the ending the save says ${kept}, expected [${stage.id},pending]`);
+    await D('endingJump', 'final'); await page.waitForSelector('#endscr .btns.in', { timeout: 60000 }).catch(() => fail('the last screen shows no buttons'));
+    if ((await page.evaluate(() => localStorage.getItem('fushimi.ending'))) !== 'done') fail('the last screen did not save "done"');
+    await page.click('#endscr button >> nth=1');                              // Begin again
+    await page.waitForFunction((id) => window.__DEBUG_CAMERA__.story().stage === id, next.id, { timeout: LONG }).catch(() => fail('Begin again did not go back to the first stage'));
+    await enter(); await wait(1500); await page.keyboard.press('Enter'); await over(3000).catch(() => fail('the opening of the new game was not skipped'));
+    if ((await page.evaluate(() => localStorage.getItem('fushimi.ending'))) !== null) fail('Begin again left the ending state behind');
+  } else {
+    await page.waitForFunction((id) => { const t = window.__DEBUG_CAMERA__.story(); return t.stage === id && t.phase === 'idle'; }, next.id, { timeout: LONG }).catch(() => fail(`${stage.id} did not lead to ${next.id}`));
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fushimi.progress') ?? 'null')?.stage);
+    if (saved !== next.id) fail(`saved stage is ${saved}, expected ${next.id}`);
+  }
   console.log(`  ${stage.id} (${s.clues.length} clues, ${stage.machine}) -> ${next.id}: ${await checkGates(next.id)} gates stand`);
 }
 

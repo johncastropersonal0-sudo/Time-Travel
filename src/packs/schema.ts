@@ -100,8 +100,8 @@ export interface Place { landmark: LandmarkId; along: number; side: number }
 /** moods of the fire guardian (src/story/Guardian.ts draws them) */
 export const MOODS = ['calm', 'happy', 'worried', 'sad', 'angry'] as const;
 export type Mood = (typeof MOODS)[number];
-/** something the guardian says, in a mood; `you`: said by the player, while the guardian listens in that mood */
-export interface Say extends Text { mood: Mood; you?: boolean }
+/** something the guardian says, in a mood; `you`: said by the player, while the guardian listens in that mood; `mom`: said by the mother in the ending */
+export interface Say extends Text { mood: Mood; you?: boolean; mom?: boolean }
 export const CLUE_PROPS = ['ema', 'scroll', 'letter', 'relic'] as const;
 export interface CluePack {
   id: string; prop: (typeof CLUE_PROPS)[number]; place: Place;
@@ -180,7 +180,16 @@ export interface GateBuildPack {
 export interface OpeningPack { dark: Say[]; lying: Say[]; risen: Say[] }
 /** what the fire guardian says: in the opening, when a saved journey goes on, and after a wrong answer (first, second, third time) */
 export interface GuardianPack { opening: OpeningPack; back: Say[]; wrong: Say[] }
-export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text } }
+/** the ending after the fifth memory: waking at home, the mother, the guardian's farewell on the window, and the last screen (src/story/Ending.ts) */
+export interface EndingPack {
+  wake: Say[]; mom: Say[];
+  /** what the guardian writes in the mist of the window */ write: Text;
+  title: Text; closing: Text;
+  /** the five memories, one line each, in the order they were given back */ memories: Text[];
+  credits: Text[]; walk: Text; again: Text;
+}
+export const ENDING_MEMORIES = 5;
+export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text }; ending: EndingPack }
 
 // ====================== known-good baseline ======================
 const NOTE: Text = { en: 'Fushimi Inari Taisha.', ja: '伏見稲荷大社。' };

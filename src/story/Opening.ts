@@ -118,7 +118,7 @@ export class Opening {
   }
 
   /** eyelids (0 shut .. 1 fully open) and blur of the picture */
-  private look(open: number, blur: number): void {
+  look(open: number, blur: number): void {
     if (blur !== this.blur) { this.blur = blur; this.onBlur?.(blur); }
     if (Math.abs(open - this.open) < 0.002) return;
     this.open = open;

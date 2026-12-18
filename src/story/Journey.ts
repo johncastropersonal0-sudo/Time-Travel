@@ -11,6 +11,7 @@ import { Speech } from '../ui/Speech';
 import type { StageHUD } from '../ui/StageHUD';
 import { Foxfire } from './Foxfire';
 import { Guardian } from './Guardian';
+import { Ending } from './Ending';
 import { Opening } from './Opening';
 import { Inscriptions } from './Inscriptions';
 import { buildClue, buildMachine, RELIC_Y, type ClueProp, type Machine } from './Props';
@@ -41,13 +42,14 @@ export class Journey implements Aimable {
   readonly guardian: Guardian;
   readonly speech = new Speech();
   readonly opening: Opening;
+  readonly ending: Ending;
   private clues: ClueStand[] = [];
   private machines: MachineStand[] = [];
   private ins = new Inscriptions();
   private fire: Foxfire;
   private owned: THREE.Material[] = [];
   /** idle: exploring. run: the solved machine is working. travel: time is moving. fade: walked out of the last stage into the first */
-  private phase: 'idle' | 'run' | 'travel' | 'fade' = 'idle';
+  private phase: 'idle' | 'run' | 'travel' | 'fade' | 'ending' = 'idle';
   private clock = 0; private run = 0; private retries = 0; private time = 0;
   private aimed = { kind: 'none' as 'none' | 'clue' | 'part', index: -1 };
   private label: Text = T('', ''); private labelKey = '';
@@ -60,6 +62,8 @@ export class Journey implements Aimable {
   private titled = false;
   /** the developer panel is open and the guardian is at the owner's service */
   private serving = false;
+  /** the ending is over and the player walks the mountain freely: the puzzles and the guardian are gone, a light shines on the summit */
+  private finished = false;
 
   constructor(pack: JourneyPack, private world: World, private era: EraTransitionManager, private player: Controller, private audio: AudioEngine, private hud: StageHUD) {
     this.group.name = 'journey';
@@ -85,6 +89,9 @@ export class Journey implements Aimable {
     this.guardian = new Guardian(world);
     this.group.add(this.fire.points, this.guardian.mesh);
     this.opening = new Opening(pack.guardian.opening, player, this.speech, audio, () => { this.store(); this.progress(); });
+    const gate = pack.stages[pack.stages.length - 1].machine.puzzle;
+    this.ending = new Ending(pack.ending, gate.kind === 'gate' ? gate.name : T('', ''), world, player, this.speech, this.guardian, audio, this.opening, this.group);
+    this.ending.onChoose = (what) => this.after(what);
     this.speech.onLine = (l) => { this.guardian.feel(l.mood, 600); this.opening.heard(l); };
     this.speech.onEnd = (m) => this.guardian.feel(m, 1.2);      // the mood lasts as long as the sentence and a little longer
     this.speech.onLetter = (m) => audio.voice(m);
@@ -113,6 +120,11 @@ export class Journey implements Aimable {
     if (e !== this.era.era) this.era.setImmediate(e);
     this.checkpoint(st, true); if (this.newcomer) this.opening.start(); else this.opening.end();
     this.arrive(false, this.newcomer ? [] : this.logic.pack.guardian.back); this.newcomer = false;
+    const over = Ending.state();                                                                                  // a page closed in the ending plays it again from the portal; one closed after it keeps the light
+    if (over && this.logic.index === this.logic.pack.stages.length - 1) {
+      this.speech.stop(); this.hud.hideCard(); this.hud.working();
+      if (over === 'pending') { this.phase = 'ending'; this.ending.begin(); } else { this.finished = true; this.ending.light(true); }
+    }
   }
 
   /** the instructions panel opens or closes */
@@ -120,7 +132,7 @@ export class Journey implements Aimable {
 
   // ---------------------------------------------------------------- the fire guardian
   /** H: the rest of what it is saying, or the next, more exact hint */
-  ask(): void { if (this.hud.hold || this.speech.skip() || this.phase !== 'idle') return; this.tell('calm'); }
+  ask(): void { if (this.phase === 'ending' || this.finished || this.hud.hold || this.speech.skip() || this.phase !== 'idle') return; this.tell('calm'); }
   private tell(mood: Mood, first: readonly Say[] = []): void {
     const L = this.logic, c = L.nextClue, m = L.stage.machine, what = c ?? m;
     if (this.helpFor !== what.id) { this.helpFor = what.id; this.helped = 0; }
@@ -148,7 +160,7 @@ export class Journey implements Aimable {
   /** developer panel: straight to a stage */
   jump(index: number): void {
     if (this.phase !== 'idle' || this.era.active) return;
-    this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
+    this.finished = false; this.ending.abort(); Ending.forget(); this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
   }
   /** developer panel: every clue of this stage */
   readAll(): void { const L = this.logic; for (const c of L.stage.clues) L.read(c.id); this.store(); this.hud.stage(L.stage, L.index + 1, L.pack.stages.length, L.found); }
@@ -156,8 +168,8 @@ export class Journey implements Aimable {
   solve(): void { if (this.phase !== 'idle' || this.era.active) return; this.readAll(); this.logic.solved = true; this.finish(); }
 
   restart(): void {
-    if (this.phase === 'travel' || this.phase === 'run') return;
-    this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
+    if (this.phase === 'travel' || this.phase === 'run' || this.ending.playing) return;
+    this.finished = false; this.ending.abort(); Ending.forget(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
     for (const m of this.machines) m.machine.reset();
     this.begin();
   }
@@ -166,7 +178,10 @@ export class Journey implements Aimable {
     const lm = this.world.landmarks.find((l) => l.id === st.checkpoint.landmark)!, f = this.world.frame(lm.s + st.checkpoint.along, st.checkpoint.side);
     this.player.setStart(f.x, f.z, Math.atan2(-f.tx, -f.tz), move);
   }
-  private store(): void { try { localStorage.setItem(SAVE, this.logic.save()); } catch { /* storage may be unavailable */ } }
+  private store(): void {
+    const L = this.logic, last = L.index === L.pack.stages.length - 1;                                           // the last stage stays the last one: what follows it is the ending, not the first stage
+    try { localStorage.setItem(SAVE, last && L.solved ? JSON.stringify({ journey: L.pack.id, stage: L.stage.id, found: [] }) : L.save()); } catch { /* storage may be unavailable */ }
+  }
 
   /** the stage that is on now has just begun */
   private arrive(closing: boolean, words: readonly Say[] = []): void {
@@ -186,7 +201,7 @@ export class Journey implements Aimable {
   get busy(): boolean { return this.phase !== 'idle' || this.opening.active; }
   /** what the player is looking at, or null when it is nothing of the journey */
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
-    this.aimed.kind = 'none';
+    this.aimed.kind = 'none'; if (this.finished) return null;
     let best = -1, bc = AIM_CLUE;
     for (let i = 0; i < this.clues.length; i++) {
       const c = this.clues[i]; if (!c.root.visible || (c.prop.kind === 'relic' && !c.prop.mover.visible)) continue;
@@ -255,7 +270,7 @@ export class Journey implements Aimable {
   }
   /** the machine starts: the fire guardian tells the memory it gave back, and after that it carries the player to the next stage */
   private finish(): void {
-    const s = this.logic.stage; this.phase = 'run'; this.clock = 0; this.store(); this.speech.stop(); this.turned = -1; this.guardian.feel('happy', 600);
+    const s = this.logic.stage; this.phase = 'run'; this.clock = 0; if (this.logic.index === this.logic.pack.stages.length - 1) Ending.mark('pending'); this.store(); this.speech.stop(); this.turned = -1; this.guardian.feel('happy', 600);
     this.hud.card(s.machine.title, s.solved, 5); this.hud.working();
     if (s.memory.length) this.speech.say(s.memory);
   }
@@ -285,15 +300,17 @@ export class Journey implements Aimable {
       m.machine.update(dt, i === L.index ? L.state : i < L.index ? m.done : m.rest, i === L.index ? this.run : 0);
     }
     this.flames(px); this.lead(dt);
-    const talk = this.speech.update(dt, bilingual, this.hud.hold && !this.serving);
+    const talk = this.speech.update(dt, bilingual, this.hud.hold && !this.serving && this.phase !== 'ending');
+    this.ending.update(dt, bilingual, talk, cam);
     const opening = this.opening.active; this.opening.bilingual = bilingual;
     if (this.titled && !this.speech.busy && !opening) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
-    if (this.phase === 'idle' && !opening && !this.serving) this.watch(dt);
-    this.guardian.show(this.phase === 'idle' || this.phase === 'run');
+    if (this.phase === 'idle' && !opening && !this.serving && !this.finished) this.watch(dt);
+    this.guardian.show(!this.finished && (this.phase === 'idle' || this.phase === 'run' || (this.phase === 'ending' && this.ending.guardianOn)));
     this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy || opening || this.serving, talk);
     this.hud.update(dt, bilingual, this.phase === 'idle' ? Math.abs(this.targetS - this.walkS) : -1, Math.atan2(this.guide.x - cam.x, cam.z - this.guide.z) + yaw);
   }
   private reveal(s: Stand, a: EraId, b: EraId, out: number, into: number, cam: THREE.Vector3): boolean {
+    if (this.finished) { s.root.visible = false; return false; }
     const k = s.era === a ? (a === b ? 1 : out) : s.era === b ? into : 0;
     s.root.visible = k > 0.01 && s.at.distanceToSquared(cam) < SHOW * SHOW;
     if (s.root.visible) s.root.scale.setScalar(k);
@@ -302,9 +319,9 @@ export class Journey implements Aimable {
 
   /** flames over the clues and the machine */
   private flames(px: number): void {
-    const L = this.logic, idle = this.phase === 'idle', M = this.fire.count - 1, n = L.stage.clues.length; this.fire.resize(px);
+    const L = this.logic, idle = this.phase === 'idle' && !this.finished, M = this.fire.count - 1, n = L.stage.clues.length; this.fire.resize(px);
     for (let i = 0; i < M; i++) { const on = i < n && idle, read = on && L.found.has(L.stage.clues[i].id); this.fire.set(i, read ? 0.2 : 0.58, on ? (read ? (L.stage.clues[i].prop === 'relic' ? 0 : 0.4) : 1) : 0, read ? 1 : 0); }
-    this.fire.set(M, 0.34 + 0.5 * this.run + (L.sealed ? 0 : 0.2), this.phase === 'travel' || this.phase === 'fade' ? 0 : L.sealed ? 0.28 : 1 + this.run, 0);
+    this.fire.set(M, 0.34 + 0.5 * this.run + (L.sealed ? 0 : 0.2), this.phase === 'travel' || this.phase === 'fade' || this.phase === 'ending' || this.finished ? 0 : L.sealed ? 0.28 : 1 + this.run, 0);
   }
   /** where the guardian floats: ten metres further along the path towards the next thing, and beside it once the visitor is there */
   private lead(dt: number): void {
@@ -319,8 +336,20 @@ export class Journey implements Aimable {
   private leave(): void {
     const L = this.logic, next = L.pack.stages[L.nextIndex], goal = eraSlot(next.era) as EraId;
     this.retries = 0;
+    if (L.index === L.pack.stages.length - 1) { this.phase = 'ending'; this.hud.hideCard(); this.ending.begin(); return; }      // the last memory is told: a portal opens
     if (goal !== this.era.era) { this.phase = 'travel'; this.hud.hideCard(); this.era.travelTo(goal, this.machines[L.index].at); return; }
     this.phase = 'fade'; this.clock = 0; this.hud.fade(true);                                                     // the circle closes: back down to where it begins
+  }
+  /** a button of the last screen: back to the mountain, or all over again */
+  private after(what: 'walk' | 'again'): void {
+    this.phase = 'idle';
+    if (what === 'again') { this.restart(); return; }
+    this.finished = true; this.checkpoint(this.logic.stage, true); this.hud.working(); this.hud.hideCard(); this.guardian.show(false); this.speech.stop(); this.ending.light(true); this.progress();
+  }
+  /** developer panel: the ending from its portal */
+  playEnding(): void {
+    if (this.phase !== 'idle' || this.era.active) return;
+    this.jump(this.logic.pack.stages.length - 1); this.speech.stop(); this.hud.hideCard(); this.phase = 'ending'; this.ending.begin();
   }
   private land(): void {
     const L = this.logic, carry = this.phase === 'fade', to = L.nextIndex;
@@ -331,10 +360,10 @@ export class Journey implements Aimable {
   }
 
   /** for the automated checks (src/dev/testHook.ts) */
-  probe(): { stage: string; index: number; era: number; phase: string; found: string[]; state: number[]; sealed: boolean; opening: boolean; clues: { id: string; at: number[] }[]; parts: number[][]; guardian: { mood: Mood; settled: boolean; visible: boolean; at: number[]; says: string } } {
+  probe(): { stage: string; index: number; era: number; phase: string; found: string[]; state: number[]; sealed: boolean; opening: boolean; ending: string; clues: { id: string; at: number[] }[]; parts: number[][]; guardian: { mood: Mood; settled: boolean; visible: boolean; at: number[]; says: string } } {
     const L = this.logic, g = this.guardian;
     return {
-      opening: this.opening.active, guardian: { mood: g.mood, settled: g.settled(), visible: g.visible, at: g.place.toArray(), says: this.speech.text },
+      opening: this.opening.active, ending: this.ending.where, guardian: { mood: g.mood, settled: g.settled(), visible: g.visible, at: g.place.toArray(), says: this.speech.text },
       stage: L.stage.id, index: L.index, era: this.era.era, phase: this.phase, found: [...L.found], state: [...L.state], sealed: L.sealed,
       clues: this.clues.filter((c) => c.stage === L.index).map((c) => ({ id: c.clue.id, at: [c.at.x, c.at.y + c.prop.aim.y, c.at.z] })),
       parts: this.machines[L.index].aims.map((a) => a.toArray()),
@@ -346,5 +375,5 @@ export class Journey implements Aimable {
     return [...this.clues.map((c) => of(c.clue.id, c, false)), ...this.machines.map((m, i) => of(this.logic.pack.stages[i].machine.id, m, true))];
   }
 
-  dispose(): void { for (const m of this.machines) m.machine.dispose?.(); this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
+  dispose(): void { this.ending.dispose(); for (const m of this.machines) m.machine.dispose?.(); this.fire.dispose(); this.guardian.dispose(); this.ins.dispose(); for (const m of this.owned) m.dispose(); this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }

@@ -71,6 +71,8 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
       const stages = row('Journey stage');
       JOURNEY.stages.forEach((s, i) => button(stages, String(i + 1), () => journey.jump(i)).title = s.title.en);
       button(stages, 'read all clues', () => journey.readAll()); button(stages, 'solve', () => journey.solve());
+      button(stages, 'play ending', () => journey.playEnding()).title = 'the portal, the bedroom, the farewell and the last screen';
+      lit(button(stages, 'ending skippable', () => { journey.ending.skippable = !journey.ending.skippable; sync(); }), () => journey.ending.skippable);
     }
     const move = row('Moving');
     lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);

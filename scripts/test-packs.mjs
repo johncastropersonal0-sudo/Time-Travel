@@ -54,6 +54,14 @@ try {
     ok(give.every((a) => (at = s.machine.help.at(-1).en.indexOf(a, at + 1)) >= 0), `${s.machine.id}: the last hint does not give the answer`);
   }
   for (const [k, l] of Object.entries({ ...J.guardian.opening, back: J.guardian.back, wrong: J.guardian.wrong })) ok(l.length > 0 && l.every((x) => S.MOODS.includes(x.mood)), `guardian: nothing to say for "${k}"`);
+  {                                                                              // the ending: every line is there, the mother says the name of the last gate, the five lanterns match the five memories
+    const E = J.ending, name = J.stages.at(-1).machine.puzzle.name;
+    ok(E.wake.length > 0 && E.mom.length > 0 && E.mom.every((x) => x.mom && S.MOODS.includes(x.mood)), 'ending: the mother has nothing to say');
+    ok(E.mom.some((x) => x.en.includes(name.en) && x.ja.includes(name.ja)), `ending: the mother does not say the name "${name.en}"`);
+    ok(E.memories.length === S.ENDING_MEMORIES && E.memories.every((m) => m.en && m.ja), 'ending: the five lanterns need a line each');
+    ok(E.memories[4].en.includes(name.en) && E.memories[4].ja.includes(name.ja), 'ending: the last lantern does not say the name');
+    ok(E.write.en && E.write.ja && E.title.en && E.closing.ja && E.credits.length > 0 && E.walk.en && E.again.en, 'ending: text missing');
+  }
   const b = R.GATE_BUILD; ok(b.duration + b.spread + b.jitter <= 0.98, 'gateBuild: the last gate is not finished in time');
 
   // ---- the journey played through by its rules (src/story/StageLogic.ts), once round and back to the start ----

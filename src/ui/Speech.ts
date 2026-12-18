@@ -9,7 +9,7 @@ const CSS = `
 #say p{margin:0;font:500 16px/1.5 ui-serif,Georgia,serif}#say p+p{font-size:14px;opacity:.82;margin-top:2px}#say .rest{opacity:0}
 body.menu #say{opacity:0}
 `;
-const YOU = '232,222,200';
+const YOU = '232,222,200', MOM = '255,196,176';
 const PACE = 34;                       // letters a second; the finished sentence stays for a moment that grows with its length
 
 /**
@@ -51,10 +51,10 @@ export class Speech {
   private next(): void {
     const l = this.queue.shift(); if (!l) { this.stop(); return; }
     this.line = l; this.typed = 0; this.hold = 1.5 + l.en.length * 0.035;
-    this.box.style.setProperty('--m', l.you ? YOU : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l);
+    this.box.style.setProperty('--m', l.you ? YOU : l.mom ? MOM : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l);
   }
   private words(): void {
-    const you = this.line?.you; this.who.textContent = this.bi ? (you ? 'You · わたし' : 'Fire guardian · 火の守り') : you ? 'You' : 'Fire guardian'; this.key.textContent = this.bi ? 'H · next 次へ' : 'H · next';
+    const you = this.line?.you, mom = this.line?.mom; this.who.textContent = this.bi ? (you ? 'You · わたし' : mom ? 'Mom · お母さん' : 'Fire guardian · 火の守り') : you ? 'You' : mom ? 'Mom' : 'Fire guardian'; this.key.textContent = this.bi ? 'H · next 次へ' : 'H · next';
     this.parts[0].full = this.line?.en ?? ''; this.parts[1].full = this.bi ? this.line?.ja ?? '' : ''; this.draw();
   }
   private draw(): void {

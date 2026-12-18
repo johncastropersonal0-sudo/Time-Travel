@@ -238,4 +238,31 @@ export const journeyPack: JourneyPack = {
     title: { en: 'The circle is closed', ja: '輪が閉じた' },
     text: { en: '2026, as you left it. You have walked the whole mountain, four hundred years of it.', ja: '2026年、旅立ったときのまま。四百年の山を、ひと巡りした。' },
   },
+  // after the fifth memory: waking at home, the mother, the guardian's farewell in the mist of the window, and the last screen
+  ending: {
+    wake: [
+      { you: true, mood: 'calm', en: '…Was it a dream? The light is so warm.', ja: '…夢だったの？ あたたかい光。' },
+    ],
+    mom: [
+      { mom: true, mood: 'happy', en: 'Good morning, Hikaru. Breakfast is ready, so eat while it is warm.', ja: '光、おはよう。朝ごはんができたわよ。あったかいうちに食べてね。' },
+      { mom: true, mood: 'happy', en: 'You were talking in your sleep about a little flame. It must have been a good dream.', ja: '寝言で、小さな炎の話をしていたわよ。きっと、いい夢だったのね。' },
+    ],
+    write: { en: 'I will always be your protector.', ja: 'わたしは、いつもきみの守り手。' },
+    title: { en: 'Fushimi Inari', ja: '伏見稲荷' },
+    closing: { en: 'The flame never went out.', ja: '炎は消えなかった。' },
+    memories: [
+      { en: 'A small hand in an old, warm hand, and a promise to keep.', ja: '古くてあたたかい手に包まれた、小さな手。守るべき約束。' },
+      { en: 'Your family has cared for this mountain for centuries.', ja: '家族は、何百年もこの山を守ってきた。' },
+      { en: '“Do not let the fire go out.”', ja: '「火を絶やさないで」。' },
+      { en: 'The night the flame went out in your hands.', ja: '炎が、手の中で消えた夜。' },
+      { en: 'Your name is Hikaru, the light, and the flame was your guardian.', ja: '名前はヒカル、光。あの炎は、きみの火の守り。' },
+    ],
+    credits: [
+      { en: 'A walk through Fushimi Inari Taisha, Kyoto, in four times', ja: '四つの時代で歩く、京都・伏見稲荷大社' },
+      { en: 'The shrine, the mountain and the people who keep its fire', ja: '山と、社と、火を守る人々に' },
+      { en: 'Thank you for walking', ja: 'ここまで歩いてくれて、ありがとう' },
+    ],
+    walk: { en: 'Walk the mountain', ja: '山を歩く' },
+    again: { en: 'Begin again', ja: 'はじめから' },
+  },
 };
