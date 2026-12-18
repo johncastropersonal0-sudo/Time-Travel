@@ -296,7 +296,7 @@ async function main(): Promise<void> {
   // the owner's panel (src/dev/DevPanel.ts): dev server only, and only where .env.local holds the passcode
   if (import.meta.env.DEV && import.meta.env.VITE_DEV_PASSCODE) {
     (await import('./dev/DevPanel')).installDevPanel(String(import.meta.env.VITE_DEV_PASSCODE), {
-      world, era, controller, camera, journey, rig, hud, weather: () => weather.id, setWeather: (id) => { setWeather(id); settings.setWeather(id); },
+      world, era, controller, camera, scene, journey, rig, hud, weather: () => weather.id, setWeather: (id) => { setWeather(id); settings.setWeather(id); },
       tier: () => tierName, setQuality: (q) => { settings.sync({ quality: q }); onSetting(settings.state, 'quality'); },
     });
   }

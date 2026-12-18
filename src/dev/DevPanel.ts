@@ -6,6 +6,7 @@ import { JOURNEY } from '../packs/registry';
 import type { Controller } from '../player/Controller';
 import type { Journey } from '../story/Journey';
 import type { HUD } from '../ui/HUD';
+import { HighView } from './HighView';
 import { Assistant, type Reply } from './Assistant';
 import { buildSkyDeck } from './SkyDeck';
 import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
@@ -17,7 +18,7 @@ import type { World } from '../world/World';
  * when `.env.local` (git-ignored) holds VITE_DEV_PASSCODE; it opens after that passcode has been typed. A built game does not contain it.
  */
 export interface DevContext {
-  world: World; era: EraTransitionManager; controller: Controller; camera: THREE.Camera; journey: Journey | null; rig: LightingRig; hud: HUD;
+  world: World; era: EraTransitionManager; controller: Controller; camera: THREE.PerspectiveCamera; scene: THREE.Scene; journey: Journey | null; rig: LightingRig; hud: HUD;
   weather: () => WeatherId; setWeather: (id: WeatherId) => void; tier: () => string; setQuality: (q: 'low' | 'medium' | 'high' | 'auto') => void;
 }
 const OPENED = 'fushimi.dev';          // this browser tab only: survives a reload, gone when the tab is closed
@@ -37,6 +38,7 @@ body.bare #hud,body.bare #stage,body.bare #year,body.bare #prompt,body.bare #loc
 
 export function installDevPanel(passcode: string, ctx: DevContext): void {
   const { world, era, controller, camera, journey, rig, setWeather } = ctx;
+  const high = new HighView(ctx.scene, camera, controller), keep = (): void => { high.update(sessionStorage.getItem(OPENED) === '1'); requestAnimationFrame(keep); }; keep();
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
   let timer = 0, instant = false, sync = (): void => { /* no buttons yet */ };
@@ -72,7 +74,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     }
     const move = row('Moving');
     lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);
-    for (const k of [1, 3, 8, 10, 50, 100, 500, 1000]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
+    for (const k of [1, 3, 8, 10, 50, 100, 500, 1000, 5000]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     const deck = buildSkyDeck(world, controller), sky = row('Secret');
     button(sky, 'sky deck', () => { deck.go(); }).title = 'a place high above the mountain that only exists for you'; button(sky, 'back down', () => { if (!deck.leave()) journey?.speech.say([{ mood: 'calm', en: 'The deck is locked, boss. Find the lock beside the middle, press E and answer its question. (R also takes you back.)', ja: '' }]); });

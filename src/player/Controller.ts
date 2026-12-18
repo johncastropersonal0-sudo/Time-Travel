@@ -5,7 +5,6 @@ const EYE_STAND = 1.7, EYE_CROUCH = 0.9;
 const PLAYER_R = 0.28;
 const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
 /** how far out onto the open hills you may walk (the Reclaimed Future has a natural barrier of bamboo, rock and fallen cedars there) */
-const ROAM = FAR - 8;
 const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
 /** (forward, right) offsets in metres sampled for camera clearance */
 const CLEAR_TAPS = [0, 0, 0.35, 0, 0.7, 0, 0.45, 0.4, 0.45, -0.4, 0, 0.45, 0, -0.45, -0.3, 0];
@@ -25,6 +24,8 @@ export class Controller {
   onLockChange?: (locked: boolean) => void;
   /** developer panel only: no ground, no walls, and how many times faster */
   fly = false; boost = 1;
+  /** how far past BOUNDS one may walk (the developer panel widens it) */
+  roam = FAR - 8;
   /** a cutscene holds the camera: it is called instead of walking, and the mouse does not turn the head */
   scene: ((dt: number, camera: THREE.PerspectiveCamera) => void) | null = null;
   /** take the mouse (needs a click; the browser refuses right after Esc, then the next click works) */
@@ -96,7 +97,7 @@ export class Controller {
     const cur = this.pos.y, lim = this.world.maxStep();
     const stuck = this.world.colliders.hit(this.pos.x, this.pos.z, PLAYER_R, cur);
     const ok = (x: number, z: number) => {
-      if (x < BOUNDS.x0 - ROAM || x > BOUNDS.x1 + ROAM || z < BOUNDS.z0 - ROAM || z > BOUNDS.z1 + ROAM) return false;
+      if (x < BOUNDS.x0 - this.roam || x > BOUNDS.x1 + this.roam || z < BOUNDS.z0 - this.roam || z > BOUNDS.z1 + this.roam) return false;
       if (!stuck && this.world.colliders.hit(x, z, PLAYER_R, cur)) return false;
       return this.world.footAt(x, z) - cur <= lim;
     };

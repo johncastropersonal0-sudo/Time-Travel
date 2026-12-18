@@ -59,6 +59,8 @@ export interface TestHook {
   settings: (open?: boolean) => SettingsState & { open: boolean };
   halls: () => { x: number; y: number; z: number; yaw: number; sc: number; amt: number }[];
   setPose: (x: number, y: number, z: number, yaw: number, pitch: number) => void;
+  /** the developer's free flight on or off */
+  setFly: (on: boolean) => void;
   ground: (x: number, z: number) => number;
   /** the bare land, without stairs, platforms and terraces */
   terrain: (x: number, z: number) => number;
@@ -171,6 +173,7 @@ export function installTestHook(ctx: TestContext): void {
       controller.holdKeys([]);
       return { x: controller.pos.x, y: controller.pos.y, z: controller.pos.z, minClear, fell, distMoved: Math.hypot(controller.pos.x - x0, controller.pos.z - z0), stuckFrames: stuck };
     },
+    setFly: (on) => { controller.fly = on; },
     setPose: (x, y, z, yaw, pitch) => { controller.pos.set(x, y, z); controller.yaw = yaw; controller.pitch = pitch; controller.eyeY = y + 1.7; },
     teleport,
     stats: () => ({ torii: world.toriiCount, lanterns: world.lanterns.length, trees: world.forest.trees.length, lod: world.forest.stats(), colliders: world.colliders.count, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
