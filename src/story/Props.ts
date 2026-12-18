@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { GeoBuilder, lathe, type V3 } from '../core/Geo';
-import type { CluePack, PackId, PuzzlePack, Text } from '../packs/schema';
+import type { CluePack, PackId, PuzzlePack } from '../packs/schema';
 import { packAt, eraSlot } from '../packs/registry';
 import { BOARD, INK, Inscriptions, PAPER, SERIF, vertical } from './Inscriptions';
+import { PlayerName } from './PlayerName';
 
 /**
  * Builders for the things a stage is made of: the stands that hold clues and the four kinds of machine. Local space: standing on y = 0,
@@ -444,7 +445,7 @@ function buildTelegraph(p: Extract<PuzzlePack, { kind: 'telegraph' }>, ins: Insc
 // ---- the gate with your name ----
 const GW = 512, GH = 320;
 /** the view through the gate: a road of vermilion gates going away into the dusk. `odd` 1..4 adds a thing that does not belong (vending machine, power pole, drone, glowing sign); `name` shows the last gate with its carved name */
-function paintGate(c: CanvasRenderingContext2D, odd: number, name: Text | null): void {
+function paintGate(c: CanvasRenderingContext2D, odd: number, plaque: { name: string; mark: string } | null): void {
   const cx = GW / 2, cy = GH * 0.5, sky = c.createLinearGradient(0, 0, 0, GH);
   sky.addColorStop(0, '#1d2c3d'); sky.addColorStop(0.55, '#d27a3c'); sky.addColorStop(1, '#2b1b13'); c.fillStyle = sky; c.fillRect(0, 0, GW, GH);
   const road = c.createLinearGradient(0, cy, 0, GH); road.addColorStop(0, '#6e6150'); road.addColorStop(1, '#a8967a'); c.fillStyle = road; c.beginPath(); c.moveTo(cx - 10, cy); c.lineTo(cx + 10, cy); c.lineTo(GW * 0.82, GH); c.lineTo(GW * 0.18, GH); c.fill();
@@ -460,10 +461,16 @@ function paintGate(c: CanvasRenderingContext2D, odd: number, name: Text | null):
     if (i === 3) { c.fillStyle = '#e8e2d4'; c.beginPath(); c.ellipse(cx + 118, cy + 78, 15, 10, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(cx + 128, cy + 70); c.lineTo(cx + 134, cy + 52); c.lineTo(cx + 140, cy + 70); c.lineTo(cx + 146, cy + 56); c.lineTo(cx + 148, cy + 74); c.fill(); }
     if (i === 4) { c.fillStyle = '#ffcf7a'; c.fillRect(cx - 70, cy + 36, 10, 24); c.fillStyle = '#6d655b'; c.fillRect(cx - 74, cy + 60, 18, 20); }
   }
-  if (name) {                                                                      // the last gate: gold plaque with the name, and a warm light behind it
+  if (plaque) {                                                                    // the last gate: the player's name carved on the plaque, a small mark beside it, a warm light behind
     const glow = c.createRadialGradient(cx, cy, 10, cx, cy, 230); glow.addColorStop(0, 'rgba(255,224,140,0.85)'); glow.addColorStop(1, 'rgba(255,224,140,0)'); c.fillStyle = glow; c.fillRect(0, 0, GW, GH);
     gate(0); c.fillStyle = '#17110e'; c.fillRect(cx - 62, cy - 112, 124, 78); c.strokeStyle = '#e8c15a'; c.lineWidth = 3; c.strokeRect(cx - 62, cy - 112, 124, 78);
-    c.textAlign = 'center'; c.fillStyle = '#f6dc8a'; c.font = '48px serif'; c.fillText(name.ja, cx, cy - 66); c.font = '18px serif'; c.fillText(name.en, cx, cy - 42);
+    const SERIF_CARVE = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif', room = 104, markW = 26;     // the plaque is 124 px wide: room for the name, markW for the small character
+    let size = 46; c.font = `700 ${size}px ${SERIF_CARVE}`; const w = c.measureText(plaque.name).width; if (w > room - markW) size = Math.max(11, Math.floor(size * (room - markW) / w));    // long names shrink to fit
+    c.font = `700 ${size}px ${SERIF_CARVE}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const tw = c.measureText(plaque.name).width, x0 = cx - markW / 2, y0 = cy - 80;
+    for (const [dx, dy, col] of [[0.8, 1.2, 'rgba(120,70,20,0.9)'], [-0.6, -0.9, '#fff1b8'], [0, 0, '#f0c75a']] as const) { c.fillStyle = col; c.fillText(plaque.name, x0 + dx, y0 + dy); }   // carved: a shade, a highlight, the gold
+    const mk = Math.max(12, Math.round(size * 0.5)); c.font = `700 ${mk}px ${SERIF_CARVE}`; c.fillStyle = '#e8c15a'; c.fillText(plaque.mark, x0 + tw / 2 + markW / 2 + 2, y0 + size * 0.22);
+    c.textBaseline = 'alphabetic';
     return;
   }
   c.save(); c.translate(cx, cy); c.scale(1.5, 1.5); c.translate(-cx, -cy);                // the odd thing, a little larger so that it is seen
@@ -498,7 +505,7 @@ function buildGate(p: Extract<PuzzlePack, { kind: 'gate' }>, ins: Inscriptions, 
     reset: () => { pressed.fill(0); shown = -1; },
     update: (dt, state, run) => {
       const r = Math.min(state[0] ?? 0, n);
-      if (r !== shown) { shown = r; ctx.clearRect(0, 0, GW, GH); paintGate(ctx, r < n ? p.rounds[r] : 0, r >= n ? p.name : null); tex.needsUpdate = true; }
+      if (r !== shown) { shown = r; ctx.clearRect(0, 0, GW, GH); paintGate(ctx, r < n ? p.rounds[r] : 0, r >= n ? PlayerName.plaque() : null); tex.needsUpdate = true; }
       glow += ((run > 0 ? 1 : 0) - glow) * Math.min(1, dt * 2);
       lamps.forEach((m, i) => { m.emissiveIntensity += ((i < r ? 1.6 + glow : 0) - m.emissiveIntensity) * Math.min(1, dt * 8); });
       for (let i = 0; i < 2; i++) { pressed[i] = Math.max(0, pressed[i] - dt); knob[i].position.y = BY + 0.06 - (pressed[i] > 0 ? 0.03 : 0); }

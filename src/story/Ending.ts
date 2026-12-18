@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AudioEngine } from '../audio/Audio';
-import type { EndingPack, Text } from '../packs/schema';
+import type { EndingPack } from '../packs/schema';
 import type { Controller } from '../player/Controller';
 import type { Speech } from '../ui/Speech';
 import type { World } from '../world/World';
@@ -77,10 +77,10 @@ export class Ending {
   private glow: THREE.Sprite; private star: THREE.Sprite; private trail: THREE.Points; private trailA = new Float32Array(36 * 3); private trailC = new Float32Array(36 * 3); private trailAt = 0; private trailN = 0;
   private beacon = 0; private beaconTo = 0; private ctl = new THREE.Vector3(); private pin = new THREE.Vector3(); private tmp = new THREE.Vector3(); private tex: THREE.Texture[] = [];
 
-  constructor(private pack: EndingPack, name: Text, private world: World, private player: Controller, private speech: Speech, private guardian: Guardian, private audio: AudioEngine, private opening: Opening, private group: THREE.Group) {
+  constructor(private pack: EndingPack, private world: World, private player: Controller, private speech: Speech, private guardian: Guardian, private audio: AudioEngine, private opening: Opening, private group: THREE.Group) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     this.fadeEl.id = 'endfade'; document.body.append(this.fadeEl);
-    this.screen = new EndScreen(pack, name); this.screen.onChoose = (w) => this.choose(w);
+    this.screen = new EndScreen(pack); this.screen.onChoose = (w) => this.choose(w);
     addEventListener('keydown', this.onKey, true); for (const t of ['mousedown', 'mouseup', 'click']) addEventListener(t, this.onMouse, true);
     // the portal: a glowing oval, a ring of drifting sparks
     this.portalMat = new THREE.ShaderMaterial({

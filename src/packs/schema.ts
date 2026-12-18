@@ -188,8 +188,54 @@ export interface EndingPack {
   /** the five memories, one line each, in the order they were given back */ memories: Text[];
   credits: Text[]; walk: Text; again: Text;
 }
+
+// ====================== the player's own name ======================
+/** the player's own name: asked once in the opening, kept only in this browser (localStorage `key`), never sent anywhere */
+export interface NamePack {
+  /** localStorage key; the value is the cleaned name as a plain string */
+  key: string;
+  /** most characters a name may have (user-perceived characters, so 山田 is 2 and an emoji family is 1) */
+  maxLength: number;
+  /** used when no name was given, and for saved games from before names existed */
+  fallback: Text;
+  /** the small character carved beside the name on the last gate and on the plaque of the last screen */
+  mark: string;
+  /** the name box that opens in the opening, after "My name? My name is…" */
+  box: { title: Text; placeholder: Text; ok: Text; skip: Text; privacy: Text };
+  /** shown under the box when the name cannot be used */
+  errors: { empty: Text; long: Text };
+  /** said right after a name is typed: the letters come apart and drift away like sparks (replaces the "I do not know" line) */
+  slip: Say[];
+  /** said instead when the player chose "I do not remember" (today's line, unchanged) */
+  none: Say[];
+}
+
+
+/** control characters, zero-width space, direction marks and direction overrides (ZWJ and ZWNJ stay: emoji and many scripts need them) */
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f​‎‏‪-‮⁦-⁩﻿]/g;
+
+/** the name as it is kept and shown: NFC, no unsafe characters, single spaces, trimmed, at most `max` user-perceived characters */
+export function cleanName(raw: string, max: number): string {
+  const s = raw.normalize('NFC').replace(/\s+/g, ' ').replace(UNSAFE, '').replace(/\s+/g, ' ').trim();   // line breaks become spaces first
+  const parts = typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment)
+    : Array.from(s);
+  return parts.slice(0, max).join('').trim();
+}
+
+/** how many user-perceived characters a string has (for the "too long" message while typing) */
+export function nameLength(s: string): number {
+  return typeof Intl !== 'undefined' && 'Segmenter' in Intl ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)).length : Array.from(s).length;
+}
+
+/** a line with `{name}` and `{mark}` filled in; `name` is the cleaned name, or '' for the fallback */
+export function fillName<T extends Text>(line: T, pack: Pick<NamePack, 'fallback' | 'mark'>, name: string): T {
+  const en = name || pack.fallback.en, ja = name || pack.fallback.ja;
+  return { ...line, en: line.en.replaceAll('{name}', en).replaceAll('{mark}', pack.mark), ja: line.ja.replaceAll('{name}', ja).replaceAll('{mark}', pack.mark) };
+}
+
 export const ENDING_MEMORIES = 5;
-export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text }; ending: EndingPack }
+export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text }; ending: EndingPack; name: NamePack }
 
 // ====================== known-good baseline ======================
 const NOTE: Text = { en: 'Fushimi Inari Taisha.', ja: '伏見稲荷大社。' };

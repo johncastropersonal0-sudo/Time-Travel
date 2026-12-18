@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { AudioEngine } from '../audio/Audio';
-import type { OpeningPack, Say } from '../packs/schema';
+import type { NamePack, OpeningPack, Say } from '../packs/schema';
 import type { Controller } from '../player/Controller';
 import type { Speech } from '../ui/Speech';
 
@@ -47,20 +47,22 @@ export class Opening {
   private t = 0; private rise = 0; private said = false; private beat = 0; private open = -1; private blur = -1;
   private yaw = 0; private pitch = 0; private turn = 1;                        // where the head looks while talking, against straight ahead
   private line: Say | null = null; private calm = false;
+  /** the name: 0 the first two sentences, 1 the box is open, 2 the rest; `asked`: the player has answered the box in this opening */
+  private step = 0; private asked = false;
 
   /** `done`: it is over, finished or skipped, and the player is free */
-  constructor(private pack: OpeningPack, private player: Controller, private speech: Speech, private audio: AudioEngine, private done: () => void) {
+  constructor(private pack: OpeningPack, private names: NamePack, private ask: (done: (name: string) => void) => void, private boxOpen: () => boolean, private player: Controller, private speech: Speech, private audio: AudioEngine, private done: () => void) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     this.lids.id = 'lids'; this.lids.width = 128; this.lids.height = 72;        // small on purpose: stretched over the screen its edges become soft
     this.skipEl.id = 'skip'; const b = document.createElement('b'); b.textContent = 'Enter'; this.skipEl.append(b, this.skipText);
     document.body.append(this.lids, this.skipEl);
     addEventListener('keydown', this.onKey, true);
-    addEventListener('mousedown', () => { if (this.active && player.locked) this.next(); });
+    addEventListener('mousedown', () => { if (this.active && player.locked && !this.boxOpen()) this.next(); });
   }
 
   /** from the beginning: the eyes are shut at once, the rest waits until the instructions panel is closed */
   start(): void {
-    this.active = true; this.part = 'dark'; this.t = this.rise = this.beat = this.yaw = this.pitch = 0; this.said = false; this.line = null; this.turn = 1; this.open = this.blur = -1;
+    this.active = true; this.part = 'dark'; this.t = this.rise = this.beat = this.yaw = this.pitch = 0; this.step = 0; this.asked = false; this.said = false; this.line = null; this.turn = 1; this.open = this.blur = -1;
     this.calm = document.documentElement.classList.contains('reduce-motion'); this.player.crouch = false; this.player.scene = this.frame;
     document.body.classList.add('opening'); this.look(0, 22);
   }
@@ -70,6 +72,7 @@ export class Opening {
     this.active = false; this.speech.stop(); document.body.classList.remove('opening'); this.look(1, 0);
     const p = this.player; p.scene = null; if (this.part === 'risen') { p.yaw += this.yaw; p.pitch = this.pitch; }
     this.done();
+    if (!this.asked) { this.asked = true; this.ask(() => { /* skipped the talk: the name is still asked, nothing is said */ }); }   // the name is used all the way to the ending, so skipping does not skip it
   }
   /** language of the label beside the skip key */
   set bilingual(on: boolean) { const text = on ? 'skip スキップ' : 'skip'; if (this.skipText.data !== text) this.skipText.data = text; }
@@ -78,7 +81,7 @@ export class Opening {
 
   /** every key is held back before the game sees it, except the few that only change labels, sound and settings */
   private onKey = (e: KeyboardEvent): void => {
-    if (!this.active || e.ctrlKey || e.metaKey || /^F\d/.test(e.code) || FREE.has(e.code) || (this.paused && e.target !== document.body)) return;
+    if (!this.active || this.boxOpen() || e.ctrlKey || e.metaKey || /^F\d/.test(e.code) || FREE.has(e.code) || (this.paused && e.target !== document.body)) return;
     e.stopImmediatePropagation(); e.preventDefault();
     if (this.paused || e.repeat) return;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') this.end();
@@ -89,7 +92,7 @@ export class Opening {
 
   /** once per frame instead of walking */
   private frame = (step: number, cam: THREE.PerspectiveCamera): void => {
-    const dt = this.paused ? 0 : step, p = this.player; this.t += dt;
+    const dt = this.paused || this.step === 1 ? 0 : step, p = this.player; this.t += dt;
     if (!this.paused && this.advance(dt)) return;
     // the eyes: the slow blinks, then one more while getting up
     const dizzy = this.part === 'rise' ? Math.exp(-((this.rise - 2) ** 2) * 6) : 0;
@@ -112,8 +115,10 @@ export class Opening {
     else if (this.part === 'rise') {
       const was = this.rise; this.rise += dt;
       if (was < 2.9 && this.rise >= 2.9) this.audio.step('stone', 0, 2); if (was < 4.9 && this.rise >= 4.9) this.audio.step('stone', 0, 3);
-      if (this.rise >= RISEN) { this.part = 'risen'; this.speech.say(this.pack.risen); }
-    } else if (!this.speech.busy) { this.end(); return true; }
+      if (this.rise >= RISEN) { this.part = 'risen'; this.speech.say(this.pack.risen.slice(0, 2)); }   // the guardian asks, the player starts to answer
+    } else if (this.step === 0) {
+      if (!this.speech.busy) { this.step = 1; this.asked = true; this.ask((name) => { this.step = 2; this.speech.say([...(name ? this.names.slip : this.names.none), ...this.pack.risen.slice(3)]); }); }
+    } else if (this.step === 2 && !this.speech.busy) { this.end(); return true; }
     return false;
   }
 

@@ -57,9 +57,16 @@ try {
   {                                                                              // the ending: every line is there, the mother says the name of the last gate, the five lanterns match the five memories
     const E = J.ending, name = J.stages.at(-1).machine.puzzle.name;
     ok(E.wake.length > 0 && E.mom.length > 0 && E.mom.every((x) => x.mom && S.MOODS.includes(x.mood)), 'ending: the mother has nothing to say');
-    ok(E.mom.some((x) => x.en.includes(name.en) && x.ja.includes(name.ja)), `ending: the mother does not say the name "${name.en}"`);
+    const NP = J.name, fill = (l) => S.fillName(l, NP, ''), has = (l) => l.en.includes('{name}') && l.ja.includes('{name}');
+    ok(E.mom.some(has) && E.mom.some((x) => fill(x).en.includes(name.en)), `ending: the mother does not say the name`);
     ok(E.memories.length === S.ENDING_MEMORIES && E.memories.every((m) => m.en && m.ja), 'ending: the five lanterns need a line each');
-    ok(E.memories[4].en.includes(name.en) && E.memories[4].ja.includes(name.ja), 'ending: the last lantern does not say the name');
+    ok(has(E.memories[4]) && fill(E.memories[4]).en.includes(name.en), 'ending: the last lantern does not say the name');
+    ok(NP.fallback.en === name.en && NP.mark === name.ja, 'name: the fallback and the mark must be the name of the last gate');
+    ok(NP.slip.length > 0 && NP.slip.every((x) => x.you && has(x)) && NP.none.length > 0 && NP.none.every((x) => x.you && !has(x)), 'name: slip lines must use {name}, none lines must not');
+    ok(J.guardian.opening.risen[2].en === NP.none[0].en, 'name: the "none" line must be the opening line it replaces');
+    ok((JSON.stringify(J.stages) + JSON.stringify(E)).match(/\{[A-Za-z]+\}/g)?.every((m) => m === '{name}' || m === '{mark}') ?? true, 'name: an unknown {placeholder} in the story text');
+    for (const [raw, want] of [['  Aoi  ', 'Aoi'], ['Ma\u202Era', 'Mara'], ['line\nbreak', 'line break'], ['   ', ''], ['x'.repeat(40), 'x'.repeat(NP.maxLength)], ['<b>Kai</b>', '<b>Kai</b>'], ['👩‍👩‍👧 Mia', '👩‍👩‍👧 Mia']]) ok(S.cleanName(raw, NP.maxLength) === want, `name: cleanName(${JSON.stringify(raw)})`);
+    ok(S.fillName({ en: 'Hi {name} {mark}', ja: '{name}、{mark}' }, NP, 'Aoi').en === 'Hi Aoi 光' && fill({ en: '{name}', ja: '{name}' }).en === name.en, 'name: fillName');
     ok(E.write.en && E.write.ja && E.title.en && E.closing.ja && E.credits.length > 0 && E.walk.en && E.again.en, 'ending: text missing');
   }
   const b = R.GATE_BUILD; ok(b.duration + b.spread + b.jitter <= 0.98, 'gateBuild: the last gate is not finished in time');
@@ -87,7 +94,7 @@ try {
     if (z.kind === 'gate') {                                                   // a wrong choice starts over; every right one counts; the name is the one in the memory
       const first = z.rounds[0] ? 1 : 0; L.use(first); ok(L.state[0] === 1, `${s.id}: a right choice is not counted`);
       ok(L.use(L.state[0] < z.rounds.length && z.rounds[1] ? 0 : 1) === 'wrong' && L.state[0] === 0, `${s.id}: a wrong choice does not start over`);
-      ok(s.memory.some((m) => m.en.includes(z.name.en) && m.ja.includes(z.name.ja)), `${s.id}: the memory does not say the name "${z.name.en}"`);
+      ok(s.memory.some((m) => m.en.includes('{name}') && m.ja.includes('{name}') && S.fillName(m, J.name, '').en.includes(z.name.en)), `${s.id}: the memory does not say the name "${z.name.en}"`);
     }
     if (z.kind === 'telegraph') {                                              // nothing is judged before the last tap; a wrong message is wiped; listening wipes the taps too
       const wrong = z.pattern.map((v) => 1 - v); wrong.forEach((k, i) => ok(L.use(k) === (i === wrong.length - 1 ? 'wrong' : 'ring'), `${s.id}: wrong tap ${i + 1} is judged too early or too late`)); ok(!L.state.length && !L.solved, `${s.id}: a wrong message is not wiped`);

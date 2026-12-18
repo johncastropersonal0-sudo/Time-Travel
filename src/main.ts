@@ -203,7 +203,7 @@ async function main(): Promise<void> {
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
-  controller.onLockChange = (l) => menu(!l);
+  controller.onLockChange = (l) => menu(!l && !journey?.asking);
   info.addEventListener('click', () => controller.enter());
   menu(true);
   addEventListener('keydown', (e) => {

@@ -8,6 +8,8 @@ import { HELP_STEPS, type CluePack, type JourneyPack, type Mood, type Place, typ
 import { eraSlot } from '../packs/registry';
 import type { Aimable } from '../ui/Interact';
 import { Speech } from '../ui/Speech';
+import { NameBox } from '../ui/NameBox';
+import { PlayerName } from './PlayerName';
 import type { StageHUD } from '../ui/StageHUD';
 import { Foxfire } from './Foxfire';
 import { Guardian } from './Guardian';
@@ -43,6 +45,9 @@ export class Journey implements Aimable {
   readonly speech = new Speech();
   readonly opening: Opening;
   readonly ending: Ending;
+  private nameBox: NameBox;
+  /** the name box is open: the mouse was let go on purpose, so the instructions panel must not open */
+  get asking(): boolean { return this.nameBox.open; }
   private clues: ClueStand[] = [];
   private machines: MachineStand[] = [];
   private ins = new Inscriptions();
@@ -88,9 +93,10 @@ export class Journey implements Aimable {
     this.fire = new Foxfire(Math.max(...pack.stages.map((s) => s.clues.length)) + 1);
     this.guardian = new Guardian(world);
     this.group.add(this.fire.points, this.guardian.mesh);
-    this.opening = new Opening(pack.guardian.opening, player, this.speech, audio, () => { this.store(); this.progress(); });
-    const gate = pack.stages[pack.stages.length - 1].machine.puzzle;
-    this.ending = new Ending(pack.ending, gate.kind === 'gate' ? gate.name : T('', ''), world, player, this.speech, this.guardian, audio, this.opening, this.group);
+    PlayerName.configure(pack.name); this.speech.fill = (l) => PlayerName.fill(l);
+    this.nameBox = new NameBox(pack.name, () => player.enter());       // closing the box takes the mouse back (the click or Enter is the gesture the browser wants)
+    this.opening = new Opening(pack.guardian.opening, pack.name, (done) => this.nameBox.ask(done), () => this.nameBox.open, player, this.speech, audio, () => { this.store(); this.progress(); });
+    this.ending = new Ending(pack.ending, world, player, this.speech, this.guardian, audio, this.opening, this.group);
     this.ending.onChoose = (what) => this.after(what);
     this.speech.onLine = (l) => { this.guardian.feel(l.mood, 600); this.opening.heard(l); };
     this.speech.onEnd = (m) => this.guardian.feel(m, 1.2);      // the mood lasts as long as the sentence and a little longer
@@ -169,7 +175,7 @@ export class Journey implements Aimable {
 
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run' || this.ending.playing) return;
-    this.finished = false; this.ending.abort(); Ending.forget(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
+    this.finished = false; this.ending.abort(); Ending.forget(); PlayerName.clear(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
     for (const m of this.machines) m.machine.reset();
     this.begin();
   }

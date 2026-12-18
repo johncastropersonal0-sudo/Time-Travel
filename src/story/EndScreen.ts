@@ -1,4 +1,5 @@
 import type { EndingPack, Text } from '../packs/schema';
+import { PlayerName } from './PlayerName';
 
 /**
  * The last screen: the lit summit stays softly visible behind a sky that slowly turns to deep night with drifting embers; the title, the closing
@@ -48,14 +49,15 @@ export class EndScreen {
   /** a button was pressed */
   onChoose: ((what: 'walk' | 'again') => void) | null = null;
 
-  constructor(pack: EndingPack, name: Text) {
+  private caps: HTMLElement[] = []; private mem: Text[] = []; private bi: (t: Text) => string = () => '';
+  constructor(pack: EndingPack) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, to: HTMLElement, html = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; to.append(e); return e; };
-    const bi = (t: Text): string => `${esc(t.en)}<span>${esc(t.ja)}</span>`;
+    const bi = (t: Text): string => `${esc(t.en)}<span>${esc(t.ja)}</span>`; this.bi = bi; this.mem = pack.memories;
     this.root.id = 'endscr'; this.sky.className = 'sky'; this.beam.className = 'beam'; this.root.append(this.sky, this.canvas, this.beam, this.col); this.col.className = 'col';
     this.parts.title = el('h1', '', this.col, esc(pack.title.en)); this.parts.ja = el('div', 'ja', this.col, esc(pack.title.ja)); this.parts.close = el('p', 'close', this.col, bi(pack.closing));
-    const row = el('div', 'lanterns', this.col); for (const m of pack.memories) { const f = el('figure', 'lan', row); f.style.margin = '0'; el('div', 'lamp', f); el('figcaption', '', f, bi(m)); this.lanterns.push(f); }
-    this.parts.name = el('div', 'name', this.col, `<span class="carved">${esc(name.ja)}</span><span class="roman">${esc(name.en)}</span>`);
+    const row = el('div', 'lanterns', this.col); for (const m of pack.memories) { const f = el('figure', 'lan', row); f.style.margin = '0'; el('div', 'lamp', f); this.caps.push(el('figcaption', '', f, bi(PlayerName.fill(m)))); this.lanterns.push(f); }
+    this.parts.name = el('div', 'name', this.col, '<span class="carved"></span><span class="roman"></span>');
     this.parts.credits = el('div', 'credits', this.col, pack.credits.map(bi).map((s) => `<div>${s}</div>`).join(''));
     const b = el('div', 'btns', this.col); this.parts.btns = b;
     for (const [k, t] of [['walk', pack.walk], ['again', pack.again]] as const) { const x = el('button', '', b, bi(t)); x.type = 'button'; x.addEventListener('click', () => this.onChoose?.(k)); }
@@ -68,9 +70,15 @@ export class EndScreen {
 
   /** begins; (`bx`, `by`) is where the lit summit is on the screen, 0..1 */
   show(bx: number, by: number): void {
+    this.refresh();
     this.t = 0; this.seen.clear(); this.root.classList.add('on'); this.root.style.setProperty('--bx', `${(bx * 100).toFixed(1)}%`); this.root.style.setProperty('--by', `${(by * 100).toFixed(1)}%`);
     for (const l of this.lanterns) l.classList.remove('lit'); for (const p of this.col.children) p.classList.remove('in'); this.col.querySelector('.lanterns')?.classList.add('in');
     this.resize(); this.sky.style.opacity = '0'; this.canvas.style.opacity = '0'; this.beam.style.opacity = '0';
+  }
+  /** the player's own name: on the last lantern and on the plaque (text only, never HTML) */
+  private refresh(): void {
+    this.caps.forEach((c, i) => { c.innerHTML = this.bi(PlayerName.fill(this.mem[i])); });
+    const p = PlayerName.plaque(), [big, small] = this.parts.name.children as unknown as HTMLElement[]; big.textContent = p.name; small.textContent = p.mark;
   }
   hide(): void { this.t = -1; this.root.classList.remove('on'); }
   get shown(): boolean { return this.t >= 0; }

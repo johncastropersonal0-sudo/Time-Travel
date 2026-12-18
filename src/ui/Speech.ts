@@ -48,8 +48,11 @@ export class Speech {
     return false;
   }
 
+  /** fills in the player's name where a line has {name} (set by the journey) */
+  fill: (<T extends Say>(l: T) => T) | null = null;
   private next(): void {
-    const l = this.queue.shift(); if (!l) { this.stop(); return; }
+    const q = this.queue.shift(); if (!q) { this.stop(); return; }
+    const l = this.fill ? this.fill(q) : q;
     this.line = l; this.typed = 0; this.hold = 1.5 + l.en.length * 0.035;
     this.box.style.setProperty('--m', l.you ? YOU : l.mom ? MOM : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l);
   }

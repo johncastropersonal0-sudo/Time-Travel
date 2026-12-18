@@ -1,6 +1,6 @@
 import {
   CLUE_PROPS, ENDING_MEMORIES, GATE_KEEPS, GATE_ODDS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
-  type CluePack, type EraDataPack, type JourneyPack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
+  type CluePack, type EraDataPack, type JourneyPack, type NamePack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
 } from './schema';
 
 type Obj = Record<string, unknown>;
@@ -192,6 +192,12 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
     wake: say('ending.wake', en.wake), mom: say('ending.mom', en.mom), write: r.text('ending.write', en.write), title: r.text('ending.title', en.title), closing: r.text('ending.closing', en.closing), memories,
     credits: r.list('ending.credits', en.credits).map((m, i) => r.text(`ending.credits[${i}]`, m)), walk: r.text('ending.walk', en.walk), again: r.text('ending.again', en.again),
   };
-  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) }, ending };
+  const nm = r.sub('name', raw.name), nb = r.sub('name.box', nm.box), ne = r.sub('name.errors', nm.errors);
+  const name: NamePack = {
+    key: r.str('name.key', nm.key, 'fushimi.name'), maxLength: Math.round(r.num('name.maxLength', nm.maxLength, 16, 4, 32)), fallback: r.text('name.fallback', nm.fallback), mark: r.str('name.mark', nm.mark, '光'),
+    box: { title: r.text('name.box.title', nb.title), placeholder: r.text('name.box.placeholder', nb.placeholder), ok: r.text('name.box.ok', nb.ok), skip: r.text('name.box.skip', nb.skip), privacy: r.text('name.box.privacy', nb.privacy) },
+    errors: { empty: r.text('name.errors.empty', ne.empty), long: r.text('name.errors.long', ne.long) }, slip: say('name.slip', nm.slip), none: say('name.none', nm.none),
+  };
+  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) }, ending, name };
   return { pack: broken.length ? null : pack, issues: [...broken, ...r.issues] };
 }

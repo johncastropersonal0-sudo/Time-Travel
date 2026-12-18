@@ -225,11 +225,11 @@ export const journeyPack: JourneyPack = {
       solved: { en: 'The last gate opens, and a name is carved in its old wood.', ja: '最後の門が開き、古い木に、ひとつの名前が刻まれている。' },
       memory: [
         { mood: 'calm', en: 'Look at the plaque of the last gate. There is a name carved on it.', ja: '最後の門の札を見て。名前が刻まれているよ。' },
-        { mood: 'happy', en: 'Hikaru. 光. It means light. That is your name!', ja: 'ヒカル。光。それは「ひかり」の意味。それが、きみの名前！' },
-        { you: true, mood: 'happy', en: 'Hikaru… yes. My name is Hikaru.', ja: 'ヒカル…そう。わたしの名前は、ヒカル。' },
+        { mood: 'happy', en: '{name}. And beside it, a small {mark}: light. That is your name!', ja: '{name}。そのそばに、小さな「{mark}」。ひかり。それが、きみの名前！' },
+        { you: true, mood: 'happy', en: '{name}… yes. My name is {name}.', ja: '{name}…そう。わたしの名前は、{name}。' },
         { mood: 'sad', en: 'When you were small, you carried a little flame up this mountain, so that it would never go out.', ja: 'まだ小さかったきみは、火を消さないように、小さな炎を抱えてこの山を登った。' },
         { mood: 'happy', en: 'That flame was me. I have been your fire guardian ever since, and I have been waiting for you.', ja: 'その炎が、わたし。それからずっと、きみの火の守りとして、待っていたんだ。' },
-        { mood: 'calm', en: 'That is your fifth memory. All five are back. Welcome home, Hikaru.', ja: 'それが五つ目の記憶。五つすべて戻った。おかえり、ヒカル。' },
+        { mood: 'calm', en: 'That is your fifth memory. All five are back. Welcome home, {name}.', ja: 'それが五つ目の記憶。五つすべて戻った。おかえり、{name}。' },
       ],
       next: 'stage-modern',
     },
@@ -244,7 +244,7 @@ export const journeyPack: JourneyPack = {
       { you: true, mood: 'calm', en: '…Was it a dream? The light is so warm.', ja: '…夢だったの？ あたたかい光。' },
     ],
     mom: [
-      { mom: true, mood: 'happy', en: 'Good morning, Hikaru. Breakfast is ready, so eat while it is warm.', ja: '光、おはよう。朝ごはんができたわよ。あったかいうちに食べてね。' },
+      { mom: true, mood: 'happy', en: 'Good morning, {name}. Breakfast is ready, so eat while it is warm.', ja: '{name}、おはよう。朝ごはんができたわよ。あったかいうちに食べてね。' },
       { mom: true, mood: 'happy', en: 'You were talking in your sleep about a little flame. It must have been a good dream.', ja: '寝言で、小さな炎の話をしていたわよ。きっと、いい夢だったのね。' },
     ],
     write: { en: 'I will always be your protector.', ja: 'わたしは、いつもきみの守り手。' },
@@ -255,7 +255,7 @@ export const journeyPack: JourneyPack = {
       { en: 'Your family has cared for this mountain for centuries.', ja: '家族は、何百年もこの山を守ってきた。' },
       { en: '“Do not let the fire go out.”', ja: '「火を絶やさないで」。' },
       { en: 'The night the flame went out in your hands.', ja: '炎が、手の中で消えた夜。' },
-      { en: 'Your name is Hikaru, the light, and the flame was your guardian.', ja: '名前はヒカル、光。あの炎は、きみの火の守り。' },
+      { en: 'Your name is {name}, marked with {mark}, the light, and the flame was your guardian.', ja: '名前は{name}。「{mark}」、ひかりの印。あの炎は、きみの火の守り。' },
     ],
     credits: [
       { en: 'A walk through Fushimi Inari Taisha, Kyoto, in four times', ja: '四つの時代で歩く、京都・伏見稲荷大社' },
@@ -264,5 +264,29 @@ export const journeyPack: JourneyPack = {
     ],
     walk: { en: 'Walk the mountain', ja: '山を歩く' },
     again: { en: 'Begin again', ja: 'はじめから' },
+  },
+  // the player's own name: asked in the opening, kept only in this browser, carved on the last gate (src/story/PlayerName.ts)
+  name: {
+    key: 'fushimi.name',
+    maxLength: 16,
+    fallback: { en: 'Hikaru', ja: 'ヒカル' },
+    mark: '光',
+    box: {
+      title: { en: 'Your name', ja: 'きみの名前' },
+      placeholder: { en: 'Type your name', ja: '名前を入力' },
+      ok: { en: 'This is my name', ja: 'これがわたしの名前' },
+      skip: { en: 'I do not remember', ja: '思い出せない' },
+      privacy: { en: 'Your name stays in this browser. It is never sent anywhere.', ja: '名前はこのブラウザの中だけに残ります。どこにも送られません。' },
+    },
+    errors: {
+      empty: { en: 'Type a name, or choose “I do not remember”.', ja: '名前を入力するか、「思い出せない」を選んでね。' },
+      long: { en: 'A shorter name, please: 16 characters at most.', ja: 'もう少し短く。16文字まで。' },
+    },
+    slip: [
+      { you: true, mood: 'worried', en: '{name}… wait. The letters are coming apart. I cannot hold on to it. I cannot remember anything!', ja: '{name}…まって。文字がほどけていく。つかんでいられない。何も思い出せない！' },
+    ],
+    none: [
+      { you: true, mood: 'worried', en: 'I do not know. I cannot remember my name. I cannot remember anything!', ja: 'わからない。名前が思い出せない。何も思い出せない！' },
+    ],
   },
 };

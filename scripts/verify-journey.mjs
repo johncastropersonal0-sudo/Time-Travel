@@ -42,12 +42,28 @@ if (!(await opening())) fail('a new game does not start with the opening');
 await enter();
 if (await page.evaluate(() => localStorage.getItem('fushimi.progress'))) fail('the game is saved before the opening is over: a reload would skip it');
 { const m = await walked(), w = (await D('weather')).id; await page.keyboard.press('KeyV'); await page.keyboard.press('KeyR'); await wait(100); if (m > 0.01 || (await D('weather')).id !== w) fail('the controls are not locked during the opening'); }
-const t0 = Date.now(), heard = new Set(); while (await opening() && Date.now() - t0 < LONG) { heard.add((await D('story')).guardian.says); await wait(250); }
+// the name: the box opens after the player's "My name is…"; the game must not hear the keys typed into it; the mouse comes back when it closes
+const boxOn = () => page.evaluate(() => document.getElementById('namebox')?.classList.contains('on') ?? false);
+const answer = async (name) => {
+  await page.waitForFunction(() => document.getElementById('namebox')?.classList.contains('on'), null, { timeout: LONG }).catch(() => fail('the name box does not open'));
+  if (name === '') { await page.click('#namebox button:not(.ok)'); }
+  else {
+    const w = (await D('weather')).id; await page.click('#namebox input'); await page.keyboard.type(name, { delay: 20 });
+    if ((await page.inputValue('#namebox input')) !== name) fail('the name field did not get every key that was typed'); if ((await D('weather')).id !== w) fail('a key typed in the name box reached the game (weather changed)');
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForFunction(() => !document.getElementById('namebox').classList.contains('on'), null, { timeout: 5000 }).catch(() => fail('the name box does not close'));
+  if (await page.evaluate(() => getComputedStyle(document.getElementById('info')).display !== 'none')) fail('the instructions panel opened behind the name box');
+};
+const t0 = Date.now(), heard = new Set(); let named = false;
+while (await opening() && Date.now() - t0 < LONG) { if (!named && await boxOn()) { named = true; await answer('Hana-VLMOHRQ'); } heard.add((await D('story')).guardian.says); await wait(250); }
+if (!named) fail('the opening ended without asking for the name');
+if ((await page.evaluate(() => localStorage.getItem('fushimi.name'))) !== 'Hana-VLMOHRQ') fail('the typed name is not kept in the browser');
 if (await opening()) fail('the opening does not end'); else console.log(`  the opening ends by itself after ${((Date.now() - t0) / 1000).toFixed(0)} s, ${heard.size - 1} sentences`);
 await free('finished');
 await page.keyboard.press('KeyO'); await page.click('#s-restart'); await enter();
 if (!(await opening())) fail('restarting the journey does not start the opening');
-await wait(1500); await page.keyboard.press('Enter'); await over(1000).catch(() => fail('Enter does not skip the opening')); await free('skipped'); console.log('  the opening can be skipped; walking, looking and jumping work after both');
+await wait(1500); await page.keyboard.press('Enter'); await over(1000).catch(() => fail('Enter does not skip the opening')); await answer('Aoi Tanaka'); await free('skipped');   // skipping still asks the name console.log('  the opening can be skipped; walking, looking and jumping work after both');
 if (!(await page.evaluate(() => localStorage.getItem('fushimi.progress')))) fail('the new game is not saved after the opening');
 // the fire guardian gives three different hints on H, and one by itself after half a minute without progress
 const guardian = async () => (await D('story')).guardian, ask = async () => { await page.keyboard.press('KeyH'); await wait(200); return guardian(); };
@@ -82,10 +98,14 @@ for (const [n, stage] of plan.entries()) {
     const kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('fushimi.progress') ?? 'null')?.stage, localStorage.getItem('fushimi.ending')]);
     if (kept[0] !== stage.id || kept[1] !== 'pending') fail(`during the ending the save says ${kept}, expected [${stage.id},pending]`);
     await D('endingJump', 'final'); await page.waitForSelector('#endscr .btns.in', { timeout: 60000 }).catch(() => fail('the last screen shows no buttons'));
+    { const [big, mark, lan] = await page.evaluate(() => [document.querySelector('#endscr .name .carved')?.textContent, document.querySelector('#endscr .name .roman')?.textContent, document.querySelectorAll('#endscr figcaption')[4]?.textContent ?? '']);
+      if (big !== 'Aoi Tanaka' || mark !== '光' || !lan.includes('Aoi Tanaka')) fail(`the last screen does not carry the player's name: "${big}" "${mark}" "${lan.slice(0, 40)}"`); }
     if ((await page.evaluate(() => localStorage.getItem('fushimi.ending'))) !== 'done') fail('the last screen did not save "done"');
     await page.click('#endscr button >> nth=1');                              // Begin again
     await page.waitForFunction((id) => window.__DEBUG_CAMERA__.story().stage === id, next.id, { timeout: LONG }).catch(() => fail('Begin again did not go back to the first stage'));
-    await enter(); await wait(1500); await page.keyboard.press('Enter'); await over(3000).catch(() => fail('the opening of the new game was not skipped'));
+    if ((await page.evaluate(() => localStorage.getItem('fushimi.name'))) !== null) fail('Begin again kept the old name');
+    await enter(); await wait(1500); await page.keyboard.press('Enter'); await over(3000).catch(() => fail('the opening of the new game was not skipped')); await answer('');   // "I do not remember"
+    if ((await page.evaluate(() => localStorage.getItem('fushimi.name'))) !== null) fail('"I do not remember" kept a name');
     if ((await page.evaluate(() => localStorage.getItem('fushimi.ending'))) !== null) fail('Begin again left the ending state behind');
   } else {
     await page.waitForFunction((id) => { const t = window.__DEBUG_CAMERA__.story(); return t.stage === id && t.phase === 'idle'; }, next.id, { timeout: LONG }).catch(() => fail(`${stage.id} did not lead to ${next.id}`));
