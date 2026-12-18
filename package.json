@@ -12,7 +12,8 @@
     "test:textures": "node scripts/test-textures.mjs",
     "test:packs": "node scripts/test-packs.mjs",
     "verify:visual": "node scripts/verify-visual.mjs",
-    "verify:journey": "node scripts/verify-journey.mjs"
+    "verify:journey": "node scripts/verify-journey.mjs",
+    "verify:start": "node scripts/verify-start.mjs"
   },
   "dependencies": {
     "n8ao": "^2.1.1",

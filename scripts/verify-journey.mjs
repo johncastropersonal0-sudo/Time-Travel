@@ -91,7 +91,7 @@ for (const [n, stage] of plan.entries()) {
     if (JSON.stringify((await D('story')).state) !== JSON.stringify(s.state)) fail('pulling a lever twice does not undo it');
   }
   for (const part of stage.solution) { const { parts } = await D('story'); await face(parts[part], machine.yaw, 2.2); await press(); }   // each part is walked up to: the broken pieces lie metres away
-  if (next.era !== stage.era) await page.waitForFunction(() => window.__DEBUG_CAMERA__.eraState().active, null, { timeout: LONG }).catch(() => fail(`${stage.machine} started no time travel`));
+  if (n < plan.length - 1 && next.era !== stage.era) await page.waitForFunction(() => window.__DEBUG_CAMERA__.eraState().active, null, { timeout: LONG }).catch(() => fail(`${stage.machine} started no time travel`));
   const lastStage = n === plan.length - 1;
   if (lastStage) {                                                          // the end of the journey is the ending, not the first stage again
     await page.waitForFunction(() => window.__DEBUG_CAMERA__.story().ending === 'portal', null, { timeout: LONG }).catch(() => fail(`${stage.id} did not open the portal of the ending`));

@@ -3,7 +3,7 @@
  * node claude-kit/scripts/capture-site-sequence.mjs [--gpu] [--quality=high] [--frames=20]
  *
  * The frames of the era slider on the launch page: the game's own time travel (gates rising or coming down, the light and the
- * growth shifting) filmed at the SAME viewpoint as the slide-*.jpg pictures, for each step modern>edo, edo>meiji, meiji>future.
+ * growth shifting) filmed at the SAME viewpoint as the slide-*.jpg pictures, for each step edo>meiji, meiji>modern, modern>future.
  * Real-time screenshots, each tagged with the transition progress, then the nearest frame to each of N even steps is kept,
  * graded like the other pictures and saved as WebP in claude-kit/site/img/seq/t<step>-<nn>.webp. Pictures only: the game is not touched.
  * Do not save source files while it runs (the dev server reloads the page).
@@ -13,8 +13,8 @@ import { resolve } from 'node:path';
 import { arg, finish, flag, openGame } from '../../scripts/browser.mjs';
 
 const OUT = resolve('claude-kit/site/img/seq'); rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-const N = Number(arg('frames', '20'));
-const { browser, page, problems, hook: D, close } = await openGame({ quality: arg('quality', 'high'), gpu: flag('gpu'), size: '1280x720' });
+const N = Number(arg('frames', '30'));
+const { browser, page, problems, hook: D, close } = await openGame({ quality: arg('quality', 'high'), gpu: flag('gpu'), size: '1440x810' });
 
 const gradePage = await browser.newPage(); await gradePage.setContent('<canvas id="c"></canvas>');
 const grade = async (buf) => gradePage.evaluate(async (b64) => {
@@ -25,7 +25,7 @@ const grade = async (buf) => gradePage.evaluate(async (b64) => {
   g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(255,170,90,0.22)'; g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'multiply'; const v = g.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, h * 0.95); v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(1, 'rgba(40,30,50,1)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'source-over';
-  return c.toDataURL('image/webp', 0.82).split(',')[1];
+  return c.toDataURL('image/webp', 0.78).split(',')[1];
 }, buf.toString('base64'));
 
 const HIDE = '#clock,#stage,#card,#fade,#year,#loc,#cross,#prompt,#note,#hud,#say,#skip,#toast,#info,#settings{display:none!important}';
@@ -38,11 +38,11 @@ await page.waitForTimeout(1500);
 await page.addStyleTag({ content: HIDE });
 await D('weather', 'golden');
 
-const ERAS = ['modern', 'edo', 'meiji', 'future'];
+const ERAS = ['edo', 'meiji', 'modern', 'future'];
 for (let step = 0; step < 3; step++) {
   const raw = [];
   for (let pass = 0; pass < 3; pass++) {                       // the same transition filmed three times: the frames land at different moments, so together they are dense
-    await D('setEra', ERAS[step]); await D('teleport', 'senbon'); const s = await D('state'); await D('setYawPitch', s.yaw, -0.05);
+    await D('setEra', ERAS[step]); await D('teleport', 'senbon'); const s = await D('state'); await D('setYawPitch', s.yaw, 0.22);
     await page.waitForTimeout(3000);
     const shot = () => page.screenshot({ type: 'jpeg', quality: 92 });
     if (pass === 0) raw.push({ p: 0, buf: await shot() });

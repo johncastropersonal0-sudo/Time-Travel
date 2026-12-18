@@ -116,8 +116,8 @@ try {
   ok(breakJ((c) => { c.stages[1].next = 'nowhere'; }) === null, 'accepted a stage that leads nowhere');
   ok(breakJ((c) => { c.stages[2].era = 'taisho'; }) === null, 'accepted an unknown era');
   ok(breakJ((c) => { c.stages[0].clues[0].place.landmark = 'moon'; }) === null, 'accepted an unknown landmark');
-  ok(breakJ((c) => { c.stages[0].machine.puzzle.answer = [9, 0, 0]; }) === null, 'accepted a turn outside the pieces\' turns');
-  ok(breakJ((c) => { c.stages[0].machine.puzzle.start = [...c.stages[0].machine.puzzle.answer]; }) === null, 'accepted a puzzle that starts solved');
+  ok(breakJ((c) => { c.stages[2].machine.puzzle.answer = [9, 0, 0]; }) === null, 'accepted a turn outside the pieces\' turns');
+  ok(breakJ((c) => { c.stages[2].machine.puzzle.start = [...c.stages[2].machine.puzzle.answer]; }) === null, 'accepted a puzzle that starts solved');
   ok(breakJ((c) => { c.stages[4].machine.puzzle.rounds = [0, 0, 0]; }) === null, 'accepted a gate with nothing to turn back for');
   ok(breakJ((c) => { c.stages[4].machine.puzzle.rounds = [1, 5, 0]; }) === null, 'accepted a gate with an odd thing it cannot show');
   ok(breakJ((c) => { c.stages[3].machine.puzzle.answer.pop(); }) === null, 'accepted fewer places than pieces');

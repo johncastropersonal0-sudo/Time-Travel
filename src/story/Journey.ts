@@ -43,6 +43,17 @@ const FLASH_AFTER: Record<string, number> = { 'stage-return': 3 };
  * not showing; only the foxfire, the panel and what can be used follow the current stage. The fire guardian shows the way and gives hints:
  * when asked (H), after a wrong answer, and when the visitor has been stuck for half a minute. The rules are in StageLogic.ts.
  */
+/** the stage asked for with ?start=modern|edo|meiji|future, or -1; the parameter is removed from the address once read */
+function startStage(pack: JourneyPack): number {
+  try {
+    const q = new URLSearchParams(location.search), v = q.get('start');
+    if (v === null) return -1;
+    q.delete('start'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    const at = pack.stages.findIndex((st) => st.id === 'stage-' + v);
+    return at >= 0 && at < pack.stages.length - 1 ? at : -1;          // the last stage is the ending, not a place to start
+  } catch { return -1; }
+}
+
 export class Journey implements Aimable {
   readonly group = new THREE.Group();
   readonly logic: StageLogic;
@@ -81,6 +92,9 @@ export class Journey implements Aimable {
     this.group.name = 'journey';
     let saved: string | null = null; try { saved = localStorage.getItem(SAVE); } catch { /* storage may be unavailable */ }
     this.logic = new StageLogic(pack, saved); this.newcomer = !saved;
+    // ?start=edo (the launch page's "Explore the mountain"): the story begins at that era's stage. The opening still plays for a new player. The address is cleaned so a reload keeps the progress instead of starting over.
+    const want = startStage(pack);
+    if (want >= 0 && want !== this.logic.index) { this.logic.enter(want); if (!this.newcomer) this.store(); }
     const own = <M extends THREE.Material>(m: M): M => { this.owned.push(m); return m; };
     const mats = {
       ...world.matMap(), ink: this.ins.material,

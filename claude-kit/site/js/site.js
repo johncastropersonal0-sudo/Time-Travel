@@ -66,7 +66,7 @@
   if (sl) {
     const range = sl.querySelector('#sl-range'), slides = [...sl.querySelectorAll('.slide')], infos = [...sl.querySelectorAll('.einfo')], stops = [...sl.querySelectorAll('.stop')];
     const yearEl = sl.querySelector('#sl-year'), eraEl = sl.querySelector('#d-era'), door = sl.querySelector('[data-door=mountain]'), world = sl.querySelector('[data-door=world]'), story = sl.querySelector('[data-door=story]');
-    const ERAS = ['modern', 'edo', 'meiji', 'future'], base = sl.dataset.playBase || 'play/';
+    const ERAS = ['edo', 'meiji', 'modern', 'future'], base = sl.dataset.playBase || 'play/';
     // the real time-travel frames (gates rising, coming down, the forest taking over): loaded when the slider nears the screen
     const seq = sl.querySelector('#sl-seq'), sg = seq.getContext('2d'), verbs = [...sl.querySelectorAll('.verb > span')], NF = parseInt(sl.dataset.frames || '0', 10), dir = sl.dataset.seq || '';
     let frames = null, loading = false, drawn = -1;
@@ -86,8 +86,14 @@
       range.style.setProperty('--p', (v / 3 * 100).toFixed(1) + '%');
       const mid = frames && lo < 3 && f > 0.015 && f < 0.985;
       if (mid) {
-        const idx = lo * NF + Math.round(f * (NF - 1)), im = frames[idx];
-        if (idx !== drawn && im && im.naturalWidth) { sg.drawImage(im, 0, 0, seq.width, seq.height); drawn = idx; }
+        // two neighbouring frames, the second faded in by the fraction between them, so dragging is smooth even between frames
+        const x = f * (NF - 1), i0 = Math.min(NF - 2, Math.floor(x)), t = Math.round((x - i0) * 20) / 20, key = (lo * NF + i0) * 100 + t * 20;
+        const A = frames[lo * NF + i0], B = frames[lo * NF + i0 + 1];
+        if (key !== drawn && A && B && A.naturalWidth && B.naturalWidth) {
+          sg.globalAlpha = 1; sg.drawImage(A, 0, 0, seq.width, seq.height);
+          if (t > 0) { sg.globalAlpha = t; sg.drawImage(B, 0, 0, seq.width, seq.height); sg.globalAlpha = 1; }
+          drawn = key;
+        }
       }
       seq.style.opacity = mid ? 1 : 0; verbs.forEach((e, i) => e.classList.toggle('on', !!mid && i === lo));
       const n = Math.min(3, Math.max(0, Math.round(v)));
@@ -118,4 +124,21 @@
     story.setAttribute('href', base); world.setAttribute('href', base + '?world');
     paint(0);
   }
+})();
+
+/* sound: wind and a soft bell, made in code (no audio files, nothing downloaded); starts only when the visitor asks */
+(() => {
+  const b = document.getElementById('snd'); if (!b) return;
+  let ctx, master, bellTimer;
+  const label = (on) => { b.setAttribute('aria-pressed', String(on)); b.querySelector('[lang=en]').textContent = on ? 'Sound: on' : 'Sound: off'; b.querySelector('[lang=ja]').textContent = on ? '音：オン' : '音：オフ'; };
+  const bell = () => { if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, f = 392 * (Math.random() < .5 ? 1 : 1.5);
+    [1, 2.01, 3.02].forEach((m, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 / (i + 1), t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + 4); o.connect(g).connect(master); o.start(t); o.stop(t + 4.2); }); };
+  const build = () => { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = .11; lg.gain.value = 180; lfo.connect(lg).connect(lp.frequency); src.connect(lp).connect(master); src.start(); lfo.start(); };
+  const set = async (on) => { if (on && !ctx) build(); if (!ctx) return; if (on) await ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(on ? .5 : 0, ctx.currentTime + 1.2);
+    clearInterval(bellTimer); if (on) { bell(); bellTimer = setInterval(bell, 11000); } else setTimeout(() => ctx.suspend(), 1300); label(on); localStorage.setItem('fushimi.site.sound', on ? '1' : '0'); };
+  b.addEventListener('click', () => set(b.getAttribute('aria-pressed') !== 'true'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && b.getAttribute('aria-pressed') === 'true') set(false); });
 })();

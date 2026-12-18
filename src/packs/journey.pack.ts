@@ -34,45 +34,6 @@ export const journeyPack: JourneyPack = {
   },
   stages: [
     {
-      id: 'stage-modern', era: 'modern',
-      title: { en: 'The Fox in the Shadow', ja: '影の狐' },
-      intro: { en: 'A paper screen stands empty beside a lantern, and three carved pieces wait in front of it. Two prayer plaques say what to look for.', ja: '紙の衝立が灯のそばに立ち、その前に三つの木片が並んでいる。二枚の絵馬が、何をさがすか教えてくれる。' },
-      checkpoint: { landmark: 'entrance', along: 0, side: 0 },
-      clues: [
-        { id: 'ema-look', prop: 'ema', place: { landmark: 'entrance', along: 13, side: 3.4 }, mark: '1 · looks left 左',
-          title: { en: 'A child’s plaque', ja: '子どもの絵馬' }, hint: { en: 'On the approach, just inside the great gate', ja: '参道、大鳥居のそば' },
-          help: [
-            { en: 'Look for a wooden plaque on a post. People write their wishes on them.', ja: '柱にかかった木の絵馬をさがして。みんな、そこに願いを書くんだ。' },
-            { en: 'It hangs on the right side of the approach, a few steps past the great gate.', ja: '参道の右側、大鳥居を少し過ぎたところにかかっているよ。' },
-            { en: 'See the small blue flame on the right? The plaque is under it. Look at it and press E.', ja: '右に小さな青い火が見える？その下が絵馬だよ。見つめて E を押して。' }],
-          text: { en: '“Please let me see the white fox again.” A child has drawn it from memory: a long, slim fox that looks to the left, its ears pointed.', ja: '「もう一度、白い狐に会えますように」。子どもが思い出して描いた、左を向く細長い狐。耳はとがっている。' } },
-        { id: 'ema-tail', prop: 'ema', place: { landmark: 'romon', along: 32, side: 4.6 }, mark: '2 · tail high 尾',
-          title: { en: 'An old woman’s plaque', ja: 'おばあさんの絵馬' }, hint: { en: 'Behind the Rōmon gate, beside the stone foxes', ja: '楼門の奥、石の狐のそば' },
-          help: [
-            { en: 'The next plaque is an old one. Go on through the big gate with two floors.', ja: '次は古い絵馬。二階建ての大きな門をくぐっていこう。' },
-            { en: 'Behind the Rōmon gate, look to the right, beside the stone foxes.', ja: '楼門を抜けたら右。石の狐のそばだよ。' },
-            { en: 'It is under the small blue flame, right of the path behind the gate. Look at it and press E.', ja: '門の奥、道の右の小さな青い火の下だよ。見つめて E を押して。' }],
-          text: { en: '“A fox keeps its tail high, like a flame, so that the dark cannot find it.” Its feet stand on the ground, and its tail rises behind.', ja: '「狐は尾を炎のように高く掲げる。闇に見つからぬように」。足は地につき、尾は後ろへ高く立つ。' } },
-      ],
-      machine: {
-        id: 'shadow-fox', place: { landmark: 'honden', along: 19, side: 3.6 },
-        title: { en: 'The shadow screen', ja: '影の衝立' }, hint: { en: 'At the far end of the courtyard', ja: '境内の奥' },
-        help: [
-          { en: 'The lantern throws the shadows of the three pieces on the paper. Something is hiding in them.', ja: '灯が三つの木片の影を紙に映している。影の中に、何かが隠れているよ。' },
-          { en: 'Turn the pieces, one at a time, until the shadows join into one fox. It looks to the left, with its tail held high.', ja: '木片を一つずつ回して、影をつなげよう。左を向いた、尾の高い狐になるはず。' },
-          { en: 'Turn the first piece 2 times, the second 1 time and the third 3 times. Look at a piece and press E for each turn.', ja: '一つ目は2回、二つ目は1回、三つ目は3回回して。木片を見つめて、一回ごとに E を押して。' }],
-        text: { en: 'Turn the three pieces until their shadows make one fox.', ja: '三つの木片を回して、影を一匹の狐にしよう。' },
-        puzzle: { kind: 'tiles', turns: 4, start: [0, 0, 0], answer: [2, 1, 3] },
-      },
-      solved: { en: 'The fox looks back at you. The lantern flares, and the years begin to run backwards.', ja: '影の狐がこちらを見る。灯が燃え上がり、年月が巻き戻りはじめる。' },
-      memory: [
-        { mood: 'happy', en: 'The fox! It is only a shadow, but it looks right at you.', ja: '狐だ！ただの影なのに、まっすぐきみを見ているよ。' },
-        { mood: 'calm', en: 'Wait… there is something in it. A small hand held by an old, warm hand, and a lantern between them.', ja: '待って…影の中に何かある。古くてあたたかい手に包まれた、小さな手。二人のあいだに、ひとつの灯。' },
-        { mood: 'happy', en: 'That is your first memory: you came to this mountain to keep a promise!', ja: 'それがきみの最初の記憶。きみは、約束を守るためにこの山へ来たんだ！' },
-      ],
-      next: 'stage-edo',
-    },
-    {
       id: 'stage-edo', era: 'edo',
       title: { en: 'Water for the Rice', ja: '稲への水' },
       intro: { en: 'Three fields are dry and the mill-wheel stands still, though the stream is full. Two old scrolls tell how the sluices work.', ja: '川には水があるのに、田は三つとも乾き、水車も止まっている。二つの古い巻物が、水門のしくみを教えてくれる。' },
@@ -107,7 +68,7 @@ export const journeyPack: JourneyPack = {
       memory: [
         { mood: 'happy', en: 'The rice is drinking! Look how green it turns.', ja: '稲が水を飲んでいる！こんなに青くなったよ。' },
         { mood: 'calm', en: 'And I can see people in these fields, bent over the rice. They carry water up the mountain, one bucket at a time. They have your eyes.', ja: 'この田んぼに人たちが見える。かがんで稲の世話をしている。バケツ一杯ずつ、山へ水を運んでいる。きみと同じ目をしているよ。' },
-        { mood: 'happy', en: 'That is your second memory: your family has cared for this mountain for centuries!', ja: 'それが二つ目の記憶。きみの家族は、何百年も、この山を守ってきたんだ！' },
+        { mood: 'happy', en: 'That is your first memory: your family has cared for this mountain for centuries!', ja: 'それが最初の記憶。きみの家族は、何百年も、この山を守ってきたんだ！' },
       ],
       next: 'stage-meiji',
     },
@@ -142,12 +103,51 @@ export const journeyPack: JourneyPack = {
         text: { en: 'Listen to the message, then tap it back.', ja: '知らせを聞いて、同じ調子で叩き返そう。' },
         puzzle: { kind: 'telegraph', pattern: [0, 0, 1, 0, 1, 1] },
       },
-      solved: { en: 'The wire goes quiet, then one long note rings out. Time hurries on, past today.', ja: '線が静まり、長い音がひとつ響く。時は今日を越えて進んでいく。' },
+      solved: { en: 'The wire goes quiet, then one long note rings out. Time hurries on, to the day you know.', ja: '線が静まり、長い音がひとつ響く。時は進み、見慣れた今日へとたどり着く。' },
       memory: [
         { mood: 'happy', en: 'It answered! The whole wire is singing.', ja: '返事が来た！線がぜんぶ歌っている。' },
         { mood: 'calm', en: 'Listen. A message comes down the line, in a voice I know: “Do not let the fire go out.”', ja: '聞いて。線を伝わって、知っている声が届く。「火を絶やさないで」。' },
         { mood: 'sad', en: 'It was a message for the keeper of a flame. Someone trusted that flame to you.', ja: 'それは、火を守る者への知らせ。だれかが、その火をきみに託したんだ。' },
-        { mood: 'happy', en: 'That is your third memory. Three are back, and two are left!', ja: 'それが三つ目の記憶。三つ戻った。あと二つだよ！' },
+        { mood: 'happy', en: 'That is your second memory. Two are back, and three are left!', ja: 'それが二つ目の記憶。二つ戻った。あと三つだよ！' },
+      ],
+      next: 'stage-modern',
+    },
+    {
+      id: 'stage-modern', era: 'modern',
+      title: { en: 'The Fox in the Shadow', ja: '影の狐' },
+      intro: { en: 'A paper screen stands empty beside a lantern, and three carved pieces wait in front of it. Two prayer plaques say what to look for.', ja: '紙の衝立が灯のそばに立ち、その前に三つの木片が並んでいる。二枚の絵馬が、何をさがすか教えてくれる。' },
+      checkpoint: { landmark: 'entrance', along: 0, side: 0 },
+      clues: [
+        { id: 'ema-look', prop: 'ema', place: { landmark: 'entrance', along: 13, side: 3.4 }, mark: '1 · looks left 左',
+          title: { en: 'A child’s plaque', ja: '子どもの絵馬' }, hint: { en: 'On the approach, just inside the great gate', ja: '参道、大鳥居のそば' },
+          help: [
+            { en: 'Look for a wooden plaque on a post. People write their wishes on them.', ja: '柱にかかった木の絵馬をさがして。みんな、そこに願いを書くんだ。' },
+            { en: 'It hangs on the right side of the approach, a few steps past the great gate.', ja: '参道の右側、大鳥居を少し過ぎたところにかかっているよ。' },
+            { en: 'See the small blue flame on the right? The plaque is under it. Look at it and press E.', ja: '右に小さな青い火が見える？その下が絵馬だよ。見つめて E を押して。' }],
+          text: { en: '“Please let me see the white fox again.” A child has drawn it from memory: a long, slim fox that looks to the left, its ears pointed.', ja: '「もう一度、白い狐に会えますように」。子どもが思い出して描いた、左を向く細長い狐。耳はとがっている。' } },
+        { id: 'ema-tail', prop: 'ema', place: { landmark: 'romon', along: 32, side: 4.6 }, mark: '2 · tail high 尾',
+          title: { en: 'An old woman’s plaque', ja: 'おばあさんの絵馬' }, hint: { en: 'Behind the Rōmon gate, beside the stone foxes', ja: '楼門の奥、石の狐のそば' },
+          help: [
+            { en: 'The next plaque is an old one. Go on through the big gate with two floors.', ja: '次は古い絵馬。二階建ての大きな門をくぐっていこう。' },
+            { en: 'Behind the Rōmon gate, look to the right, beside the stone foxes.', ja: '楼門を抜けたら右。石の狐のそばだよ。' },
+            { en: 'It is under the small blue flame, right of the path behind the gate. Look at it and press E.', ja: '門の奥、道の右の小さな青い火の下だよ。見つめて E を押して。' }],
+          text: { en: '“A fox keeps its tail high, like a flame, so that the dark cannot find it.” Its feet stand on the ground, and its tail rises behind.', ja: '「狐は尾を炎のように高く掲げる。闇に見つからぬように」。足は地につき、尾は後ろへ高く立つ。' } },
+      ],
+      machine: {
+        id: 'shadow-fox', place: { landmark: 'honden', along: 19, side: 3.6 },
+        title: { en: 'The shadow screen', ja: '影の衝立' }, hint: { en: 'At the far end of the courtyard', ja: '境内の奥' },
+        help: [
+          { en: 'The lantern throws the shadows of the three pieces on the paper. Something is hiding in them.', ja: '灯が三つの木片の影を紙に映している。影の中に、何かが隠れているよ。' },
+          { en: 'Turn the pieces, one at a time, until the shadows join into one fox. It looks to the left, with its tail held high.', ja: '木片を一つずつ回して、影をつなげよう。左を向いた、尾の高い狐になるはず。' },
+          { en: 'Turn the first piece 2 times, the second 1 time and the third 3 times. Look at a piece and press E for each turn.', ja: '一つ目は2回、二つ目は1回、三つ目は3回回して。木片を見つめて、一回ごとに E を押して。' }],
+        text: { en: 'Turn the three pieces until their shadows make one fox.', ja: '三つの木片を回して、影を一匹の狐にしよう。' },
+        puzzle: { kind: 'tiles', turns: 4, start: [0, 0, 0], answer: [2, 1, 3] },
+      },
+      solved: { en: 'The fox looks back at you. The lantern flares, and the years rush on, far past today.', ja: '影の狐がこちらを見る。灯が燃え上がり、年月が今日をはるかに越えて走りだす。' },
+      memory: [
+        { mood: 'happy', en: 'The fox! It is only a shadow, but it looks right at you.', ja: '狐だ！ただの影なのに、まっすぐきみを見ているよ。' },
+        { mood: 'calm', en: 'Wait… there is something in it. A small hand held by an old, warm hand, and a lantern between them.', ja: '待って…影の中に何かある。古くてあたたかい手に包まれた、小さな手。二人のあいだに、ひとつの灯。' },
+        { mood: 'happy', en: 'That is your third memory: you came to this mountain to keep a promise! Three are back, and two are left!', ja: 'それが三つ目の記憶。きみは、約束を守るためにこの山へ来たんだ！三つ戻った。あと二つだよ！' },
       ],
       next: 'stage-future',
     },
@@ -231,7 +231,7 @@ export const journeyPack: JourneyPack = {
         { mood: 'happy', en: 'That flame was me. I have been your fire guardian ever since, and I have been waiting for you.', ja: 'その炎が、わたし。それからずっと、きみの火の守りとして、待っていたんだ。' },
         { mood: 'calm', en: 'That is your fifth memory. All five are back. Welcome home, {name}.', ja: 'それが五つ目の記憶。五つすべて戻った。おかえり、{name}。' },
       ],
-      next: 'stage-modern',
+      next: 'stage-edo',
     },
   ],
   finale: {
