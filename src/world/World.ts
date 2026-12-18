@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MountainPath, type Nearest } from './MountainPath';
 import { Relief, SOUTH, type Terrace } from './Relief';
 import type { AssetManager } from '../core/AssetManager';
-import { applyPBRSet, patchWeathering } from '../materials/Weathering';
+import { applyPBRSet, ERA_BITS, patchWeathering } from '../materials/Weathering';
 import { createMaterials, type Mats } from '../materials/Materials';
 import { Colliders } from '../core/Colliders';
 import { GeoBuilder } from '../core/Geo';
@@ -23,6 +23,7 @@ import { Forest } from './Forest';
 import { Countryside } from './Countryside';
 import { FutureEdge } from './FutureEdge';
 import { loadLanternModel, type LanternModel } from './LanternModel';
+import { buildGrandGate, GRAND_ERAS, loadToriiModel, type ToriiModel } from './ToriiModel';
 import { RuinedCity } from './RuinedCity';
 import { buildEraProps, type EraProp } from './EraProps';
 import type { ValleySites } from './FarLand';
@@ -71,6 +72,7 @@ export class World {
   countryReach = 260;
   private edge?: FutureEdge;
   private lanternModel: LanternModel | null = null;
+  private toriiModel: ToriiModel | null = null;
   private kitsuneLod: { fine: THREE.Mesh; coarse: THREE.Mesh; x: number; y: number; z: number }[] = [];
 
   constructor(private assets: AssetManager) {
@@ -185,7 +187,11 @@ export class World {
     const [granite, forest] = await Promise.all([this.assets.getTextureSet('granite'), this.assets.getTextureSet('forest')]);
     this.mats = await createMaterials(this.assets);
     this.group.add(this.buildTerrain(forest));
-    try { this.lanternModel = await loadLanternModel(import.meta.env.BASE_URL + 'models/lantern/'); } catch (err) { console.info('lantern model not loaded, using the built-in lantern:', err); }
+    const base = import.meta.env.BASE_URL + 'models/';
+    await Promise.all([
+      loadLanternModel(base + 'lantern/').then((m) => { this.lanternModel = m; }, (err) => { console.info('lantern model not loaded, using the built-in lantern:', err); }),
+      loadToriiModel(base + 'torii/').then((m) => { this.toriiModel = m; }, (err) => { console.info('big gate model not loaded, using the plain gate:', err); }),
+    ]);
     this.buildStairs(granite);
     this.populate();
   }
@@ -224,10 +230,16 @@ export class World {
     // --- Ōtorii at the plaza end ---
     {
       const u = 3.0, s = seg('plaza').s0 + 26, f = this.frame(s);
-      const g = buildOtorii(u, m);
-      g.position.set(f.x, P.steppedY(s), f.z); g.rotation.y = Math.atan2(f.tx, f.tz);
-      this.group.add(g);
-      for (const sg of [-1, 1]) this.colliders.addCircle(f.x + f.rx * sg * 1.45 * u, f.z + f.rz * sg * 1.45 * u, 0.55 * u);
+      const g = buildOtorii(u, m), model = this.toriiModel, plain = model ? ERA_BITS[1] | ERA_BITS[2] : 15, y = P.steppedY(s), yaw = Math.atan2(f.tx, f.tz);
+      g.position.set(f.x, y, f.z); g.rotation.y = yaw;
+      this.group.add(g); this.eraProps.push({ obj: g, mask: plain });
+      for (const sg of [-1, 1]) this.colliders.addCircle(f.x + f.rx * sg * 1.45 * u, f.z + f.rz * sg * 1.45 * u, 0.55 * u, plain);
+      if (model) {                                                  // the big gate of the Modern Day and the Reclaimed Future: more to see, a wider way through
+        const held: THREE.MeshStandardMaterial[] = [], big = buildGrandGate(model, { mats: held });
+        big.position.set(f.x, y, f.z); big.rotation.y = yaw; this.group.add(big); this.eraProps.push({ obj: big, mask: GRAND_ERAS });
+        this.disposables.push({ dispose: () => { for (const t of Object.values(model.maps)) { t.col.dispose(); t.nrm.dispose(); } for (const l of model.lods) for (const geo of Object.values(l)) geo.dispose(); for (const mt of held) mt.dispose(); } });
+        for (const sg of [-1, 1]) this.colliders.addCircle(f.x + f.rx * sg * Math.abs(model.poles.x[sg < 0 ? 0 : 1]), f.z + f.rz * sg * Math.abs(model.poles.x[sg < 0 ? 0 : 1]), model.poles.r + 0.15, GRAND_ERAS);
+      }
     }
     // --- Rōmon, Honden, Temizuya, Okusha, Ichinomine shrine ---
     const romon = this.place(buildRomon(), c0 + 8, 0, 'down', 1.4);

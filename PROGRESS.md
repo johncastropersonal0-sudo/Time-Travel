@@ -393,3 +393,10 @@ Checks: tsc, build, test:packs 638, verify:journey (all five stages), verify:vis
 
 ## Extra: less leafy gates in the Reclaimed Future
 New pack field `overgrowth.gateVines` (0..1, default 1; future pack 0.3): the share of vines, blossoms and hanging vine curtains that gate posts and beams get. Lanterns, stair edges, weeds, ferns, moss and all trees are unchanged (1900 trees in every era).
+
+## Extra: the big torii gate model (Modern Day and Reclaimed Future only)
+- Source: the downloaded archive "old-japanese-shrine-torii-gate-high-poly" (FBX of 1,017,832 triangles, 4096 px maps, 522 MB unpacked). Licence and author unknown (see src/assets/README.md): check before publishing.
+- `scripts/bake-torii.mjs` (new dev dependency `meshoptimizer`, offline only): welds and simplifies per material (UVs and normals kept) into two levels of detail, LOD0 105,626 triangles (within 110 m), LOD1 15,212; scaled to 13 m (the plain gate is 11.8 m), upright, centred, plaque on the side a visitor sees. Textures: base colour and normal per material, 2048 px for four of the base maps, normals at most 1024 px, JPEG (about 7 MB); model 3.8 MB.
+- `src/world/ToriiModel.ts` loads it and builds a `THREE.LOD` with weathering-patched materials (the same era look as the other wood, black lacquer and stone: aged and mossy in 2126). `World.ts`: the model loads together with the lantern; the Ōtorii at the plaza end becomes the model in the Modern Day and the Reclaimed Future (era mask 9), the plain gate stays in Edo and Meiji (mask 6); pillar colliders follow the model's pillars (era-masked, the way through is 8.2 m wide). If the model fails to load, the plain gate stays in every era.
+- Only the one big gate uses it. The hundreds of small Senbon gates are unchanged.
+- Measured (Metal GPU, medium): the gate costs about 1 ms when looking at it (12.1 ms Modern vs 11.0 ms Edo with the plain gate, same view). Trees 1900 in every era. Loading adds about 11 MB (public/models/torii).

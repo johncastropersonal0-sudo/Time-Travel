@@ -6,6 +6,8 @@ artifacts/
 .DS_Store
 # the supplied koi FBX and its two 4096 px textures (~23 MB); the baked result lives in public/models/koi/
 assets-src/koi/
+# the supplied high-poly torii gate FBX (~27 MB, about a million triangles); the baked result lives in public/models/torii/
+assets-src/torii/
 
 # the passcode of the developer panel stays on this computer
 .env.local
