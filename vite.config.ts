@@ -45,5 +45,6 @@ export default defineConfig(({ mode }) => {
         });
       },
     }],
+    base: '/Time-Travel/',
   };
 });

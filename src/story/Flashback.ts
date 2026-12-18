@@ -11,7 +11,7 @@ import type { Opening } from './Opening';
  * the figure up the path with a flame, the third lets the wind come and the flame go out, and time breaks (sparks fly from the dead flame, a ring of light runs out, the picture stutters, a flash, the colour drains), the
  * fourth lets it heal. Movement and every key are held back; Enter or Space skips it, but only a flashback that has been seen once before.
  */
-export type FlashKind = 'flame-out' | 'hands';
+export type FlashKind = 'flame-out' | 'hands' | 'bearers';
 const SPARKS = 80;
 const SEEN = 'fushimi.seen';
 const FREE = new Set(['KeyL', 'KeyM', 'KeyO', 'KeyP', 'Escape', 'Tab']);
@@ -38,6 +38,7 @@ export class Flashback {
   private s0 = 0; private dir = 1; private u = 0; private out = 0; private broke = 0; private blur = -1;
   private cam = new THREE.Vector3(); private target = new THREE.Vector3(); private yaw = 0; private pitch = 0; private fig = new THREE.Vector3(); private seen = new Set<string>();
   private sparks: THREE.Points; private spark = new Float32Array(SPARKS * 3); private sv = new Float32Array(SPARKS * 3); private sparkT = -1; private ring: THREE.Mesh; private home = new THREE.Vector3(); private homeYaw = 0; private canvas: HTMLElement | null = null; private stut = -1; private wp = new THREE.Vector3();
+  private line: THREE.Group[] = []; private poles: THREE.Object3D[] = [];
   private lastGrey = -1; private lastTone = -1; private lastWhite = -1;
 
   constructor(private world: World, private player: Controller, private audio: AudioEngine, private opening: Opening, group: THREE.Group) {
@@ -63,6 +64,15 @@ export class Flashback {
     this.lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, color: new THREE.Color(2.4, 1.6, 0.7), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); this.mats.push(this.lamp.material);
     this.lamp.position.set(0, 0.52, 0.05); this.pair.add(this.lamp, this.elder, this.kid); this.pair.visible = false; group.add(this.pair);
     for (const [x, a] of [[-0.18, 0.55], [0.18, -0.55]] as const) { const arm = new THREE.Mesh(this.own(new THREE.CylinderGeometry(0.035, 0.03, 0.62, 6)), mat); arm.position.set(x, 0.78, 0.04); arm.rotation.z = a; this.pair.add(arm); }
+    // the third scene: a line of people carry water up the mountain, a yoke over each one's shoulders and a bucket at each end
+    const bucket = new THREE.MeshBasicMaterial({ color: 0xd9b57a, fog: false }); this.mats.push(bucket);
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group(); person(g, 1.38 + (i % 2) * 0.12, 0.26, 0.08);
+      const pole = new THREE.Group(); pole.position.set(0, 1.18, 0.02); g.add(pole); this.poles.push(pole);
+      pole.add(new THREE.Mesh(this.own(new THREE.CylinderGeometry(0.02, 0.02, 1.15, 5)), mat)); (pole.children[0] as THREE.Mesh).rotation.z = Math.PI / 2;
+      for (const x of [-0.55, 0.55]) { const b = new THREE.Mesh(this.own(new THREE.BoxGeometry(0.17, 0.19, 0.17)), bucket); b.position.set(x, -0.28, 0); pole.add(b); }
+      g.visible = false; group.add(g); this.line.push(g);
+    }
     // time breaking: sparks out of the dead flame and one ring of light that runs out from it
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(this.spark, 3)); this.geos.push(sg);
     const sm = new THREE.PointsMaterial({ map: this.tex, color: new THREE.Color(2.2, 1.5, 0.8), size: 0.34, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }); this.mats.push(sm);
@@ -89,7 +99,7 @@ export class Flashback {
     const n = this.world.path.nearest(p.pos.x, p.pos.z); this.s0 = n.s + SPAN * 0.5;
     const up = this.world.frame(n.s + 8, 0), down = this.world.frame(n.s - 8, 0); this.dir = this.world.walkAt(up.x, up.z) >= this.world.walkAt(down.x, down.z) ? 1 : -1;
     this.cam.set(p.pos.x, p.pos.y + 1.7, p.pos.z); this.yaw = p.yaw; this.pitch = p.pitch; this.target.copy(this.cam);
-    const hands = kind === 'hands'; this.figure.visible = !hands; this.pair.visible = hands; this.flame.visible = !hands; this.place(0); this.player.crouch = false; this.player.scene = this.frame;
+    const hands = kind === 'hands', bear = kind === 'bearers'; this.figure.visible = kind === 'flame-out'; this.pair.visible = hands; this.flame.visible = kind === 'flame-out'; for (const g of this.line) g.visible = bear; this.place(0); this.player.crouch = false; this.player.scene = this.frame;
     document.body.classList.add('flash'); this.paint(0, 0, 0);
   }
   /** the next sentence of the memory is being said */
@@ -97,7 +107,7 @@ export class Flashback {
   /** over, however it came to that */
   end(): void {
     if (!this.active) return;
-    this.active = false; this.figure.visible = false; this.pair.visible = false; this.player.scene = null; document.body.classList.remove('flash'); this.paint(0, 0, 0); this.setBlur(0);
+    this.active = false; this.figure.visible = false; this.pair.visible = false; for (const g of this.line) g.visible = false; this.player.scene = null; document.body.classList.remove('flash'); this.paint(0, 0, 0); this.setBlur(0);
     this.sparks.visible = false; this.ring.visible = false; if (this.canvas) this.canvas.style.transform = '';
     this.player.place(this.home.x, this.home.z, this.homeYaw); this.onStage?.(false);
   }
@@ -120,6 +130,7 @@ export class Flashback {
   update(dt: number, waiting: boolean): void {
     if (!this.active) return;
     if (this.kind === 'hands') { this.hands(dt, waiting); return; }
+    if (this.kind === 'bearers') { this.bearers(dt, waiting); return; }
     const t = (this.t += dt), c = this.beat, since = t - this.beatAt;
     // the climb: starts with the second sentence, stops when the wind has taken the flame
     const climbing = c >= 2 && this.out < 1; if (climbing) this.u = Math.min(1, this.u + dt / CLIMB);
@@ -159,6 +170,26 @@ export class Flashback {
     const tl = Math.hypot(this.tx, this.tz) || 1, bx = this.fig.x - (this.tx / tl) * 3.4 + this.rx * 1.7, bz = this.fig.z - (this.tz / tl) * 3.4 + this.rz * 1.7, by = this.world.walkAt(bx, bz) + 1.05 + 0.05 * Math.sin(t * 0.5);
     if (t < 0.05) this.cam.set(bx, by, bz); this.cam.lerp(this.target.set(bx, by, bz), 1 - Math.exp(-dt * 1.8));
     const dx = this.fig.x - this.cam.x, dy = this.fig.y + 0.7 - this.cam.y, dz = this.fig.z - this.cam.z, k = 1 - Math.exp(-dt * 2.4);
+    this.yaw += wrap(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
+    if (c >= 3 && !waiting && since > 7) this.end();
+  }
+
+  /** the second memory: the family carries water up the mountain, one bucket at a time; they start walking with the second sentence */
+  private bearers(dt: number, waiting: boolean): void {
+    const t = (this.t += dt), c = this.beat, since = t - this.beatAt;
+    if (c >= 2) this.u = Math.min(1, this.u + dt / 24);
+    let cx = 0, cz = 0, cy = 0;
+    for (let i = 0; i < 4; i++) {
+      const g = this.line[i], u = Math.min(1, Math.max(0, this.u - i * 0.085 + 0.05)), span = SPAN, s = this.s0 + this.dir * (-span + 2 * span * u), f = this.world.frame(s, (i % 2 ? 0.7 : -0.7)), a = this.world.frame(s + this.dir * 1.5, (i % 2 ? 0.7 : -0.7));
+      const walk = c >= 2 && this.u < 1 ? 1 : 0, ph = t * 3.6 + i * 1.3;
+      g.position.set(f.x, this.world.walkAt(f.x, f.z) + Math.abs(Math.sin(ph)) * 0.04 * walk, f.z); g.rotation.y = Math.atan2(a.x - f.x, a.z - f.z); g.rotation.z = Math.sin(ph) * 0.03 * walk;
+      this.poles[i].rotation.z = Math.sin(ph * 2) * 0.05 * walk; cx += f.x; cy += g.position.y; cz += f.z;
+    }
+    this.fig.set(cx / 4, cy / 4, cz / 4);
+    this.paint(ease(Math.min(1, t / 2.5)) * (1 - ease((since - 4) / 3) * (c >= 3 ? 0.7 : 0)), 0, 0); this.setBlur(2.2 * ease(Math.min(1, t / 2.5)) * (c >= 3 ? 1 - ease((since - 4) / 3) : 1));
+    const side = this.world.frame(this.s0 - this.dir * 6, 4.4), eye = this.world.walkAt(side.x, side.z) + 1.5;
+    if (t < 0.05) this.cam.set(side.x, eye, side.z); this.cam.lerp(this.target.set(side.x, eye, side.z), 1 - Math.exp(-dt * 1.6));
+    const dx = this.fig.x - this.cam.x, dy = this.fig.y + 1.2 - this.cam.y, dz = this.fig.z - this.cam.z, k = 1 - Math.exp(-dt * 2);
     this.yaw += wrap(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
     if (c >= 3 && !waiting && since > 7) this.end();
   }
