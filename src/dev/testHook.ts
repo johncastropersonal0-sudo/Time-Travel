@@ -53,6 +53,8 @@ export interface TestHook {
   where: (name: string) => number[] | null;
   shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
   quality: (name?: TierName | 'auto') => { tier: TierName; scale: number; why: string };
+  /** freeze or release the dynamic resolution (for timing runs) */
+  adaptive: (on: boolean) => void;
   shadowStats: () => { renders: number; frames: number };
   weather: (id?: WeatherId) => { id: WeatherId; wet: number; rain: number };
   reflection: (mode?: 'planar' | 'ssr' | 'env') => { mode: 'planar' | 'ssr' | 'env'; active: boolean; ssr: boolean };
@@ -125,6 +127,7 @@ export function installTestHook(ctx: TestContext): void {
     where: (name) => { let at: number[] | null = null; scene.traverseVisible((o) => { if (!at && o.name === name) at = o.getWorldPosition(new THREE.Vector3()).toArray(); }); return at; },
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: live().tierName, scale: adaptive.scale, why: live().tierWhy }; },
+    adaptive: (on) => { adaptive.enabled = on; },
     weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },
     reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); resetReflection(); } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },

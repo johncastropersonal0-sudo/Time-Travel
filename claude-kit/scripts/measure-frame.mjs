@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** node claude-kit/scripts/measure-frame.mjs [--quality=medium] : frame cost (ms) on the real GPU at four views, to compare before and after a change. 180 fps = 5.5 ms. */
 import { arg, openGame } from '../../scripts/browser.mjs';
-const { page, hook: D, close } = await openGame({ quality: arg('quality', 'medium'), gpu: true, size: '1920x1080' });
+const { page, hook: D, close } = await openGame({ quality: arg('quality', 'medium'), gpu: true, size: '1920x1080', extraArgs: process.argv.includes('--uncapped') ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [] });
 await page.evaluate(() => { for (const id of ['info']) document.getElementById(id)?.style.setProperty('display', 'none'); });
 const views = [['summit', 'summit-looking-down', 0, 0.3], ['senbon', 'senbon', 0, -0.1], ['honden', 'honden', 0, -0.1], ['yotsutsuji', 'yotsutsuji', 0, -0.05]];
 const out = [];

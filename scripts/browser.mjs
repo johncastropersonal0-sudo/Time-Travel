@@ -9,7 +9,7 @@ const freePort = () => new Promise((ok, no) => { const s = createServer(); s.lis
 const IGNORE = /GPU stall|ReadPixels|Automatic fallback to software WebGL|swiftshader/i;
 
 /** `fresh`: a new game, which starts with the opening; otherwise the first stage has already begun */
-export async function openGame({ quality = 'low', gpu = false, size = '1280x720', fresh = false } = {}) {
+export async function openGame({ quality = 'low', gpu = false, size = '1280x720', fresh = false, extraArgs = [] } = {}) {
   let chromium;
   try { ({ chromium } = await import('playwright')); } catch {
     console.error('This check needs Playwright, which is not installed.\n  Install it with:  npm i -D playwright && npx playwright install chromium\n  Alternative check (no browser): npm run typecheck && npm run test:packs && npm run build');
@@ -31,7 +31,7 @@ export async function openGame({ quality = 'low', gpu = false, size = '1280x720'
   process.on('exit', stop); process.on('SIGINT', () => { stop(); process.exit(130); });
 
   const [width, height] = size.split('x').map(Number);
-  const args = gpu ? ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  const args = gpu ? [...extraArgs, '--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const browser = await chromium.launch({ args, ...(gpu ? { channel: 'chromium' } : {}) });   // the full Chromium: the headless shell has no GPU
   const page = await browser.newPage({ viewport: { width, height } }), problems = [];
   page.on('pageerror', (e) => problems.push(`PAGE ERROR: ${e.message}`));
