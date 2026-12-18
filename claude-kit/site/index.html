@@ -66,28 +66,19 @@
 <section class="band" id="times" aria-labelledby="h-times">
   <div class="wrap">
     <h2 id="h-times"><span lang="en">One mountain, four times</span><span lang="ja">ひとつの山、四つの時代</span></h2>
-    <p class="lead"><span lang="en">The same path, the same gates, the same forest. Only time changes. You will climb through all four, and gates are built as time runs forward and taken down as it runs back.</span><span lang="ja">同じ道、同じ鳥居、同じ森。変わるのは時間だけ。四つの時代をすべて登ります。時が進むと鳥居が立ち上がり、戻るとほどけていきます。</span></p>
-    <div class="eras">
-      <figure class="era">
-        <div class="pic"><img src="img/era-modern.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The thousand gates in the Modern Day, in golden light."></div>
-        <figcaption><b>2026</b><h3><span lang="en">Modern Day</span><span lang="ja">現代</span></h3>
-          <p><span lang="en">Electric lamps, cut granite, bilingual signs, and the thousand gates as visitors know them.</span><span lang="ja">電灯、切り出した御影石、二か国語の案内。いま訪れる人が知る千本鳥居。</span></p></figcaption>
-      </figure>
-      <figure class="era">
-        <div class="pic"><img src="img/era-edo.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="A mossy stone stair and old lanterns in the Edo period, with a quiet valley beyond."></div>
-        <figcaption><b>~1603–1867</b><h3><span lang="en">Edo Period</span><span lang="ja">江戸時代</span></h3>
-          <p><span lang="en">Fewer gates, mineral-red pigment, thick moss, and farms and rice fields in the valley below.</span><span lang="ja">鳥居は少なく、鉱物の赤、深い苔。山の下には農家と田んぼ。</span></p></figcaption>
-      </figure>
-      <figure class="era">
-        <div class="pic"><img src="img/era-meiji.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The worship hall of the Meiji era among tall cedars."></div>
-        <figcaption><b>~1868–1912</b><h3><span lang="en">Meiji Era</span><span lang="ja">明治時代</span></h3>
-          <p><span lang="en">Fresh lacquer, iron rails and gas lamps, with brick chimneys and a new railway in the valley.</span><span lang="ja">あざやかな漆、鉄の柵、ガス灯。谷には煉瓦の煙突と新しい鉄道。</span></p></figcaption>
-      </figure>
-      <figure class="era">
-        <div class="pic"><img src="img/era-future.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="An overgrown gate and broken stone paving in the imagined year 2126."></div>
-        <figcaption><b>~2126</b><h3><span lang="en">Reclaimed Future</span><span lang="ja">荒廃・再生の未来</span></h3>
-          <p><span lang="en">Broken gates, vines and moss. The city below is ruins, and the forest has taken it back. (Imagined.)</span><span lang="ja">壊れた鳥居、つる草と苔。ふもとの街は廃墟になり、森が取り戻していく。（想像）</span></p></figcaption>
-      </figure>
+    <p class="lead"><span lang="en">Drag through time. The same path, the same gates, the same forest. Only time changes. You will climb through all four, and gates are built as time runs forward and taken down as it runs back.</span><span lang="ja">同じ道、同じ鳥居、同じ森。変わるのは時間だけ。四つの時代をすべて登ります。時が進むと鳥居が立ち上がり、戻るとほどけていきます。</span></p>
+    <div class="slider" id="slider" data-play-base="play/" data-frames="20" data-seq="img/seq/">
+      <div class="stage"><div class="frames"><img class="slide" src="img/slide-modern.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The stair under the thousand gates in the Modern Day, in golden light."><img class="slide" src="img/slide-edo.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The same stair in the Edo period: far fewer gates, thick moss, a quiet valley."><img class="slide" src="img/slide-meiji.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The same stair in the Meiji era: fresh lacquer, iron rails and gas lamps."><img class="slide" src="img/slide-future.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The same stair in the imagined year 2126: broken gates, vines and moss."></div><canvas class="seq" id="sl-seq" width="1280" height="720" aria-hidden="true"></canvas><div class="verb" aria-hidden="true"><span data-s="0"><span lang="en">Time runs back. The gates come down.</span><span lang="ja">時がさかのぼる。鳥居が消えていく。</span></span><span data-s="1"><span lang="en">Time runs forward. Gates rise and the lacquer is laid.</span><span lang="ja">時が進む。鳥居が建ち、漆が塗られる。</span></span><span data-s="2"><span lang="en">Time runs on. The forest takes it back.</span><span lang="ja">時は流れ、森が取り戻していく。</span></span></div><div class="year" id="sl-year" aria-hidden="true">2026</div></div>
+      <div class="track">
+        <input class="range" id="sl-range" type="range" min="0" max="3" step="0.001" value="0" aria-label="Time: drag between the four eras">
+        <div class="stops"><button type="button" class="stop" data-stop="0"><b>2026</b><span><span lang="en">Modern Day</span><span lang="ja">現代</span></span></button><button type="button" class="stop" data-stop="1"><b>1603–1867</b><span><span lang="en">Edo Period</span><span lang="ja">江戸時代</span></span></button><button type="button" class="stop" data-stop="2"><b>1868–1912</b><span><span lang="en">Meiji Era</span><span lang="ja">明治時代</span></span></button><button type="button" class="stop" data-stop="3"><b>2126</b><span><span lang="en">Reclaimed Future</span><span lang="ja">荒廃・再生の未来</span></span></button></div>
+      </div>
+      <div class="einfos" aria-live="polite"><div class="einfo" data-i="0" data-year="2026"><h3><span lang="en">Modern Day</span><span lang="ja">現代</span></h3><p><span lang="en">Electric lamps, cut granite, bilingual signs, and the thousand gates as visitors know them.</span><span lang="ja">電灯、切り出した御影石、二か国語の案内。いま訪れる人が知る千本鳥居。</span></p></div><div class="einfo" data-i="1" data-year="1603–1867" hidden><h3><span lang="en">Edo Period</span><span lang="ja">江戸時代</span></h3><p><span lang="en">Fewer gates, mineral-red pigment, thick moss, and farms and rice fields in the valley below.</span><span lang="ja">鳥居は少なく、鉱物の赤、深い苔。山の下には農家と田んぼ。</span></p></div><div class="einfo" data-i="2" data-year="1868–1912" hidden><h3><span lang="en">Meiji Era</span><span lang="ja">明治時代</span></h3><p><span lang="en">Fresh lacquer, iron rails and gas lamps, with brick chimneys and a new railway in the valley.</span><span lang="ja">あざやかな漆、鉄の柵、ガス灯。谷には煉瓦の煙突と新しい鉄道。</span></p></div><div class="einfo" data-i="3" data-year="2126" hidden><h3><span lang="en">Reclaimed Future</span><span lang="ja">荒廃・再生の未来</span></h3><p><span lang="en">Broken gates, vines and moss. The city below is ruins, and the forest has taken it back. (Imagined.)</span><span lang="ja">壊れた鳥居、つる草と苔。ふもとの街は廃墟になり、森が取り戻していく。（想像）</span></p></div></div>
+      <div class="doors">
+        <a class="door" data-door="story" href="play/"><b><span lang="en">Follow the story</span><span lang="ja">物語をたどる</span></b><small><span lang="en">From the beginning, with the fire guardian.</span><span lang="ja">最初から、火の守り手と一緒に。</span></small></a>
+        <a class="door" data-door="mountain" href="play/?start=modern"><b><span lang="en">Explore the mountain</span><span lang="ja">山をめぐる</span></b><small><span lang="en">Start the story in</span><span lang="ja">物語のはじまり：</span> <em id="d-era"></em></small></a>
+        <a class="door" data-door="world" href="play/?world"><b><span lang="en">Explore the whole world</span><span lang="ja">世界をまるごと歩く</span></b><small><span lang="en">Every time, free to walk, and the house you woke up in.</span><span lang="ja">すべての時代を自由に。目を覚ました、あの家まで。</span></small></a>
+      </div>
     </div>
   </div>
 </section>

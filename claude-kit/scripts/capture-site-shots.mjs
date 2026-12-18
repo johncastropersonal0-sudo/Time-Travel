@@ -42,10 +42,11 @@ const WITH_GUARDIAN = [
   ['guardian', 'modern', 'okusha', 0.6, -0.1, 1280, 'golden'],
 ];
 const FREE_MOUNTAIN = [
-  ['era-modern', 'modern', 'senbon', 0, -0.06, 1280, 'golden'],
-  ['era-edo', 'edo', 'yotsutsuji', 0, 0.02, 1280, 'morning'],
-  ['era-meiji', 'meiji', 'honden', 0, -0.02, 1280, 'golden'],
-  ['era-future', 'future', 'entrance', 0, 0.0, 1280, 'morning'],
+  // the era slider: the SAME viewpoint and light in every era, so only time changes
+  ['slide-modern', 'modern', 'senbon', 0, -0.05, 1600, 'golden'],
+  ['slide-edo', 'edo', 'senbon', 0, -0.05, 1600, 'golden'],
+  ['slide-meiji', 'meiji', 'senbon', 0, -0.05, 1600, 'golden'],
+  ['slide-future', 'future', 'senbon', 0, -0.05, 1600, 'golden'],
   ['lookout', 'modern', 'lookout', 0, 0.03, 1280, 'golden'],
 ];
 const shoot = async (list) => {

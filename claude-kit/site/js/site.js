@@ -61,4 +61,61 @@
     new IntersectionObserver(([e]) => { const on = e.isIntersecting && !document.hidden; if (on && !run) { run = true; last = performance.now(); requestAnimationFrame(frame); } else if (!on) run = false; }).observe(cv);
     document.addEventListener('visibilitychange', () => { if (document.hidden) run = false; });
   }
+  // ---- the era slider: drag through the four times at one viewpoint; the doors open the game in the chosen era ----
+  const sl = document.getElementById('slider');
+  if (sl) {
+    const range = sl.querySelector('#sl-range'), slides = [...sl.querySelectorAll('.slide')], infos = [...sl.querySelectorAll('.einfo')], stops = [...sl.querySelectorAll('.stop')];
+    const yearEl = sl.querySelector('#sl-year'), eraEl = sl.querySelector('#d-era'), door = sl.querySelector('[data-door=mountain]'), world = sl.querySelector('[data-door=world]'), story = sl.querySelector('[data-door=story]');
+    const ERAS = ['modern', 'edo', 'meiji', 'future'], base = sl.dataset.playBase || 'play/';
+    // the real time-travel frames (gates rising, coming down, the forest taking over): loaded when the slider nears the screen
+    const seq = sl.querySelector('#sl-seq'), sg = seq.getContext('2d'), verbs = [...sl.querySelectorAll('.verb > span')], NF = parseInt(sl.dataset.frames || '0', 10), dir = sl.dataset.seq || '';
+    let frames = null, loading = false, drawn = -1;
+    const loadFrames = () => {
+      if (loading || !NF) return; loading = true; const all = []; let left = 3 * NF;
+      for (let s = 0; s < 3; s++) for (let j = 0; j < NF; j++) {
+        const im = new Image(); im.decoding = 'async';
+        im.onload = im.onerror = () => { if (--left === 0) { frames = all; drawn = -1; paint(parseFloat(range.value)); } };
+        im.src = dir + 't' + s + '-' + String(j).padStart(2, '0') + '.webp'; all[s * NF + j] = im;
+      }
+    };
+    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { if (e.isIntersecting) loadFrames(); }, { rootMargin: '500px' }).observe(sl); else loadFrames();
+    let shown = -1, tween = 0;
+    const paint = (v) => {
+      const lo = Math.floor(v), f = v - lo;
+      slides.forEach((s, i) => { s.style.opacity = i < lo ? 0 : i === lo ? 1 : i === lo + 1 ? f : 0; });
+      range.style.setProperty('--p', (v / 3 * 100).toFixed(1) + '%');
+      const mid = frames && lo < 3 && f > 0.015 && f < 0.985;
+      if (mid) {
+        const idx = lo * NF + Math.round(f * (NF - 1)), im = frames[idx];
+        if (idx !== drawn && im && im.naturalWidth) { sg.drawImage(im, 0, 0, seq.width, seq.height); drawn = idx; }
+      }
+      seq.style.opacity = mid ? 1 : 0; verbs.forEach((e, i) => e.classList.toggle('on', !!mid && i === lo));
+      const n = Math.min(3, Math.max(0, Math.round(v)));
+      if (n !== shown) {
+        shown = n;
+        infos.forEach((e, i) => { e.hidden = i !== n; });
+        stops.forEach((b, i) => b.classList.toggle('on', i === n));
+        yearEl.textContent = infos[n].dataset.year;
+        eraEl.innerHTML = infos[n].querySelector('h3').innerHTML;
+        door.setAttribute('href', base + '?start=' + ERAS[n]);
+        range.setAttribute('aria-valuetext', infos[n].dataset.year + ' ' + infos[n].querySelector('h3').textContent);
+      }
+    };
+    const go = (to) => {
+      cancelAnimationFrame(tween); const from = parseFloat(range.value);
+      if (still || from === to) { range.value = to; paint(to); return; }
+      const t0 = performance.now(), dur = 380 + Math.abs(to - from) * 160;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e; range.value = v; paint(v); if (k < 1) tween = requestAnimationFrame(step); };
+      tween = requestAnimationFrame(step);
+    };
+    range.addEventListener('input', () => { cancelAnimationFrame(tween); paint(parseFloat(range.value)); });
+    range.addEventListener('change', () => go(Math.round(parseFloat(range.value))));
+    range.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+      if (d) { e.preventDefault(); go(Math.min(3, Math.max(0, Math.round(parseFloat(range.value)) + d))); }
+    });
+    stops.forEach((b, i) => b.addEventListener('click', () => go(i)));
+    story.setAttribute('href', base); world.setAttribute('href', base + '?world');
+    paint(0);
+  }
 })();
