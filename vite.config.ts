@@ -46,5 +46,7 @@ export default defineConfig(({ mode }) => {
       },
     }],
     base: '/Time-Travel/',
+    // the hidden /dev/ edition (claude-kit/scripts/build-site.mjs sets VITE_DEV_EDITION=1 and DEV_PASSHASH); in every other build these are false and empty
+    define: { __DEV_EDITION__: JSON.stringify(process.env.VITE_DEV_EDITION === '1'), __DEV_PASSHASH__: JSON.stringify(process.env.VITE_DEV_EDITION === '1' ? (process.env.DEV_PASSHASH ?? '') : '') },
   };
 });

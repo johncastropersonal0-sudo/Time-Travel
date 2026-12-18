@@ -293,16 +293,18 @@ async function main(): Promise<void> {
   }
   function setWeather(id: WeatherId): void { weather.set(id); rig.reapply(); toast(`${weather.label.en} · ${weather.label.ja}  (${weather.label.kelvin})`); }
   // automated checks only: never part of a production build, and absent from normal play (see src/dev/testHook.ts)
-  if (import.meta.env.DEV && new URLSearchParams(location.search).has('test')) {
+  const DEVTOOLS = import.meta.env.DEV || __DEV_EDITION__;       // the dev server, or the hidden /dev/ edition of the launch site; false in the normal build, which then drops this code
+  if (DEVTOOLS && new URLSearchParams(location.search).has('test')) {
     (await import('./dev/testHook')).installTestHook({
       world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive,
       journey, onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
     });
   }
 
-  // the owner's panel (src/dev/DevPanel.ts): dev server only, and only where .env.local holds the passcode
-  if (import.meta.env.DEV && import.meta.env.VITE_DEV_PASSCODE) {
-    (await import('./dev/DevPanel')).installDevPanel(String(import.meta.env.VITE_DEV_PASSCODE), {
+  // the owner's panel (src/dev/DevPanel.ts): the dev server where .env.local holds the passcode, or the /dev/ edition, which holds only a hash of it
+  const devSecret = import.meta.env.DEV ? String(import.meta.env.VITE_DEV_PASSCODE ?? '') : __DEV_PASSHASH__;
+  if (DEVTOOLS && devSecret) {
+    (await import('./dev/DevPanel')).installDevPanel(devSecret, {
       world, era, controller, camera, scene, journey, rig, hud, weather: () => weather.id, setWeather: (id) => { setWeather(id); settings.setWeather(id); },
       tier: () => tierName, setQuality: (q) => { settings.sync({ quality: q }); onSetting(settings.state, 'quality'); },
     });

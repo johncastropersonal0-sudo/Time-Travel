@@ -14,8 +14,9 @@ import type { World } from '../world/World';
 
 /**
  * The owner's developer panel (Ctrl + Shift + D): eras, places, stages, flying, speed, weather, fog, and the fire guardian as an assistant that
- * takes typed requests (Assistant.ts). It is loaded only by the dev server, and only
- * when `.env.local` (git-ignored) holds VITE_DEV_PASSCODE; it opens after that passcode has been typed. A built game does not contain it.
+ * takes typed requests (Assistant.ts). It is loaded only by the dev server (when `.env.local`, git-ignored, holds VITE_DEV_PASSCODE) and by the hidden
+ * /dev/ edition of the launch site (claude-kit/scripts/build-site.mjs), which carries only a salted hash of the passcode. It opens after the passcode has been
+ * typed. The normal build (/play/) does not contain it.
  */
 export interface DevContext {
   world: World; era: EraTransitionManager; controller: Controller; camera: THREE.PerspectiveCamera; scene: THREE.Scene; journey: Journey | null; rig: LightingRig; hud: HUD;
@@ -36,6 +37,15 @@ body.dev #say.on{opacity:1}
 body.bare #hud,body.bare #stage,body.bare #year,body.bare #prompt,body.bare #loc,body.bare #cross,body.bare #card,body.bare #note{visibility:hidden}
 `;
 
+/** the typed passcode against the secret: the secret is the passcode itself (dev server) or `pbkdf2:<iterations>:<saltHex>:<hashHex>` (the /dev/ edition) */
+async function matches(typed: string, secret: string): Promise<boolean> {
+  if (!secret.startsWith('pbkdf2:')) return typed === secret;
+  const [, iterations, salt, want] = secret.split(':');
+  const bytes = (h: string): Uint8Array<ArrayBuffer> => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(typed), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: Number(iterations) }, key, 256));
+  return Array.from(bits, (b) => b.toString(16).padStart(2, '0')).join('') === want;
+}
 export function installDevPanel(passcode: string, ctx: DevContext): void {
   const { world, era, controller, camera, journey, rig, setWeather } = ctx;
   const high = new HighView(ctx.scene, camera, controller, world), keep = (): void => { high.update(sessionStorage.getItem(OPENED) === '1'); requestAnimationFrame(keep); }; keep();
@@ -50,7 +60,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
   const lock = (): void => {
     box.replaceChildren(); el('h2', 'Developer panel');
     const f = el('form'), i = el('input', '', f), m = el('div'); m.className = 'm'; i.type = 'password'; i.placeholder = 'passcode'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Passcode');
-    f.addEventListener('submit', (e) => { e.preventDefault(); if (i.value === passcode) { sessionStorage.setItem(OPENED, '1'); panel(); } else { i.value = ''; m.textContent = 'Wrong passcode.'; } });
+    f.addEventListener('submit', (e) => { e.preventDefault(); const typed = i.value; void matches(typed, passcode).then((ok) => { if (ok) { sessionStorage.setItem(OPENED, '1'); panel(); } else { i.value = ''; m.textContent = 'Wrong passcode.'; } }, () => { m.textContent = 'This browser cannot check the passcode here.'; }); });
     i.focus();
   };
 
