@@ -250,7 +250,7 @@ One section at a time; each waits for the user's OK and is then committed. Undo 
 
 - [x] 1 Hills: approved by the user
 - [x] 2 World variety: approved by the user
-- [x] 3 Fire guardian: approved by the user (test keys 1-5 still in, dev server only)
+- [x] 3 Fire guardian: approved by the user (test keys 1-5 removed later)
 - [x] 4 Opening cutscene: approved by the user
 - [ ] 5 Puzzles: the user picked all five (2026-12-17); name on the last gate: Hikaru (my suggestion, the user did not choose another)
 
@@ -258,7 +258,7 @@ One section at a time; each waits for the user's OK and is then committed. Undo 
 - The mountain keeps its height; only the land beside the path changes. All 1900 trees stay and only move up or down with the ground.
 - H becomes the hint key and the JP / EN switch moves to L. **Both must be shown in the user interface.**
 - The guardian replaces the small drifting guide flame. Text and soft sounds, no recorded voice; our own design.
-- Keys 1-5 test the emotions, on the dev server only. **Remind the user to say when they can be removed** (at the end of section 3 and at the very end).
+- Keys 1-5 (mood test) were removed at the owner's request; the dev assistant can still show moods (`be angry`).
 
 ## 1 Hills
 **The problem:** the height of the ground came from the nearest point of the path. Where the nearest point jumped from one loop of the path to another, the ground jumped too: walls of up to 86 degrees. The map also ended in a 150 m drop.

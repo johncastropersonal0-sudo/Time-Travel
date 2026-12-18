@@ -31,7 +31,6 @@ import { sharedUniforms } from './materials/Weathering';
 import { EraTransitionManager, LightingRig } from './era/Era';
 import { eraLabel } from './era/EraData';
 import { JOURNEY, packAt } from './packs/registry';
-import { MOODS } from './packs/schema';
 import { YearTicker } from './ui/YearTicker';
 import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
@@ -301,13 +300,6 @@ async function main(): Promise<void> {
       tier: () => tierName, setQuality: (q) => { settings.sync({ quality: q }); onSetting(settings.state, 'quality'); },
     });
   }
-
-  // TEMPORARY, dev server only, remove when the owner says so: keys 1-5 show the five moods of the fire guardian
-  if (import.meta.env.DEV) addEventListener('keydown', (e) => {
-    const mood = MOODS[Number(e.code.replace('Digit', '')) - 1]; if (!mood || e.repeat) return;
-    toast('Test keys: 1 calm · 2 happy · 3 worried · 4 sad · 5 angry', 6);
-    journey?.speech.say([{ mood, en: `This is how I look when I am ${mood}.`, ja: `テスト：${mood}` }, { mood, en: 'Press 1 to 5 to see my other moods, as often as you like.', ja: '1 から 5 でほかの表情。' }]);
-  });
 
   addEventListener('resize', () => {
     applyRes();
