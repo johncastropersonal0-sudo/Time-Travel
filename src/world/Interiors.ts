@@ -55,7 +55,7 @@ function tex(name: string, rx: number, ry: number, srgb: boolean): THREE.Texture
   const key = `${name}|${rx}|${ry}`;
   let t = texCache.get(key);
   if (!t) {
-    t = loader.load(`/textures/${name}.png`);
+    t = loader.load(`${import.meta.env.BASE_URL}textures/${name}.png`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     texCache.set(key, t);

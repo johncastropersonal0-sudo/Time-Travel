@@ -139,7 +139,7 @@ export function buildEraProps(world: World, mats: Mats, rand: () => number): { g
   add(mesh(mod.merge('m')!, steelPole), LAMP_M); add(mesh(modGl.merge('m')!, glowModern, false), LAMP_M);
   {
     const FUT = 1 << 3, tl = new THREE.TextureLoader();
-    const rt = (n: string, srgb: boolean): THREE.Texture => { const t = tl.load(`/textures/${n}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const rt = (n: string, srgb: boolean): THREE.Texture => { const t = tl.load(`${import.meta.env.BASE_URL}textures/${n}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     const rustM = std({ color: 0xc08a60, map: rt('rust_color', true), normalMap: rt('rust_normal', false), roughnessMap: rt('rust_rough', false), metalness: 0.55, roughness: 0.85 }, FUT);
     const glassM = std({ color: 0xcfe3de, roughness: 0.06, transparent: true, opacity: 0.4, side: THREE.DoubleSide }, FUT);
     const rb = new GeoBuilder(), gb = new GeoBuilder();

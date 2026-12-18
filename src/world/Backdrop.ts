@@ -26,7 +26,7 @@ export class Backdrop {
   }
 
   private addRing(era: number, cfg: SkylineLayer, haze: { color: number; amount: number }): void {
-    const tex = this.loader.load(`/textures/${cfg.texture}`);
+    const tex = this.loader.load(`${import.meta.env.BASE_URL}textures/${cfg.texture}`);
     tex.wrapS = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const circ = 2 * Math.PI * cfg.distance;
     tex.repeat.set(Math.round(circ / (cfg.height * 4)), 1);   // strips are 4:1, so tiles keep their proportions

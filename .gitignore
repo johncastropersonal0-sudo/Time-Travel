@@ -12,3 +12,6 @@ assets-src/torii/
 # the passcode of the developer panel stays on this computer
 .env.local
 .env.*.local
+
+# the launch folder built by claude-kit/scripts/build-site.mjs
+site-dist/

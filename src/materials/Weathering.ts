@@ -35,7 +35,7 @@ export const sharedUniforms = {
 };
 {
   const tl = new THREE.TextureLoader();
-  const mask = (name: string): THREE.Texture => { const t = tl.load(`/textures/${name}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  const mask = (name: string): THREE.Texture => { const t = tl.load(`${import.meta.env.BASE_URL}textures/${name}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
   sharedUniforms.uCloudTex.value = mask('cloud_shadow_mask'); sharedUniforms.uDappleTex.value = mask('canopy_dapple_mask');
 }
 

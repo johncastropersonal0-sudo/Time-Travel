@@ -20,7 +20,7 @@ export class ContactBlobs {
     const C = SH.contactBlobs, tl = new THREE.TextureLoader();
     const make = (tex: string, items: Item[], opacity: number, name: string, gates = false): void => {
       if (!items.length) return;
-      const t = tl.load(`/textures/${tex}`); t.colorSpace = THREE.SRGBColorSpace;
+      const t = tl.load(`${import.meta.env.BASE_URL}textures/${tex}`); t.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
       if (gates) patchGatePresence(m, 0.05, 0.4, '0.5'); else patchEraOnly(m, 'attr');   // a gate's shadow appears as its pillars come up
       this.mats.push(m);
