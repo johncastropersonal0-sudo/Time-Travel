@@ -33,7 +33,9 @@ interface MachineStand extends Stand { machine: Machine; aims: THREE.Vector3[]; 
 
 const T = (en: string, ja: string): Text => ({ en, ja });
 /** the stages whose memory is played out as a scene (see Flashback.ts) */
-const FLASHBACKS: Record<string, FlashKind> = { 'stage-modern': 'hands', 'stage-edo': 'bearers', 'stage-meiji': 'wire', 'stage-future': 'flame-out' };
+const FLASHBACKS: Record<string, FlashKind> = { 'stage-modern': 'hands', 'stage-edo': 'bearers', 'stage-meiji': 'wire', 'stage-future': 'flame-out', 'stage-return': 'child' };
+/** a scene that begins only with a later sentence of the memory (the first ones are about the gate in front of the player): how many sentences come before it */
+const FLASH_AFTER: Record<string, number> = { 'stage-return': 3 };
 
 /**
  * Plays the journey pack: puts its clues and machines into the world, lets the player read and work them, and when a machine is solved
@@ -49,7 +51,7 @@ export class Journey implements Aimable {
   readonly opening: Opening;
   readonly ending: Ending;
   /** the memory scenes the guardian's stories play: by stage */
-  readonly flash: Flashback;
+  readonly flash: Flashback; private pend: { kind: FlashKind; left: number } | null = null;
   private nameBox: NameBox;
   /** the name box is open: the mouse was let go on purpose, so the instructions panel must not open */
   get asking(): boolean { return this.nameBox.open; }
@@ -104,7 +106,7 @@ export class Journey implements Aimable {
     this.ending = new Ending(pack.ending, world, player, this.speech, this.guardian, audio, this.opening, this.group);
     this.ending.onChoose = (what) => this.after(what);
     this.flash = new Flashback(world, player, audio, this.opening, this.group);
-    this.speech.onLine = (l) => { this.guardian.feel(l.mood, 600); this.opening.heard(l); this.flash.heard(); };
+    this.speech.onLine = (l) => { this.guardian.feel(l.mood, 600); this.opening.heard(l); if (this.pend && this.pend.left-- <= 0) { this.flash.start(this.pend.kind); this.pend = null; } this.flash.heard(); };
     this.speech.onEnd = (m) => this.guardian.feel(m, 1.2);      // the mood lasts as long as the sentence and a little longer
     this.speech.onLetter = (m) => audio.voice(m);
   }
@@ -172,7 +174,7 @@ export class Journey implements Aimable {
   /** developer panel: straight to a stage */
   jump(index: number): void {
     if (this.phase !== 'idle' || this.era.active) return;
-    this.finished = false; this.ending.abort(); this.flash.abort(); Ending.forget(); this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
+    this.finished = false; this.ending.abort(); this.pend = null; this.flash.abort(); Ending.forget(); this.logic.enter(index); this.machines[index].machine.reset(); this.begin();
   }
   /** developer panel: every clue of this stage */
   readAll(): void { const L = this.logic; for (const c of L.stage.clues) L.read(c.id); this.store(); this.hud.stage(L.stage, L.index + 1, L.pack.stages.length, L.found); }
@@ -181,7 +183,7 @@ export class Journey implements Aimable {
 
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run' || this.ending.playing) return;
-    this.finished = false; this.ending.abort(); this.flash.abort(); Ending.forget(); PlayerName.clear(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
+    this.finished = false; this.ending.abort(); this.pend = null; this.flash.abort(); Ending.forget(); PlayerName.clear(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
     for (const m of this.machines) m.machine.reset();
     this.begin();
   }
@@ -284,7 +286,8 @@ export class Journey implements Aimable {
   private finish(): void {
     const s = this.logic.stage; this.phase = 'run'; this.clock = 0; if (this.logic.index === this.logic.pack.stages.length - 1) Ending.mark('pending'); this.store(); this.speech.stop(); this.turned = -1; this.guardian.feel('happy', 600);
     this.hud.card(s.machine.title, s.solved, 5); this.hud.working();
-    const scene = FLASHBACKS[s.id]; if (scene && s.memory.length) this.flash.start(scene);
+    const scene = FLASHBACKS[s.id]; this.pend = null;
+    if (scene && s.memory.length) { if (FLASH_AFTER[s.id]) this.pend = { kind: scene, left: FLASH_AFTER[s.id] }; else this.flash.start(scene); }
     if (s.memory.length) this.speech.say(s.memory);
   }
 

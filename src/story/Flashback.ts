@@ -11,7 +11,7 @@ import type { Opening } from './Opening';
  * the figure up the path with a flame, the third lets the wind come and the flame go out, and time breaks (sparks fly from the dead flame, a ring of light runs out, the picture stutters, a flash, the colour drains), the
  * fourth lets it heal. Movement and every key are held back; Enter or Space skips it, but only a flashback that has been seen once before.
  */
-export type FlashKind = 'flame-out' | 'hands' | 'bearers' | 'wire';
+export type FlashKind = 'flame-out' | 'hands' | 'bearers' | 'wire' | 'child';
 const SPARKS = 80;
 const SEEN = 'fushimi.seen';
 const FREE = new Set(['KeyL', 'KeyM', 'KeyO', 'KeyP', 'Escape', 'Tab']);
@@ -107,7 +107,7 @@ export class Flashback {
     const n = this.world.path.nearest(p.pos.x, p.pos.z); this.s0 = n.s + SPAN * 0.5;
     const up = this.world.frame(n.s + 8, 0), down = this.world.frame(n.s - 8, 0); this.dir = this.world.walkAt(up.x, up.z) >= this.world.walkAt(down.x, down.z) ? 1 : -1;
     this.cam.set(p.pos.x, p.pos.y + 1.7, p.pos.z); this.yaw = p.yaw; this.pitch = p.pitch; this.target.copy(this.cam);
-    const hands = kind === 'hands' || kind === 'wire', bear = kind === 'bearers'; this.wire.visible = kind === 'wire'; this.figure.visible = kind === 'flame-out'; this.pair.visible = hands; this.flame.visible = kind === 'flame-out'; for (const g of this.line) g.visible = bear; this.place(0); this.player.crouch = false; this.player.scene = this.frame;
+    const hands = kind === 'hands' || kind === 'wire', bear = kind === 'bearers'; this.wire.visible = kind === 'wire'; this.figure.visible = kind === 'flame-out' || kind === 'child'; this.pair.visible = hands; this.flame.visible = this.figure.visible; this.figure.scale.setScalar(kind === 'child' ? 0.62 : 1); this.flame.position.set(0, 1.08, 0.42); (this.flame.material as THREE.SpriteMaterial).color.setRGB(2.6, 1.7, 0.7); for (const g of this.line) g.visible = bear; this.place(0); this.player.crouch = false; this.player.scene = this.frame;
     document.body.classList.add('flash'); this.paint(0, 0, 0);
   }
   /** the next sentence of the memory is being said */
@@ -140,6 +140,7 @@ export class Flashback {
     if (this.kind === 'hands') { this.hands(dt, waiting); return; }
     if (this.kind === 'bearers') { this.bearers(dt, waiting); return; }
     if (this.kind === 'wire') { this.passing(dt, waiting); return; }
+    if (this.kind === 'child') { this.carry(dt, waiting); return; }
     const t = (this.t += dt), c = this.beat, since = t - this.beatAt;
     // the climb: starts with the second sentence, stops when the wind has taken the flame
     const climbing = c >= 2 && this.out < 1; if (climbing) this.u = Math.min(1, this.u + dt / CLIMB);
@@ -220,6 +221,23 @@ export class Flashback {
     const dx = this.fig.x - this.cam.x, dy = this.fig.y + 1.1 - this.cam.y, dz = this.fig.z - this.cam.z, k = 1 - Math.exp(-dt * 2.4);
     this.yaw += wrap(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
     if (c >= 4 && !waiting && since > 5) this.end();
+  }
+
+  /** the fifth memory: a small child climbs the path in the dark with a little flame, and the flame turns blue and rises (it is the guardian) */
+  private carry(dt: number, waiting: boolean): void {
+    const t = (this.t += dt), c = this.beat, since = t - this.beatAt;
+    if (c >= 1 && c < 3) this.u = Math.min(1, this.u + dt / CLIMB); else if (c >= 3) this.u = Math.min(1, this.u + dt / (CLIMB * 2));
+    this.place(this.u); const bob = Math.abs(Math.sin(t * 6)) * 0.04, f = this.figure; f.position.y += bob; f.rotation.x = 0.08;
+    const blue = c >= 2 ? ease(since / 2.5) : 0;
+    (this.flame.material as THREE.SpriteMaterial).color.setRGB(2.6 - 1.9 * blue, 1.7 - 0.1 * blue, 0.7 + 2.0 * blue);
+    this.flame.position.set(0, 1.08 + 0.5 * blue + 0.05 * Math.sin(t * 3) * blue, 0.42 - 0.2 * blue); this.flame.scale.setScalar((0.62 + 0.04 * Math.sin(t * 9)) * (1 + 0.8 * blue));
+    this.paint(ease(Math.min(1, t / 2.5)) * (1 - (c >= 3 ? ease(since / 5) * 0.6 : 0)), c >= 2 ? Math.sin(Math.min(1, since / 2.5) * Math.PI) * 0.25 : 0, 0);
+    this.setBlur(2.4 * ease(Math.min(1, t / 2.5)) * (c >= 3 ? 1 - ease(since / 5) : 1));
+    const side = this.world.frame(this.s0 + this.dir * (-SPAN + 2 * SPAN * this.u - 6), 2.6), eye = this.world.walkAt(side.x, side.z) + 1.2;
+    if (t < 0.05) this.cam.set(side.x, eye, side.z); this.cam.lerp(this.target.set(side.x, eye, side.z), 1 - Math.exp(-dt * 2.2));
+    const dx = this.fig.x - this.cam.x, dy = this.fig.y + 0.9 - this.cam.y, dz = this.fig.z - this.cam.z, k = 1 - Math.exp(-dt * 2.2);
+    this.yaw += wrap(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
+    if (c >= 3 && !waiting && since > 5) this.end();
   }
 
   /** the golden tone, a white flash, and how grey the picture is; each touches the page only when it changed */
