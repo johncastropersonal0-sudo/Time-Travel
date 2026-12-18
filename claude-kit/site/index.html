@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fushimi Inari · Time Travel — a walk through four times</title>
+<meta name="description" content="Wake on the stones of Fushimi Inari with no memory. Climb one mountain through the Modern Day, the Edo period, the Meiji era and an imagined 2126, and find the name you lost. Free to try in your browser.">
+<meta name="theme-color" content="#070b1d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="%SITE_URL%/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fushimi Inari · Time Travel">
+<meta property="og:description" content="One mountain, four hundred years, and the name you lost. A first-person walk through Fushimi Inari in four times, in your browser.">
+<meta property="og:url" content="%SITE_URL%/">
+<meta property="og:image" content="%SITE_URL%/img/og-image.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A fire spirit floats between the vermilion gates of Fushimi Inari.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="img/hero.jpg" fetchpriority="high">
+<link rel="stylesheet" href="css/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"Fushimi Inari · Time Travel","alternateName":"伏見稲荷 · 時の旅","description":"A first-person walk through Fushimi Inari in four times, with five puzzles and a lost name to find.","genre":["Adventure","Puzzle"],"playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any (web browser with WebGL 2)","inLanguage":["en","ja"],"image":"%SITE_URL%/img/og-image.jpg","url":"%SITE_URL%/"}
+</script>
+</head>
+<body data-play="play/">
+<a class="skip" href="#play"><span lang="en">Skip to play</span><span lang="ja">プレイへ移動</span></a>
+
+<header class="nav" id="top">
+  <a class="brand" href="#top" aria-label="Fushimi Inari · Time Travel">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M3 6q13 4 26 0v4H3zM5 13h22v3H5zM8 10h4v19H8zM20 10h4v19h-4z" fill="#d94423"/></svg>
+    <span>伏見稲荷</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#times"><span lang="en">The four times</span><span lang="ja">四つの時代</span></a>
+    <a href="#story"><span lang="en">The story</span><span lang="ja">物語</span></a>
+    <a href="#how"><span lang="en">How it plays</span><span lang="ja">あそび方</span></a>
+  </nav>
+  <div class="tools">
+    <button class="lang" id="lang" type="button" aria-label="English / 日本語"><span lang="en">日本語</span><span lang="ja">English</span></button>
+    <a class="btn small" href="play/" data-play-link><span lang="en">Play</span><span lang="ja">あそぶ</span></a>
+  </div>
+</header>
+
+<main>
+<!-- ================= hero ================= -->
+<section class="hero" aria-labelledby="h-title">
+  <img class="hero-img" src="img/hero.jpg" width="1920" height="1080" alt="A small flame spirit floats between the vermilion gates on the stone path of Fushimi Inari." fetchpriority="high" decoding="async">
+  <div class="hero-shade"></div>
+  <canvas class="embers" id="embers" aria-hidden="true"></canvas>
+  <div class="hero-copy">
+    <p class="kicker"><span lang="en">伏見稲荷 · 時の旅</span><span lang="ja">時の旅 · Time Travel</span></p>
+    <h1 id="h-title">Fushimi Inari<br><span>Time Travel</span></h1>
+    <p class="tag"><span lang="en">One mountain, four hundred years, and the name you lost.</span><span lang="ja">ひとつの山、四百年、そして、なくした名前。</span></p>
+    <div class="cta" id="play">
+      <a class="btn" href="play/" data-play-link><span lang="en">Play in your browser</span><span lang="ja">ブラウザで あそぶ</span></a>
+      <a class="btn ghost" href="#times"><span lang="en">See the four times</span><span lang="ja">四つの時代を見る</span></a>
+    </div>
+    <p class="note" id="nogl" hidden><span lang="en">This browser cannot run WebGL 2. Please try a recent Chrome, Edge, Firefox or Safari on a computer.</span><span lang="ja">このブラウザでは WebGL 2 が使えません。パソコンの最新の Chrome、Edge、Firefox、Safari をお試しください。</span></p>
+    <p class="note"><span lang="en">Free to try · no account · about 45 MB the first time · keyboard and mouse</span><span lang="ja">無料で体験 · 登録なし · 初回は約45MB · キーボードとマウス</span></p>
+  </div>
+  <a class="scroll" href="#times" aria-label="Scroll"><span></span></a>
+</section>
+
+<!-- ================= the four times ================= -->
+<section class="band" id="times" aria-labelledby="h-times">
+  <div class="wrap">
+    <h2 id="h-times"><span lang="en">One mountain, four times</span><span lang="ja">ひとつの山、四つの時代</span></h2>
+    <p class="lead"><span lang="en">The same path, the same gates, the same forest. Only time changes. You will climb through all four, and gates are built as time runs forward and taken down as it runs back.</span><span lang="ja">同じ道、同じ鳥居、同じ森。変わるのは時間だけ。四つの時代をすべて登ります。時が進むと鳥居が立ち上がり、戻るとほどけていきます。</span></p>
+    <div class="eras">
+      <figure class="era">
+        <div class="pic"><img src="img/era-modern.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The thousand gates in the Modern Day, in golden light."></div>
+        <figcaption><b>2026</b><h3><span lang="en">Modern Day</span><span lang="ja">現代</span></h3>
+          <p><span lang="en">Electric lamps, cut granite, bilingual signs, and the thousand gates as visitors know them.</span><span lang="ja">電灯、切り出した御影石、二か国語の案内。いま訪れる人が知る千本鳥居。</span></p></figcaption>
+      </figure>
+      <figure class="era">
+        <div class="pic"><img src="img/era-edo.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="A mossy stone stair and old lanterns in the Edo period, with a quiet valley beyond."></div>
+        <figcaption><b>~1603–1867</b><h3><span lang="en">Edo Period</span><span lang="ja">江戸時代</span></h3>
+          <p><span lang="en">Fewer gates, mineral-red pigment, thick moss, and farms and rice fields in the valley below.</span><span lang="ja">鳥居は少なく、鉱物の赤、深い苔。山の下には農家と田んぼ。</span></p></figcaption>
+      </figure>
+      <figure class="era">
+        <div class="pic"><img src="img/era-meiji.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The worship hall of the Meiji era among tall cedars."></div>
+        <figcaption><b>~1868–1912</b><h3><span lang="en">Meiji Era</span><span lang="ja">明治時代</span></h3>
+          <p><span lang="en">Fresh lacquer, iron rails and gas lamps, with brick chimneys and a new railway in the valley.</span><span lang="ja">あざやかな漆、鉄の柵、ガス灯。谷には煉瓦の煙突と新しい鉄道。</span></p></figcaption>
+      </figure>
+      <figure class="era">
+        <div class="pic"><img src="img/era-future.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="An overgrown gate and broken stone paving in the imagined year 2126."></div>
+        <figcaption><b>~2126</b><h3><span lang="en">Reclaimed Future</span><span lang="ja">荒廃・再生の未来</span></h3>
+          <p><span lang="en">Broken gates, vines and moss. The city below is ruins, and the forest has taken it back. (Imagined.)</span><span lang="ja">壊れた鳥居、つる草と苔。ふもとの街は廃墟になり、森が取り戻していく。（想像）</span></p></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= story ================= -->
+<section class="band dark" id="story" aria-labelledby="h-story">
+  <div class="wrap split">
+    <div class="pic big"><img src="img/guardian.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The fire guardian glows in front of a shrine hall."></div>
+    <div>
+      <h2 id="h-story"><span lang="en">You wake with no memory</span><span lang="ja">目を覚ますと、記憶がない</span></h2>
+      <p><span lang="en">You open your eyes on the old stones of Fushimi Inari. Time has come apart here, and your memories scattered with it. A small fire guardian floats beside you. It knows the way.</span><span lang="ja">目を開けると、伏見稲荷の古い石の上。この山では時がほどけ、あなたの記憶も散ってしまった。そばには、小さな火の守り。道を知っている。</span></p>
+      <p><span lang="en">Follow it to the clues, read them, and wake the old machines they belong to. Five memories. Five machines. One name.</span><span lang="ja">火の守りについて手がかりを探し、読み、それぞれの古い仕掛けを動かそう。五つの記憶、五つの仕掛け、そしてひとつの名前。</span></p>
+      <p class="quiet"><span lang="en">Press H at any time for a hint. The guardian never minds.</span><span lang="ja">H キーでいつでもヒントがもらえます。火の守りは、ちっとも気にしません。</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= how it plays ================= -->
+<section class="band" id="how" aria-labelledby="h-how">
+  <div class="wrap">
+    <h2 id="h-how"><span lang="en">How it plays</span><span lang="ja">あそび方</span></h2>
+    <ul class="cards">
+      <li><h3><span lang="en">A walk, not a fight</span><span lang="ja">戦わず、歩く</span></h3><p><span lang="en">First person, at your own pace. No enemies, no timers, and your progress is saved.</span><span lang="ja">一人称で、自分のペースで。敵も制限時間もなく、進み具合は保存されます。</span></p></li>
+      <li><h3><span lang="en">Five puzzles</span><span lang="ja">五つの仕掛け</span></h3><p><span lang="en">Shadows, water, a telegraph, a broken landing and a last gate. Every answer can be worked out from the clues.</span><span lang="ja">影、水、電信、こわれた踊り場、そして最後の門。答えはどれも手がかりから導けます。</span></p></li>
+      <li><h3><span lang="en">Light and weather</span><span lang="ja">光と天気</span></h3><p><span lang="en">Overcast, morning, golden hour, sunset, twilight and rain, in every time. Press V.</span><span lang="ja">曇り、朝、夕方の光、夕焼け、薄暮、雨。どの時代でも。V キーで切りかえ。</span></p></li>
+      <li><h3><span lang="en">English and 日本語</span><span lang="ja">日本語と English</span></h3><p><span lang="en">Every line and label in both languages. Press L to switch.</span><span lang="ja">すべての言葉を二か国語で。L キーで切りかえ。</span></p></li>
+      <li><h3><span lang="en">Runs in your browser</span><span lang="ja">ブラウザだけで動く</span></h3><p><span lang="en">Nothing to install. The game picks a quality that suits your computer and keeps the frame rate smooth.</span><span lang="ja">インストールは不要。パソコンに合った画質を自動で選び、なめらかに動かします。</span></p></li>
+      <li><h3><span lang="en">Private by design</span><span lang="ja">プライバシーを守る</span></h3><p><span lang="en">Your progress and your name stay in your own browser. Nothing is sent anywhere, and there is no account.</span><span lang="ja">進み具合も名前も、あなたのブラウザの中だけ。どこにも送られず、登録も要りません。</span></p></li>
+    </ul>
+
+    <div class="two">
+      <div>
+        <h3 class="sub"><span lang="en">Controls</span><span lang="ja">操作</span></h3>
+        <table class="keys">
+          <tr><th><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></th><td><span lang="en">Move</span><span lang="ja">移動</span></td></tr>
+          <tr><th><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> / mouse</th><td><span lang="en">Look around</span><span lang="ja">見まわす</span></td></tr>
+          <tr><th><kbd>Shift</kbd> <kbd>C</kbd> <kbd>Space</kbd></th><td><span lang="en">Brisk walk, crouch, jump</span><span lang="ja">早歩き、しゃがむ、ジャンプ</span></td></tr>
+          <tr><th><kbd>E</kbd></th><td><span lang="en">Read, use, light a lantern</span><span lang="ja">読む、使う、灯をともす</span></td></tr>
+          <tr><th><kbd>H</kbd></th><td><span lang="en">Ask the guardian for a hint</span><span lang="ja">火の守りにヒントをきく</span></td></tr>
+          <tr><th><kbd>V</kbd> <kbd>L</kbd> <kbd>M</kbd> <kbd>O</kbd></th><td><span lang="en">Weather, language, sound, settings</span><span lang="ja">天気、言語、音、設定</span></td></tr>
+        </table>
+      </div>
+      <div>
+        <h3 class="sub"><span lang="en">What you need</span><span lang="ja">必要なもの</span></h3>
+        <ul class="plain">
+          <li><span lang="en">A computer with a recent Chrome, Edge, Firefox or Safari (WebGL 2).</span><span lang="ja">最新の Chrome、Edge、Firefox、Safari（WebGL 2）が使えるパソコン。</span></li>
+          <li><span lang="en">A keyboard and a mouse. Phones and tablets are not supported yet.</span><span lang="ja">キーボードとマウス。スマートフォンとタブレットには、まだ対応していません。</span></li>
+          <li><span lang="en">Headphones are lovely: the wind, water and bells are all made live.</span><span lang="ja">ヘッドホン推奨。風、水、鐘の音はすべてその場で生成されます。</span></li>
+        </ul>
+        <a class="btn" href="play/" data-play-link><span lang="en">Play in your browser</span><span lang="ja">ブラウザで あそぶ</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= about ================= -->
+<section class="band dark about" id="about" aria-labelledby="h-about">
+  <div class="wrap narrow">
+    <h2 id="h-about"><span lang="en">About this walk</span><span lang="ja">この作品について</span></h2>
+    <p><span lang="en">Fushimi Inari Taisha is a real shrine in Kyoto. This is a fan-made, fictional walk through a compressed version of its mountain. It is not made by or connected to the shrine, and the story, the machines, the side path and the year 2126 are all invented. Where the buildings and customs are real, the notes inside the game say so.</span><span lang="ja">伏見稲荷大社は、京都に実在する神社です。この作品は、その山を縮めて歩く、ファンによる架空の物語で、神社とは関係ありません。物語、仕掛け、脇道、2126年はすべて創作です。実在の建物や習わしについては、ゲーム内の解説に記しています。</span></p>
+    <p class="quiet"><span lang="en">Made with three.js, postprocessing and n8ao. Sky lighting: “Forest Slope” by Andreas Mischok, from Poly Haven (CC0).</span><span lang="ja">three.js、postprocessing、n8ao で制作。空の光：Andreas Mischok 作「Forest Slope」（Poly Haven、CC0）。</span></p>
+    <!-- LICENCE-CHECK: the lantern, torii and koi models have no confirmed licence (see src/assets/README.md). Add their credits here, or swap the models, before this page goes public. -->
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <span>伏見稲荷 · Time Travel</span>
+  <span class="dot">·</span>
+  <a href="#top"><span lang="en">Back to the top</span><span lang="ja">先頭へ</span></a>
+</footer>
+
+<script src="js/site.js" defer></script>
+</body>
+</html>
