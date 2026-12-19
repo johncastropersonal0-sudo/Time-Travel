@@ -36,6 +36,7 @@ import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
 import { Journey } from './story/Journey';
 import { WorldHouse } from './story/WorldHouse';
+import { HomeLife } from './story/HomeLife';
 import { StageHUD } from './ui/StageHUD';
 
 declare global { interface Window { __READY__?: boolean } }
@@ -202,9 +203,15 @@ async function main(): Promise<void> {
   // ?world: the whole mountain with no story, in any era, and the bedroom of the ending standing on it for good
   const worldMode = new URLSearchParams(location.search).has('world');
   journey = JOURNEY && !worldMode ? new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text))) : null;
-  let house: WorldHouse | null = null;
+  let house: WorldHouse | null = null, life: HomeLife | null = null;
+  /** the playable house (and its kitchen and mother): built once; for the story's ending it stands near the valley of the ending's window view */
+  function ensureHouse(): WorldHouse {
+    if (!house) { house = new WorldHouse(world, { x: 20, z: 60 }); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); }
+    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), audio); interact.home = life; }
+    return house;
+  }
   if (worldMode) {
-    house = new WorldHouse(world); scene.add(house.group);
+    house = new WorldHouse(world); scene.add(house.group); ensureHouse();
     const bar = document.createElement('div'), eras: [string, number][] = [['Edo', 1], ['Meiji', 2], ['Modern', 0], ['2126', 3]];
     bar.id = 'worldbar'; bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:5;font:600 13px system-ui,sans-serif;color:#f4ead8;text-shadow:0 1px 3px #000;pointer-events:auto';
     const go = (e: number): void => { if (!era.active && e !== era.era) era.travelTo(e as 0 | 1 | 2 | 3, camera.position); };
@@ -220,7 +227,7 @@ async function main(): Promise<void> {
       if (ev.code === 'KeyB') controller.place(house.outside.x, house.outside.z, Math.PI / 2);
     });
   }
-  if (journey) { const j = journey; scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
+  if (journey) { const j = journey; if (j.over || localStorage.getItem('fushimi.home') === '1') ensureHouse(); j.onWalk = () => { try { localStorage.setItem('fushimi.home', '1'); } catch { /* storage may be unavailable */ } ensureHouse(); }; scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
@@ -327,7 +334,7 @@ async function main(): Promise<void> {
   if (DEVTOOLS && devSecret) {
     (await import('./dev/DevPanel')).installDevPanel(devSecret, {
       world, era, controller, camera, scene, journey, rig, hud, weather: () => weather.id, setWeather: (id) => { setWeather(id); settings.setWeather(id); },
-      toHouse: () => { if (!house) { house = new WorldHouse(world); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); } controller.place(house.outside.x, house.outside.z, Math.PI / 2); },
+      toHouse: () => { const h = ensureHouse(); controller.place(h.outside.x, h.outside.z, Math.PI / 2); },
       tier: () => tierName, setQuality: (q) => { settings.sync({ quality: q }); onSetting(settings.state, 'quality'); },
     });
   }
@@ -501,7 +508,7 @@ async function main(): Promise<void> {
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
     camera.getWorldDirection(viewDir);
     journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
-    house?.update(dt); house?.point(camera, era.active);
+    house?.update(dt); house?.point(camera, era.active); life?.update(dt, camera.position);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     if (hud.tick(rawDt)) {                       // everything that builds text: four times a second

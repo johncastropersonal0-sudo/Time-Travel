@@ -62,6 +62,10 @@ export class Journey implements Aimable {
   readonly opening: Opening;
   readonly ending: Ending;
   /** the memory scenes the guardian's stories play: by stage */
+  /** the player chose "Walk the mountain" (the house opens) */
+  onWalk: (() => void) | null = null;
+  /** the story has been finished (now or in an earlier visit) */
+  get over(): boolean { return this.finished; }
   readonly flash: Flashback; private pend: { kind: FlashKind; left: number } | null = null;
   private nameBox: NameBox;
   /** the name box is open: the mouse was let go on purpose, so the instructions panel must not open */
@@ -374,6 +378,7 @@ export class Journey implements Aimable {
   private after(what: 'walk' | 'again'): void {
     this.phase = 'idle';
     if (what === 'again') { this.restart(); return; }
+    this.onWalk?.();
     this.finished = true; this.checkpoint(this.logic.stage, true); this.hud.working(); this.hud.hideCard(); this.guardian.show(false); this.speech.stop(); this.ending.light(true); this.progress();
   }
   /** developer panel: the ending from its portal */

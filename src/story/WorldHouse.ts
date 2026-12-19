@@ -20,7 +20,8 @@ export class WorldHouse {
   private room: Bedroom; private t = 0;
   private beam!: THREE.Mesh; private tag!: HTMLDivElement;
 
-  constructor(private world: World) {
+  /** `near`: where to look for the clearing first (the ending's valley); by default near the start of the path */
+  constructor(private world: World, private near?: { x: number; z: number }) {
     const site = this.findSite();
     this.at.set(site.x, site.y, site.z);
     const { x, y, z } = this.at, g = this.group;
@@ -96,7 +97,7 @@ export class WorldHouse {
 
   /** a clearing near the start that is empty in every era; falls back to the ending's valley spot */
   private findSite(): { x: number; y: number; z: number } {
-    const w = this.world, start = w.landmarks[0], free = (x: number, z: number): boolean => {
+    const w = this.world, start = this.near ?? w.landmarks[0], free = (x: number, z: number): boolean => {
       for (let e = 0; e < 4; e++) {
         this.world.colliders.setEra(e);
         for (let ix = EXTENT.x0; ix <= EXTENT.x1; ix += 1.2) for (let iz = EXTENT.z0; iz <= EXTENT.z1; iz += 1.2) if (w.colliders.hit(x + ix, z + iz, 0.7)) { this.world.colliders.setEra(0); return false; }
@@ -141,4 +142,6 @@ export class WorldHouse {
   }
 
   update(dt: number): void { this.t += dt; this.room.update(this.t); }
+  /** a wall of the house furniture that blocks the player (offsets from the middle of the room, height `top`) */
+  walls(cx: number, cz: number, hx: number, hz: number, top: number): void { this.world.colliders.addObb(this.at.x + cx, this.at.z + cz, hx, hz, 0, 15, top); }
 }

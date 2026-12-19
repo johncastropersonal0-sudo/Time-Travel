@@ -22,11 +22,13 @@ export class Interactor {
   private prompt = document.getElementById('prompt')!;
   private note = document.getElementById('note')!;
   private lastPrompt = '';
-  private action: 'none' | 'lantern' | 'note' | 'story' = 'none';
+  private action: 'none' | 'lantern' | 'note' | 'story' | 'home' = 'none';
   /** a note opens: whatever is said at the same place has to stop */
   onNote: (() => void) | null = null;
   /** asked before lanterns and notes */
   story: Aimable | null = null;
+  /** the playable house: asked after the journey, when the journey has nothing under the crosshair */
+  home: Aimable | null = null;
   private asked: Text | null = null; private askedBi = false; private askedText = '';
   private target = -1; private landmark = '';
   private noteFor = ''; private noteTimer = 0; private noteAt = { x: 0, z: 0 }; private cam = { x: 0, z: 0 };
@@ -43,10 +45,11 @@ export class Interactor {
     if (era !== this.era) { this.era = era; if (this.noteFor && this.noteFor !== STORY) this.showNote(this.noteFor); }
     this.cam.x = cam.x; this.cam.z = cam.z;
     if (this.story?.busy) { this.action = 'none'; this.setPrompt(''); this.hideNote(); return; }
-    const ask = this.story?.aim(cam, fwd) ?? null;
+    let ask = this.story?.aim(cam, fwd) ?? null, home = false;
+    if (!ask) { ask = this.home?.aim(cam, fwd) ?? null; home = !!ask; }
     if (ask) {
       if (ask !== this.asked || this.askedBi !== this.bilingual()) { this.asked = ask; this.askedBi = this.bilingual(); this.askedText = this.askedBi ? `E · ${ask.en}  /  ${ask.ja}` : `E · ${ask.en}`; }
-      this.action = 'story'; this.setPrompt(this.askedText); this.fadeNote(dt, cam);
+      this.action = home ? 'home' : 'story'; this.setPrompt(this.askedText); this.fadeNote(dt, cam);
       return;
     }
     const L = this.world.lanterns, off = this.world.lanternOff.array as Float32Array;
@@ -82,6 +85,7 @@ export class Interactor {
   /** E key or click while pointer-locked */
   activate(): void {
     if (this.action === 'story') this.story?.use();
+    else if (this.action === 'home') this.home?.use();
     else if (this.action === 'lantern' && this.target >= 0) {
       const a = this.world.lanternOff, v = a.array as Float32Array;
       v[this.target] = v[this.target] > 0.5 ? 0 : 1; a.needsUpdate = true;

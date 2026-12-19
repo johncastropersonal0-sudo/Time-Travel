@@ -490,3 +490,8 @@ New pack field `overgrowth.gateVines` (0..1, default 1; future pack 0.3): the sh
 - **Cost:** the shell is merged by material (about 5 draw calls), the stones are one instanced mesh, the room is the ending's merged room with no real lights; nothing runs per frame except the lamp flicker. Trees stay 1900 in every era.
 - **Tests:** `npm run verify:world` (house exists, no story, era bar, walks from the steps through the door into the room on the real controller, stands on the floor, the west wall stops the player, walks back out and down the steps, trees 1900). The walk waits for places, not for times, because the game caps its step on a slow machine.
 - **Note:** a verify run during heavy machine load (load average ~80) once put a new player on the wrong stage for `?start=future`; the rerun on a quiet machine passed all 16 checks.
+
+## 8 The playable house (after the story)
+- Choosing "Walk the mountain" (or finishing the story in an earlier visit) opens the house: `localStorage fushimi.home`, `Journey.onWalk`, `ensureHouse()` in main.ts. It is the ending's bedroom (WorldHouse) in a clearing near the ending's valley spot (20, 60), with its stone path down to the mountain path, its beam and its pointer.
+- New `HomeLife.ts`: a kitchen counter along the south wall (sink, stove with a pot and a kettle, rice cooker, bowls on a shelf), the mother standing at it (her head follows the player), and 12 things to look at and read with E (`Interactor.home`). No second floor and no separate kitchen room were built: the house is one room (decision: the room is the ending's room, which has to keep its window view).
+- Not the exact place of the ending's room: that one hangs 38 m above the valley; the house stands on the ground in the nearest free clearing.
