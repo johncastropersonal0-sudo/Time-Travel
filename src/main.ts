@@ -35,6 +35,7 @@ import { YearTicker } from './ui/YearTicker';
 import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
 import { Journey } from './story/Journey';
+import { WorldHouse } from './story/WorldHouse';
 import { StageHUD } from './ui/StageHUD';
 
 declare global { interface Window { __READY__?: boolean } }
@@ -198,7 +199,27 @@ async function main(): Promise<void> {
   const yearTicker = new YearTicker(bilingual);
   const interact = new Interactor(world, bilingual);
   // the journey: stages, clues and machines from the journey pack; without a usable pack the mountain can still be walked
-  journey = JOURNEY && new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text)));
+  // ?world: the whole mountain with no story, in any era, and the bedroom of the ending standing on it for good
+  const worldMode = new URLSearchParams(location.search).has('world');
+  journey = JOURNEY && !worldMode ? new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text))) : null;
+  let house: WorldHouse | null = null;
+  if (worldMode) {
+    house = new WorldHouse(world); scene.add(house.group);
+    const bar = document.createElement('div'), eras: [string, number][] = [['Edo', 1], ['Meiji', 2], ['Modern', 0], ['2126', 3]];
+    bar.id = 'worldbar'; bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:5;font:600 13px system-ui,sans-serif;color:#f4ead8;text-shadow:0 1px 3px #000;pointer-events:auto';
+    const go = (e: number): void => { if (!era.active && e !== era.era) era.travelTo(e as 0 | 1 | 2 | 3, camera.position); };
+    eras.forEach(([name, id], i) => { const b = document.createElement('button'); b.textContent = `${i + 1} ${name}`; b.style.cssText = 'background:rgba(20,16,12,.65);color:inherit;border:1px solid rgba(244,234,216,.35);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer'; b.onclick = (ev) => { ev.stopPropagation(); go(id); }; bar.append(b); });
+    const home = document.createElement('span'); home.textContent = 'B  to the house'; home.style.opacity = '.75'; home.style.marginLeft = '10px'; bar.append(home);
+    document.body.append(bar);
+    // the controls panel talks about the story: here it tells about the world instead
+    for (const d of document.querySelectorAll<HTMLElement>('#info .k')) { const row = d.parentElement!; if (d.textContent === 'H') row.remove(); else if (d.textContent === 'R') row.lastChild!.textContent = ' back to the start'; }
+    const tt = document.querySelector<HTMLElement>('#info .tt'); if (tt) tt.innerHTML = '<div class="tth">🗻 The whole world · 世界をめぐる</div>No story here: walk the whole mountain as you like. Press <b>1 2 3 4</b> (or the buttons below) to travel to Edo, Meiji, today or 2126 and watch the gates being built or taken down. <b>B</b> takes you to the little house, the room you woke up in, which stands on the mountain in every era.';
+    addEventListener('keydown', (ev) => {
+      if (ev.repeat || ev.metaKey || ev.ctrlKey || !house) return;
+      const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(ev.code); if (i >= 0) go(eras[i][1]);
+      if (ev.code === 'KeyB') controller.place(house.outside.x, house.outside.z, Math.PI / 2);
+    });
+  }
   if (journey) { const j = journey; scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
@@ -297,7 +318,7 @@ async function main(): Promise<void> {
   if (DEVTOOLS && new URLSearchParams(location.search).has('test')) {
     (await import('./dev/testHook')).installTestHook({
       world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive,
-      journey, onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
+      journey, house, onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
     });
   }
 
@@ -479,6 +500,7 @@ async function main(): Promise<void> {
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
     camera.getWorldDirection(viewDir);
     journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
+    house?.update(dt);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     if (hud.tick(rawDt)) {                       // everything that builds text: four times a second
@@ -514,7 +536,7 @@ async function main(): Promise<void> {
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });
-  for (const g of [ambience.group, journey?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
+  for (const g of [ambience.group, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
   applyShading();

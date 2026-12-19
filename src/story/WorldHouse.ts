@@ -1,0 +1,118 @@
+import * as THREE from 'three';
+import type { World } from '../world/World';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Bedroom } from './Bedroom';
+
+/**
+ * "Explore the whole world" (`?world`): the small bedroom the player woke up in at the end of the story, standing for good on the mountain in
+ * every era, with a stone path to its door. It is the same room as the ending (Bedroom.ts, `open: true`, so its passage leads outside) inside a plaster
+ * shell with a tiled roof, on a stone base with steps. Walls block the player, the floor and the steps are walkable, and the house is found by scanning
+ * for a clearing near the start: no collider of any of the four eras, a gentle slope, close to the path but not on it. The house is never turned,
+ * because the cheap light of the room (HomeMat.ts) is set in world coordinates: the door faces east and the window north.
+ */
+const S = 1.8, H = 2.5, T = 0.14, PASS = 1.4, RISE = 1.0, EAVE = 0.6;
+const EXTENT = { x0: -S - 1.0, x1: S + PASS + 1.2, z0: -S - 1.0, z1: S + 1.0 };           // what must be clear around the middle of the room (eaves, steps)
+
+export class WorldHouse {
+  readonly group = new THREE.Group();
+  /** the middle of the room's floor, and the spot just outside the door (feet on the ground) */
+  readonly at = new THREE.Vector3(); readonly outside = new THREE.Vector3();
+  private room: Bedroom; private t = 0;
+
+  constructor(private world: World) {
+    const site = this.findSite();
+    this.at.set(site.x, site.y, site.z);
+    const { x, y, z } = this.at, g = this.group;
+    this.room = new Bedroom({ open: true }); this.room.place(x, y, z); g.add(this.room.group);
+
+    const plasterBoth = new THREE.MeshStandardMaterial({ color: 0xdacdb0, roughness: 0.95, side: THREE.DoubleSide });
+    const plaster = new THREE.MeshStandardMaterial({ color: 0xdacdb0, roughness: 0.95 }), wood = new THREE.MeshStandardMaterial({ color: 0x3a2a1f, roughness: 0.75 });
+    const tile = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.7, metalness: 0.1 }), stone = new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 1 });
+    // everything of the shell is collected by material and merged at the end: a handful of draw calls for the whole house
+    const parts = new Map<THREE.Material, THREE.BufferGeometry[]>(), put = (m: THREE.Material, geo: THREE.BufferGeometry): void => { const a = parts.get(m); if (a) a.push(geo); else parts.set(m, [geo]); };
+    const box = (m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): THREE.BufferGeometry => {
+      const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); b.translate(x + (x0 + x1) / 2, y + (y0 + y1) / 2, z + (z0 + z1) / 2); put(m, b); return b;
+    };
+    const e = 0.01;                                                                         // the shell stands just outside the walls of the room (no flicker between faces)
+    // the base: stone from the lowest ground under the house up to just under the floor
+    let low = Infinity; for (let ix = EXTENT.x0; ix <= EXTENT.x1; ix += 1) for (let iz = EXTENT.z0; iz <= EXTENT.z1; iz += 1) low = Math.min(low, this.world.terrainAt(x + ix, z + iz));
+    box(stone, -S - T - 0.15, S + PASS + 0.3, Math.min(low, y - 0.3) - y - 0.4, -0.02, -S - T - 0.15, S + T + 0.15);
+    // walls: north (with the window left open), south, west, east (with the doorway left open)
+    box(plaster, -S - T, S + T, 0, H, S + e, S + T); box(plaster, -S - T, -S - e, 0, H, -S - T, S + T);
+    const W = { x0: -0.6, x1: 1.0, y0: 0.8, y1: 2.1 };
+    box(plaster, -S - T, W.x0, 0, H, -S - T, -S - e); box(plaster, W.x1, S + T, 0, H, -S - T, -S - e); box(plaster, W.x0, W.x1, 0, W.y0, -S - T, -S - e); box(plaster, W.x0, W.x1, W.y1, H, -S - T, -S - e);
+    box(plaster, S + e, S + T, 0, H, -S - T, 0.6); box(plaster, S + e, S + T, 0, H, 1.5, S + T); box(plaster, S + e, S + T, 2.04, H, 0.6, 1.5);
+    // the passage out to the step, its outer walls and its little roof
+    box(plaster, S + T, S + PASS + 0.2, 0, 2.04, 0.6 - T, 0.6 - e); box(plaster, S + T, S + PASS + 0.2, 0, 2.04, 1.5 + e, 1.5 + T); box(wood, S, S + PASS + 0.5, 2.04, 2.16, 0.45, 1.65);
+    // the roof: two tiled slopes, a ridge, and the two gable ends
+    const half = S + T + EAVE, a = Math.atan2(RISE, half), len = Math.hypot(half, RISE), run = 2 * (S + T + 0.5);
+    for (const side of [1, -1]) {
+      const sl = new THREE.BoxGeometry(run, 0.12, len); sl.rotateX(side * a); sl.translate(x, y + H + RISE / 2 + 0.05, z + side * half / 2); put(tile, sl);
+      const fascia = new THREE.BoxGeometry(run, 0.16, 0.06); fascia.rotateX(side * a); fascia.translate(x, y + H + 0.04, z + side * (half + 0.01)); put(wood, fascia);        // the board along the eave
+    }
+    box(wood, -run / 2 - 0.05, run / 2 + 0.05, H + RISE - 0.02, H + RISE + 0.12, -0.14, 0.14);
+    const tri = new THREE.Shape(); tri.moveTo(-(S + T), 0); tri.lineTo(S + T, 0); tri.lineTo(0, RISE - 0.04); tri.closePath();
+    for (const side of [1, -1]) { const gable = new THREE.ShapeGeometry(tri); gable.rotateY(side * Math.PI / 2); gable.translate(x + side * (S + T), y + H, z); put(plasterBoth, gable); }
+    // timber: a post at each corner and beside the doorway, a beam under the eaves, and dark boards along the foot of the walls
+    const P = 0.07;
+    for (const [px, pz] of [[-S - T, -S - T], [S + T, -S - T], [-S - T, S + T], [S + T, S + T]]) box(wood, px - P, px + P, 0, H, pz - P, pz + P);
+    box(wood, S + T - P, S + T + P, 0, 2.2, 0.6 - T - P, 0.6 - T + P); box(wood, S + T - P, S + T + P, 0, 2.2, 1.5 + T - P, 1.5 + T + P);
+    box(wood, -S - T - 0.03, S + T + 0.03, H - 0.16, H, S + T, S + T + 0.03); box(wood, -S - T - 0.03, S + T + 0.03, H - 0.16, H, -S - T - 0.03, -S - T); box(wood, -S - T - 0.03, -S - T, H - 0.16, H, -S - T, S + T); box(wood, S + T, S + T + 0.03, H - 0.16, H, -S - T, S + T);
+    box(wood, -S - T, S + T, 0, 0.6, S + T, S + T + 0.03); box(wood, -S - T, S + T, 0, 0.6, -S - T - 0.03, -S - T); box(wood, -S - T - 0.03, -S - T, 0, 0.6, -S - T, S + T);
+    // steps down from the doorway to the ground
+    const dx = S + PASS, gDoor = this.world.groundAt(x + dx + 0.5, z + 1.05), n = Math.max(1, Math.ceil((y - gDoor) / 0.2)), depth = 0.4;
+    this.floor(0, 0, S, S, y); this.floor(S + PASS / 2, 1.05, PASS / 2 + 0.1, 0.45, y);
+    for (let j = 0; j < n; j++) { const top = y - 0.2 * (j + 1), x0 = dx + j * depth; box(stone, x0, x0 + depth, Math.min(low, top) - y - 0.3, top - y, 0.5, 1.6); this.floor(x0 + depth / 2, 1.05, depth / 2, 0.55, top); }
+    this.outside.set(x + dx + n * depth + 0.3, 0, z + 1.05); this.outside.y = this.world.groundAt(this.outside.x, this.outside.z);
+    // walls stop the player (the low table too); the passage is open at its end
+    const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top);
+    wall(0, -S - 0.07, S + T, 0.07); wall(0, S + 0.07, S + T, 0.07); wall(-S - 0.07, 0, 0.07, S + T);
+    wall(S + 0.07, (-S - T + 0.6) / 2, 0.07, (S + T + 0.6) / 2); wall(S + 0.07, (1.5 + S + T) / 2, 0.07, (S + T - 1.5) / 2);
+    wall(S + PASS / 2, 0.6 - 0.07, PASS / 2 + 0.1, 0.07); wall(S + PASS / 2, 1.5 + 0.07, PASS / 2 + 0.1, 0.07);
+    wall(0.2, 0.55, 0.5, 0.35, y + 0.32);
+    this.path(stone);
+    for (const [m, list] of parts) { const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); list.forEach((b) => b.dispose()); }
+  }
+
+  private floor(cx: number, cz: number, hx: number, hz: number, y: number): void { this.world.addFloor(this.at.x + cx, this.at.z + cz, hx, hz, 0, y); }
+
+  /** a line of flat stones from the foot of the steps to the main path, each standing on the ground */
+  private path(mat: THREE.Material): void {
+    const w = this.world, from = new THREE.Vector2(this.outside.x, this.outside.z), n0 = w.path.nearest(from.x, from.y), to = new THREE.Vector2(n0.px, n0.pz), stones: THREE.Matrix4[] = [];
+    const dist = from.distanceTo(to), dir = to.clone().sub(from).normalize(), side = new THREE.Vector2(-dir.y, dir.x);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (let d = 0.2, i = 0; d < dist; d += 0.8, i++) {
+      const sway = Math.sin(d * 0.35) * Math.min(1.2, d * 0.2), p = from.clone().addScaledVector(dir, d).addScaledVector(side, sway), nn = w.path.nearest(p.x, p.y);
+      if (nn.d < nn.hw + 0.3) break;                                                          // reached the path
+      const s = 0.9 + 0.3 * ((i * 7) % 5) / 4; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7); sc.set(s, 1, s * (0.85 + 0.1 * ((i * 3) % 4)));
+      m.compose(new THREE.Vector3(p.x, w.terrainAt(p.x, p.y) + 0.03, p.y), q, sc); stones.push(m.clone());
+    }
+    if (!stones.length) return;
+    const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.38, 0.1, 9), mat, stones.length); stones.forEach((s, i) => mesh.setMatrixAt(i, s)); mesh.instanceMatrix.needsUpdate = true; mesh.receiveShadow = true;
+    this.group.add(mesh);
+  }
+
+  /** a clearing near the start that is empty in every era; falls back to the ending's valley spot */
+  private findSite(): { x: number; y: number; z: number } {
+    const w = this.world, start = w.landmarks[0], free = (x: number, z: number): boolean => {
+      for (let e = 0; e < 4; e++) {
+        this.world.colliders.setEra(e);
+        for (let ix = EXTENT.x0; ix <= EXTENT.x1; ix += 1.2) for (let iz = EXTENT.z0; iz <= EXTENT.z1; iz += 1.2) if (w.colliders.hit(x + ix, z + iz, 0.7)) { this.world.colliders.setEra(0); return false; }
+      }
+      this.world.colliders.setEra(0); return true;
+    };
+    for (let r = 12; r <= 70; r += 3) for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2 + r, x = start.x + Math.cos(a) * r, z = start.z + Math.sin(a) * r, nn = w.path.nearest(x, z);
+      if (nn.d < 7 || nn.d > 30) continue;
+      if (x + EXTENT.x0 < -330 || x + EXTENT.x1 > 140 || z + EXTENT.z0 < -750 || z + EXTENT.z1 > 80) continue;
+      let lo = Infinity, hi = -Infinity;
+      for (let ix = EXTENT.x0; ix <= EXTENT.x1; ix += 1) for (let iz = EXTENT.z0; iz <= EXTENT.z1; iz += 1) { const h = w.terrainAt(x + ix, z + iz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (hi - lo > 0.9) continue;
+      if (!free(x, z)) continue;
+      return { x, y: hi + 0.12, z };
+    }
+    return { x: 20, y: w.groundAt(20, 60) + 0.12, z: 60 };
+  }
+
+  update(dt: number): void { this.t += dt; this.room.update(this.t); }
+}

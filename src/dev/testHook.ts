@@ -28,6 +28,7 @@ export interface TestContext {
   world: World; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controller: Controller; era: EraTransitionManager; wildlife: Wildlife; koi: KoiSchool; garden: Garden;
   audio: AudioEngine; weather: Weather; rig: LightingRig; settings: SettingsPanel; sun: THREE.DirectionalLight; finish: FinishPass; renderer: THREE.WebGLRenderer; hud: HUD;
   journey: Journey | null;
+  house: { at: THREE.Vector3; outside: THREE.Vector3 } | null;
   water: Garden['water']; ssr: ReturnType<typeof makeWaterSSR>; adaptive: AdaptiveQuality;
   onSetting: (s: SettingsState, k: keyof SettingsState) => void; applyShadowPreset: (n: ShadowPreset) => void; setAO: (on: boolean) => void;
   live: () => { tierName: TierName; tierWhy: string; shadowRenders: number; shadowFrames: number }; resetReflection: () => void;
@@ -83,6 +84,8 @@ export interface TestHook {
   gates: () => { drawn: number; expected: number[] };
   /** current stage, its clues, machine parts and progress */
   story: () => ReturnType<Journey['probe']> | null;
+  /** the house of ?world (middle of its floor, and the foot of its steps), or null */
+  house: () => { at: number[]; outside: number[] } | null;
   stands: () => ReturnType<Journey['stands']>;
   /** the stages in the order they are played, and which machine parts to use in turn to solve each one */
   plan: () => { id: string; era: number; clues: string[]; machine: string; solution: number[] }[];
@@ -110,7 +113,7 @@ function solution({ puzzle: p }: StagePack['machine']): number[] {
 }
 
 export function installTestHook(ctx: TestContext): void {
-  const { world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive, journey, onSetting, applyShadowPreset, setAO, live, resetReflection } = ctx;
+  const { world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive, journey, house, onSetting, applyShadowPreset, setAO, live, resetReflection } = ctx;
   const teleport = (t: string | number): void => { const l = typeof t === 'number' ? world.landmarks[t - 1] : world.landmarks.find((x) => x.id === t); if (l) controller.place(l.x, l.z, l.yaw); };
   const eraIdx = (e: 'modern' | 'edo' | 'meiji' | 'future' | number): EraId => (typeof e === 'number' ? e : ({ modern: 0, edo: 1, meiji: 2, future: 3 } as const)[e]) as EraId;
   window.__DEBUG_CAMERA__ = {
@@ -192,6 +195,7 @@ export function installTestHook(ctx: TestContext): void {
     travel: (dir) => era.travelTo(((era.era + dir + 4) % 4) as EraId, camera.position),
     travelTo: (e) => era.travelTo(eraIdx(e), camera.position),
     story: () => journey?.probe() ?? null,
+    house: () => (house ? { at: house.at.toArray(), outside: house.outside.toArray() } : null),
     stands: () => journey?.stands() ?? [],
     plan: () => (JOURNEY?.stages ?? []).map((s) => ({ id: s.id, era: eraSlot(s.era), clues: s.clues.map((c) => c.id), machine: s.machine.id, solution: solution(s.machine) })),
     reach: (e) => {
