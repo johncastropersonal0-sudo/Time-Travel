@@ -327,6 +327,7 @@ async function main(): Promise<void> {
   if (DEVTOOLS && devSecret) {
     (await import('./dev/DevPanel')).installDevPanel(devSecret, {
       world, era, controller, camera, scene, journey, rig, hud, weather: () => weather.id, setWeather: (id) => { setWeather(id); settings.setWeather(id); },
+      toHouse: () => { if (!house) { house = new WorldHouse(world); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); } controller.place(house.outside.x, house.outside.z, Math.PI / 2); },
       tier: () => tierName, setQuality: (q) => { settings.sync({ quality: q }); onSetting(settings.state, 'quality'); },
     });
   }

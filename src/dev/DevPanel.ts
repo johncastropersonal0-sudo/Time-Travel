@@ -21,6 +21,8 @@ import type { World } from '../world/World';
 export interface DevContext {
   world: World; era: EraTransitionManager; controller: Controller; camera: THREE.PerspectiveCamera; scene: THREE.Scene; journey: Journey | null; rig: LightingRig; hud: HUD;
   weather: () => WeatherId; setWeather: (id: WeatherId) => void; tier: () => string; setQuality: (q: 'low' | 'medium' | 'high' | 'auto') => void;
+  /** puts the player at the door of the playable house (made on first use outside ?world) */
+  toHouse: () => void;
 }
 const OPENED = 'fushimi.dev';          // this browser tab only: survives a reload, gone when the tab is closed
 
@@ -52,7 +54,7 @@ async function matchesOne(typed: string, secret: string): Promise<boolean> {
   return Array.from(bits, (b) => b.toString(16).padStart(2, '0')).join('') === want;
 }
 export function installDevPanel(passcode: string, ctx: DevContext): void {
-  const { world, era, controller, camera, journey, rig, setWeather } = ctx;
+  const { world, era, controller, camera, journey, rig, setWeather, toHouse } = ctx;
   const high = new HighView(ctx.scene, camera, controller, world), keep = (): void => { high.update(sessionStorage.getItem(OPENED) === '1'); requestAnimationFrame(keep); }; keep();
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
@@ -94,6 +96,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     for (const k of [1, 3, 8, 10, 50, 100, 500, 1000, 5000, 10000]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     const deck = buildSkyDeck(world, controller), sky = row('Secret');
+    button(sky, 'the house', toHouse).title = 'the little house of the ending, with its path to the door';
     button(sky, 'sky deck', () => { deck.go(); }).title = 'a place high above the mountain that only exists for you'; button(sky, 'back down', () => { if (!deck.leave()) journey?.speech.say([{ mood: 'calm', en: 'The deck is locked, boss. Find the lock beside the middle, press E and answer its question. (R also takes you back.)', ja: '' }]); });
     el('h3', 'Weather'); const w = el('select'); w.setAttribute('aria-label', 'Weather');
     for (const id of WEATHER_ORDER) { const o = el('option', WEATHER[id].en, w); o.value = id; }
