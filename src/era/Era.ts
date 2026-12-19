@@ -34,6 +34,8 @@ export class LightingRig {
   reapply(): void { this.apply(...this.last); }
   /** developer panel only: the fog switched off */
   noFog = false;
+  /** dev only: no sunlight, no sun in the sky, no sun shafts */
+  noSun = false;
   /** 0..1: the air is cleared for a view of the far mountain (the ending's morning window) */
   clear = 0;
   /** 0 outside .. 1 inside a hall (smoothed by main.ts) and how ruined the hall is; dims sun/sky/env and lifts exposure so interiors read as lamp-lit rooms */
@@ -53,7 +55,7 @@ export class LightingRig {
     const A = packAt(a).atmosphere, B = packAt(b).atmosphere, L = THREE.MathUtils.lerp;
     const W = this.weather;
     this.col(this.sun.color, A.sunColor, B.sunColor, t); this.sun.color.lerp(W.sunTint, W.sunTintK);
-    this.sun.intensity = L(A.sunIntensity, B.sunIntensity, t) * W.sunMul * (1 - this.inside * (0.86 - 0.5 * this.ruin));
+    this.sun.intensity = this.noSun ? 0 : L(A.sunIntensity, B.sunIntensity, t) * W.sunMul * (1 - this.inside * (0.86 - 0.5 * this.ruin));
     const elev = L(A.sunElevation, B.sunElevation, t);
     this.sunElev = THREE.MathUtils.clamp(elev + W.elevAdd, 4, 80);
     this.skyElev = THREE.MathUtils.clamp(elev + W.skyElevAdd, -8, 80);

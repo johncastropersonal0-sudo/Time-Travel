@@ -441,7 +441,7 @@ async function main(): Promise<void> {
     sunNdc.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
     const fwd = camera.getWorldDirection(sunFwd).dot(sunDir);
     finish.sun.uv.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
-    finish.sun.visible = THREE.MathUtils.smoothstep(fwd, -0.15, 0.45);
+    finish.sun.visible = rig.noSun ? 0 : THREE.MathUtils.smoothstep(fwd, -0.15, 0.45); su.showSunDisc.value = rig.noSun ? 0 : 1;
     finish.sun.strength = 0.24 + 0.5 * weather.mod.rayAdd;
     skyDusk.value = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.12, 0.35);   // indigo dusk floor so the dome never goes black
     skyOvercast.value = weather.mod.cloud; su.cloudCoverage.value = 0.4 + 0.6 * weather.mod.cloud; su.cloudDensity.value = 0.4 + 0.45 * weather.mod.cloud; su.mieDirectionalG.value = 0.8 - 0.45 * weather.mod.cloud;

@@ -151,6 +151,7 @@ Now: ${ERA_DATA[era.era].name.en}, ${this.place}, x ${p.x.toFixed(0)} z ${p.z.to
     if (has(/\bwhere am i\b|\bposition\b/)) { const p = controller.pos; return tell(`${this.place}. x ${p.x.toFixed(1)}, z ${p.z.toFixed(1)}, height ${p.y.toFixed(1)}.`); }
     // ---- picture
     if (has(/\bquality\b|\bgraphics\b|^(low|medium|high)$/)) { const q = /\b(low|medium|high|auto)/.exec(s)?.[1]; if (!q) return tell(`It is on ${this.c.tier()}. Low, medium, high or auto?`); this.c.setQuality(q as 'low'); return ok(`Quality is on ${this.c.tier()} now.`); }
+    if (has(/\bsun\b/) && has(/\b(no|remove|hide|off|without|delete|back|return|restore|show)\b/)) { rig.noSun = !has(/\b(back|return|restore|show)\b/); rig.reapply(); return ok(rig.noSun ? 'The sun is gone.' : 'The sun is back.'); }
     if (has(/\bfog\b/)) { rig.noFog = has(/\b(no|remove|hide|off|without|delete|clear)\b/); rig.reapply(); return ok(rig.noFog ? 'The fog is gone.' : 'The fog is back.'); }
     if (has(/\b(text|ui|hud)\b/)) { const off = has(/\b(no|remove|hide|off|without)\b/); document.body.classList.toggle('bare', off); return ok(off ? 'All text is hidden. I can still talk to you here.' : 'The text is back.'); }
     const mood = MOODS.find((m) => new RegExp(`\\b${m}\\b`).test(s)); if (mood) { journey?.guardian.feel(mood); return { mood, en: mood === 'happy' ? 'Happy as always, boss!' : `This is ${mood}. Type "be happy" when you have seen enough.` }; }

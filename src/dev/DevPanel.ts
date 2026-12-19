@@ -95,6 +95,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     w.addEventListener('change', () => { setWeather(w.value as WeatherId); w.blur(); });
     const show = row('Picture');
     lit(button(show, 'hide all text', () => { document.body.classList.toggle('bare'); sync(); }), () => document.body.classList.contains('bare'));
+    lit(button(show, 'remove sun', () => { rig.noSun = !rig.noSun; rig.reapply(); sync(); }), () => rig.noSun);
     lit(button(show, 'remove fog', () => { rig.noFog = !rig.noFog; rig.reapply(); sync(); }), () => rig.noFog);
     el('h3', 'Position'); const at = el('div'); at.className = 'm';
     clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}`; guide.watch(0.25); }, 250);

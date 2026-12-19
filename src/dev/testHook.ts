@@ -44,6 +44,7 @@ export interface TestHook {
 /** what stands on the hills around the mountain, and each building plot as [x, z, width, depth, yaw, floor height] */
   country: () => { stats: Record<string, unknown>; plots: number[][] };
   noFog: (on: boolean) => void;
+  noSun: (on: boolean) => void;
   gateVariants: () => number;
   foxes: () => { x: number; y: number; z: number; yaw: number }[];
   pinFlies: (x: number, y: number, z: number, on?: boolean) => void;
@@ -121,6 +122,7 @@ export function installTestHook(ctx: TestContext): void {
     gateCounts: () => ({ ...world.ruins.counts }),
     country: () => ({ stats: { ...world.country.stats, designs: [...world.country.stats.designs] }, plots: world.country.footprints }),
     noFog: (on) => { rig.noFog = on; },
+    noSun: (on) => { rig.noSun = on; rig.reapply(); },
     gateVariants: () => VARIANTS.length,
     foxes: () => world.kitsune.map((k) => ({ ...k })),
     flyProbe: () => wildlife.probe(),
