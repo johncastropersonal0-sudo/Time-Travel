@@ -30,20 +30,21 @@ for (const f of walk(OUT).filter((p) => TEXT.test(p))) {
 if (!URL_) console.warn('WARNING: no --url given, so canonical, og:image and the sitemap keep the placeholder %SITE_URL%. Social cards will not work until it is set.');
 
 // 2. the game, in /play/ (relative base: every asset path must be built from import.meta.env.BASE_URL)
+// The owner's panel (Ctrl+Shift+D) and the ?test hook are in /play/ itself when claude-kit/dev-edition.hash exists: the panel opens only with a passcode, and the
+// build carries only salted hashes of it (never the passcode). --no-dev builds the plain game without them.
+const HASH = 'claude-kit/dev-edition.hash', DEV = join(OUT, 'dev'), WITH_DEV = !process.argv.includes('--no-dev') && existsSync(HASH);
+let hash = '';
+if (WITH_DEV) {
+  const lines = readFileSync(HASH, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean); hash = lines.join(',');
+  if (!lines.length || !lines.every((l) => /^pbkdf2:\d+:[0-9a-f]+:[0-9a-f]{64}$/.test(l))) { console.error(`${HASH} is not a list of pbkdf2 hashes: run  node claude-kit/scripts/make-dev-hash.mjs`); process.exit(1); }
+}
 if (!process.argv.includes('--no-game')) {
   execFileSync('npx', ['tsc', '--noEmit'], { stdio: 'inherit' });
-  execFileSync('npx', ['vite', 'build', '--base=./', `--outDir=${join(OUT, 'play')}`, '--emptyOutDir'], { stdio: 'inherit' });
+  execFileSync('npx', ['vite', 'build', '--base=./', `--outDir=${join(OUT, 'play')}`, '--emptyOutDir'], { stdio: 'inherit', env: WITH_DEV ? { ...process.env, VITE_DEV_EDITION: '1', DEV_PASSHASH: hash, VITE_DEV_PASSCODE: '' } : process.env });
 }
 
-// 2b. the hidden developer edition, in /dev/: the same game plus the owner's panel (Ctrl+Shift+D) and the ?test hook. It carries only a salted hash of the
-// passcode (claude-kit/dev-edition.hash, made by make-dev-hash.mjs), is not linked from the page and tells search engines to stay away. No hash file: no /dev/.
-const HASH = 'claude-kit/dev-edition.hash', DEV = join(OUT, 'dev');
-if (!process.argv.includes('--no-game') && !process.argv.includes('--no-dev') && existsSync(HASH)) {
-  const hash = readFileSync(HASH, 'utf8').trim();
-  if (!/^pbkdf2:\d+:[0-9a-f]+:[0-9a-f]{64}$/.test(hash)) { console.error(`${HASH} is not a pbkdf2 hash: run  node claude-kit/scripts/make-dev-hash.mjs`); process.exit(1); }
-  execFileSync('npx', ['vite', 'build', '--base=./', `--outDir=${DEV}`, '--emptyOutDir'], { stdio: 'inherit', env: { ...process.env, VITE_DEV_EDITION: '1', DEV_PASSHASH: hash, VITE_DEV_PASSCODE: '' } });
-  const f = join(DEV, 'index.html'); writeFileSync(f, readFileSync(f, 'utf8').replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">'));
-} else console.log('no /dev/ edition (no claude-kit/dev-edition.hash, or --no-dev)');
+// 2b. /dev/ stays as a link that leads to /play/ (the old address keeps working)
+if (WITH_DEV && !process.argv.includes('--no-game')) { mkdirSync(DEV, { recursive: true }); writeFileSync(join(DEV, 'index.html'), '<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Fushimi Inari</title><meta http-equiv="refresh" content="0;url=../play/"><a href="../play/">Continue to the game</a>'); }
 
 // 3. checks
 const page = readFileSync(join(OUT, 'index.html'), 'utf8');
@@ -54,21 +55,19 @@ if (!/DOCTYPE/i.test(page)) problems.push('index.html is not a full document');
 const og = readFileSync(join(OUT, 'img/og-image.jpg')); // JPEG: find the SOF marker for the size
 for (let i = 2; i < og.length - 9;) { if (og[i] !== 0xff) { i++; continue; } const mk = og[i + 1], len = og.readUInt16BE(i + 2); if (mk >= 0xc0 && mk <= 0xc3) { const h = og.readUInt16BE(i + 5), w = og.readUInt16BE(i + 7); if (w !== 1200 || h !== 630) problems.push(`og-image.jpg is ${w}x${h}, expected 1200x630`); break; } i += 2 + len; }
 if (existsSync(join(OUT, 'play'))) {
-  const bad = ['__DEBUG_CAMERA__', '__assistant', 'VITE_DEV_PASSCODE', 'ANTHROPIC_API_KEY', 'DevPanel'];
+  const bad = WITH_DEV ? ['ANTHROPIC_API_KEY', 'VITE_DEV_PASSCODE'] : ['__DEBUG_CAMERA__', '__assistant', 'VITE_DEV_PASSCODE', 'ANTHROPIC_API_KEY', 'DevPanel'];
   for (const f of walk(join(OUT, 'play')).filter((p) => /\.(js|html|css|json|map)$/.test(p))) { const s = readFileSync(f, 'utf8'); for (const b of bad) if (s.includes(b)) problems.push(`${f.replace(OUT, '')} contains "${b}"`); }
   for (const f of walk(OUT)) if (/(^|\/)\.env/.test(f)) problems.push(`${f.replace(OUT, '')} is an environment file`);
   let passcode = (existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : '').match(/^VITE_DEV_PASSCODE=(.*)$/m)?.[1]?.trim() ?? '';
   if (/^(".*"|'.*')$/.test(passcode)) passcode = passcode.slice(1, -1);
   // the passcode itself must be nowhere, /dev/ included (it holds only the hash); a 1-3 character passcode cannot be searched for meaningfully
   if (passcode.length > 3) for (const f of walk(OUT).filter((p) => /\.(js|html|css|json)$/.test(p))) if (readFileSync(f, 'utf8').includes(passcode)) problems.push(`${f.replace(OUT, '')} contains the developer passcode`);
-  if (existsSync(DEV)) {
-    for (const f of walk(DEV).filter((p) => /\.(js|html|css|json|map)$/.test(p))) { const t = readFileSync(f, 'utf8'); for (const b of ['ANTHROPIC_API_KEY']) if (t.includes(b)) problems.push(`${f.replace(OUT, '')} contains "${b}"`); }
-    if (!walk(DEV).some((f) => f.endsWith('.js') && readFileSync(f, 'utf8').includes('pbkdf2:'))) problems.push('dev/ has no hashed passcode, so its panel could not open');
-    if (page.includes('dev/')) problems.push('the launch page links to dev/; it must stay unlisted');
-  }
+  if (WITH_DEV && !process.argv.includes('--no-game') && !walk(join(OUT, 'play')).some((f) => f.endsWith('.js') && readFileSync(f, 'utf8').includes('pbkdf2:'))) problems.push('play/ has no hashed passcode, so its panel could not open');
+  if (page.includes('dev/')) problems.push('the launch page links to dev/; it must stay unlisted');
+
 }
 
 const mb = (d) => (walk(d).reduce((n, f) => n + statSync(f).size, 0) / 1048576).toFixed(1);
 console.log(`\nbuilt ${OUT}\n  page  ${mb(OUT) && (walk(OUT).filter((f) => !f.includes('/play/') && !f.includes('/dev/')).reduce((n, f) => n + statSync(f).size, 0) / 1048576).toFixed(1)} MB   game ${existsSync(join(OUT, 'play')) ? mb(join(OUT, 'play')) : '-'} MB`);
 if (problems.length) { console.error(`\nFAILED with ${problems.length} problem(s):`); for (const p of problems) console.error('  - ' + p); process.exit(1); }
-console.log(`PASS: links resolve, social card is 1200x630, no developer code or passcode in the build${existsSync(DEV) ? ' (the hidden /dev/ edition holds only a passcode hash)' : ''}.`);
+console.log(`PASS: links resolve, social card is 1200x630, no API key or passcode in the build${WITH_DEV ? ' (the game holds the developer panel, but only passcode hashes)' : ''}.`);

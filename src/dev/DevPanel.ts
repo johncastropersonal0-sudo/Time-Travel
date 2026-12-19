@@ -37,9 +37,14 @@ body.dev #say.on{opacity:1}
 body.bare #hud,body.bare #stage,body.bare #year,body.bare #prompt,body.bare #loc,body.bare #cross,body.bare #card,body.bare #note{visibility:hidden}
 `;
 
-/** the typed passcode against the secret: the secret is the passcode itself (dev server) or `pbkdf2:<iterations>:<saltHex>:<hashHex>` (the /dev/ edition) */
+/** the typed passcode against the secret: the secret is the passcode itself (dev server) or one or more `pbkdf2:<iterations>:<saltHex>:<hashHex>` joined by commas (the /dev/ edition) */
 async function matches(typed: string, secret: string): Promise<boolean> {
   if (!secret.startsWith('pbkdf2:')) return typed === secret;
+  typed = typed.trim().toLowerCase();                                                // the passcodes are lowercase: "dev" + a registered name
+  for (const one of secret.split(',')) if (await matchesOne(typed, one)) return true;     // the /dev/ edition holds one hash per registered name
+  return false;
+}
+async function matchesOne(typed: string, secret: string): Promise<boolean> {
   const [, iterations, salt, want] = secret.split(':');
   const bytes = (h: string): Uint8Array<ArrayBuffer> => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(typed), 'PBKDF2', false, ['deriveBits']);
@@ -86,7 +91,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     }
     const move = row('Moving');
     lit(button(move, 'fly', () => { controller.fly = !controller.fly; sync(); }), () => controller.fly);
-    for (const k of [1, 3, 8, 10, 50, 100, 500, 1000, 5000]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
+    for (const k of [1, 3, 8, 10, 50, 100, 500, 1000, 5000, 10000]) lit(button(move, `${k}×`, () => { controller.boost = k; sync(); }), () => controller.boost === k);
     el('div', 'flying: Space up, C down').className = 'm';
     const deck = buildSkyDeck(world, controller), sky = row('Secret');
     button(sky, 'sky deck', () => { deck.go(); }).title = 'a place high above the mountain that only exists for you'; button(sky, 'back down', () => { if (!deck.leave()) journey?.speech.say([{ mood: 'calm', en: 'The deck is locked, boss. Find the lock beside the middle, press E and answer its question. (R also takes you back.)', ja: '' }]); });
