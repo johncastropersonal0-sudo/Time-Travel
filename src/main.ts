@@ -500,7 +500,7 @@ async function main(): Promise<void> {
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
     camera.getWorldDirection(viewDir);
     journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
-    house?.update(dt);
+    house?.update(dt); house?.point(camera, era.active);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     if (hud.tick(rawDt)) {                       // everything that builds text: four times a second

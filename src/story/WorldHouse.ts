@@ -18,6 +18,7 @@ export class WorldHouse {
   /** the middle of the room's floor, and the spot just outside the door (feet on the ground) */
   readonly at = new THREE.Vector3(); readonly outside = new THREE.Vector3();
   private room: Bedroom; private t = 0;
+  private beam!: THREE.Mesh; private tag!: HTMLDivElement;
 
   constructor(private world: World) {
     const site = this.findSite();
@@ -71,6 +72,7 @@ export class WorldHouse {
     wall(S + PASS / 2, 0.6 - 0.07, PASS / 2 + 0.1, 0.07); wall(S + PASS / 2, 1.5 + 0.07, PASS / 2 + 0.1, 0.07);
     wall(0.2, 0.55, 0.5, 0.35, y + 0.32);
     this.path(stone);
+    this.markers();
     for (const [m, list] of parts) { const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); list.forEach((b) => b.dispose()); }
   }
 
@@ -112,6 +114,30 @@ export class WorldHouse {
       return { x, y: hi + 0.12, z };
     }
     return { x: 20, y: w.groundAt(20, 60) + 0.12, z: 60 };
+  }
+
+  /** so the house is easy to find: a tall warm beam of light above it (cheap: one additive cone, no fog so it shows from far away) and a pointer on the screen */
+  private markers(): void {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.3, 140, 16, 1, true), mat); this.beam.position.set(this.at.x, this.at.y + 70, this.at.z); this.beam.frustumCulled = false; this.beam.renderOrder = 5;
+    this.group.add(this.beam);
+    const tag = document.createElement('div'); tag.setAttribute('aria-hidden', 'true');
+    tag.style.cssText = 'position:fixed;left:0;top:0;z-index:5;pointer-events:none;padding:6px 11px;border-radius:999px;background:rgba(20,16,12,.7);border:1px solid rgba(255,194,122,.7);color:#ffd9a6;font:600 13px system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 2px #000;display:none';
+    document.body.append(tag); this.tag = tag;
+  }
+  private v = new THREE.Vector3();
+  /** every frame: the beam breathes, and the pointer shows the way and the distance (hidden when the house is near and on screen, and while time travels) */
+  point(camera: THREE.Camera, hide = false): void {
+    (this.beam.material as THREE.MeshBasicMaterial).opacity = 0.17 + Math.sin(this.t * 1.6) * 0.05;
+    const dx = this.at.x - camera.position.x, dz = this.at.z - camera.position.z, d = Math.hypot(dx, dz);
+    this.v.set(this.at.x, this.at.y + 3, this.at.z).project(camera as THREE.PerspectiveCamera);
+    const front = this.v.z < 1, onScreen = front && Math.abs(this.v.x) < 0.92 && Math.abs(this.v.y) < 0.9;
+    if (hide || d < 14 || (onScreen && d < 40)) { this.tag.style.display = 'none'; return; }
+    let nx = front ? this.v.x : -this.v.x, ny = front ? this.v.y : -1;                                   // behind the player: pin it to the bottom edge, on the side it is on
+    const m = Math.max(Math.abs(nx) / 0.88, Math.abs(ny) / 0.8, 1); nx /= m; ny /= m;
+    const arrow = onScreen ? '▾' : nx > 0.6 ? '▶' : nx < -0.6 ? '◀' : '▲';
+    this.tag.textContent = `🏠 ${arrow} House ${Math.round(d)} m · B`; this.tag.style.display = 'block';
+    this.tag.style.transform = `translate(${((nx + 1) / 2) * innerWidth}px,${((1 - ny) / 2) * innerHeight}px) translate(-50%,-50%)`;
   }
 
   update(dt: number): void { this.t += dt; this.room.update(this.t); }
