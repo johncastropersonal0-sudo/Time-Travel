@@ -55,13 +55,14 @@ export class LightingRig {
     const A = packAt(a).atmosphere, B = packAt(b).atmosphere, L = THREE.MathUtils.lerp;
     const W = this.weather;
     this.col(this.sun.color, A.sunColor, B.sunColor, t); this.sun.color.lerp(W.sunTint, W.sunTintK);
-    this.sun.intensity = this.noSun ? 0 : L(A.sunIntensity, B.sunIntensity, t) * W.sunMul * (1 - this.inside * (0.86 - 0.5 * this.ruin));
+    const sunI = L(A.sunIntensity, B.sunIntensity, t) * W.sunMul * (1 - this.inside * (0.86 - 0.5 * this.ruin));
+    this.sun.intensity = this.noSun ? 0 : sunI;
     const elev = L(A.sunElevation, B.sunElevation, t);
     this.sunElev = THREE.MathUtils.clamp(elev + W.elevAdd, 4, 80);
-    this.skyElev = THREE.MathUtils.clamp(elev + W.skyElevAdd, -8, 80);
+    this.skyElev = this.noSun ? 70 : THREE.MathUtils.clamp(elev + W.skyElevAdd, -8, 80);   // no sun: the glare leaves the horizon, the sky stays bright
     this.col(this.hemi.color, A.hemiSky, B.hemiSky, t); this.col(this.hemi.groundColor, A.hemiGround, B.hemiGround, t);
     this.hemi.color.lerp(W.hemiTint, W.hemiTintK); this.hemi.groundColor.lerp(W.hemiTint, W.hemiTintK * 0.4);
-    this.hemi.intensity = L(A.hemiIntensity, B.hemiIntensity, t) * W.hemiMul * (1 - this.inside * (0.55 - 0.25 * this.ruin));
+    this.hemi.intensity = L(A.hemiIntensity, B.hemiIntensity, t) * W.hemiMul * (1 - this.inside * (0.55 - 0.25 * this.ruin)) + (this.noSun ? sunI * 0.5 : 0);   // the light the sun gave comes from the whole sky instead, so nothing goes dark
     const fog = this.scene.fog as THREE.FogExp2;
     this.col(fog.color, A.fogColor, B.fogColor, t); fog.color.lerp(W.fogTint, W.fogTintK);
     fog.density = this.noFog ? 0 : packFogDensity(L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside) * (1 - 0.7 * this.clear), L(A.heightFog, B.heightFog, t));
