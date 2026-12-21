@@ -516,3 +516,6 @@ Round minimap/compass (src/ui/Minimap.ts, key N, on by default in ?world): turns
 
 ## 22 Game upgrade step 7 (partial): journal
 Journal (src/ui/Journal.ts, key J): every guardian and mother line, once each, kept in this browser only (cap 300), English plus Japanese when labels are bilingual. Collects only existing pack text: no new story text was written. Not done: chapter select, memory replay, New Game+, speaker names, mood by weather, credits roll with carved name (the ending already has credits).
+
+## 23 Game upgrade step 8 (partial): accessibility
+Sound captions (settings, off by default): short bilingual line for bells, cue sounds, flare, distant clappers; aria-live polite. Reduce motion, high contrast and large text were added in step 1. Final checks run: tsc, test:packs (659), verify:journey, check-dev-edition, verify:visual --gpu (trees 1900 in all four eras) all pass. Not run: verify:start, verify:world, site build. Not done: colour-blind markers, photosensitivity limiter beyond reduced motion, screen-reader pass on all menus, rebindable keys.

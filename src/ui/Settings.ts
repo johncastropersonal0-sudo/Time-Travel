@@ -9,7 +9,7 @@ import type { TierName } from '../core/Quality';
  */
 export interface SettingsState {
   quality: TierName | 'auto'; dynRes: boolean; reflection: 'planar' | 'ssr' | 'env'; volume: number; muted: boolean; reducedMotion: boolean;
-  /** the most the render scale may be (0.5 to 1): the dynamic resolution only ever goes below it */ renderScale: number; ambience: number; effects: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean;
+  /** the most the render scale may be (0.5 to 1): the dynamic resolution only ever goes below it */ renderScale: number; ambience: number; effects: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean; captions: boolean;
 }
 export interface SettingsHooks {
   onChange: (s: SettingsState, key: keyof SettingsState) => void;
@@ -46,7 +46,7 @@ export class SettingsPanel {
 
   constructor(private hooks: SettingsHooks) {
     const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const def: SettingsState = { quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, muted: false, reducedMotion: prefersReduced, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false, highContrast: false, largeText: false };
+    const def: SettingsState = { quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, muted: false, reducedMotion: prefersReduced, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false, highContrast: false, largeText: false, captions: false };
     let saved: Partial<SettingsState> = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SettingsState>; } catch { /* ignore a corrupt value */ }
     this.state = { ...def, ...saved };
@@ -71,6 +71,7 @@ ${sel('s-fps', 'Frame limit · フレーム上限', [['off', 'None (display spee
 ${chk('s-inv', 'Invert vertical look', this.state.invertY)}
 ${chk('s-contrast', 'High contrast · ハイコントラスト', this.state.highContrast)}
 ${chk('s-large', 'Large text · 大きな文字', this.state.largeText)}
+${chk('s-cap', 'Sound captions · 音の字幕', this.state.captions, 'Shows a short caption for bells, clicks and other sound cues.')}
 <button id="s-restart" type="button">Restart the journey · 旅をはじめから</button> <button id="s-close" type="button">Close (Esc)</button></div>`;
     document.body.appendChild(this.root);
     this.weatherSel = this.root.querySelector('#s-weather') as HTMLSelectElement;
@@ -87,7 +88,7 @@ ${chk('s-large', 'Large text · 大きな文字', this.state.largeText)}
     bind('#s-motion', 'reducedMotion', (e) => e.checked);
     bind('#s-amb', 'ambience', (e) => Number(e.value)); bind('#s-fx', 'effects', (e) => Number(e.value));
     bind('#s-scale', 'renderScale', (e) => Number(e.value)); bind('#s-fps', 'fpsCap', (e) => e.value as SettingsState['fpsCap']); bind('#s-sens', 'mouseSens', (e) => Number(e.value));
-    bind('#s-inv', 'invertY', (e) => e.checked); bind('#s-contrast', 'highContrast', (e) => e.checked); bind('#s-large', 'largeText', (e) => e.checked);
+    bind('#s-cap', 'captions', (e) => e.checked); bind('#s-inv', 'invertY', (e) => e.checked); bind('#s-contrast', 'highContrast', (e) => e.checked); bind('#s-large', 'largeText', (e) => e.checked);
     this.weatherSel.addEventListener('change', () => this.hooks.onWeather(this.weatherSel.value as WeatherId));
     q('#s-restart').addEventListener('click', () => { this.hooks.onRestart(); this.close(); });
     q('#s-close').addEventListener('click', () => this.close());

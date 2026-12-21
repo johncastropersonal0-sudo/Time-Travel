@@ -376,6 +376,11 @@ async function main(): Promise<void> {
   const minimap = new Minimap(world, worldMode);
   const journal = new Journal(() => bilingual());
   if (journey) journey.speech.onHeard = (l) => journal.add(l);
+  {                                            // sound captions (settings): a short bilingual line at the bottom, announced politely to screen readers
+    const el = document.createElement('div'); el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); let hide = 0;
+    el.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:5;padding:5px 14px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:600 14px system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;max-width:80vw;text-align:center'; document.body.append(el);
+    audio.onCaption = (en, ja) => { if (!settings.state.captions) return; el.textContent = bilingual() ? `${en}  ${ja}` : en; el.style.opacity = '1'; clearTimeout(hide); hide = window.setTimeout(() => { el.style.opacity = '0'; }, 1800); };
+  }
   const gamepad = new GamepadInput(); controller.pad = gamepad; let zoom = 0, zoomKey = false, lastZoomT = 0;
   addEventListener('keydown', (e) => { if (e.code === 'KeyZ' && !e.metaKey && !e.ctrlKey) zoomKey = true; }); addEventListener('keyup', (e) => { if (e.code === 'KeyZ') zoomKey = false; }); addEventListener('blur', () => { zoomKey = false; });
   let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);

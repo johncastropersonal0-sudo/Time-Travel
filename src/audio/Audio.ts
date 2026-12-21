@@ -22,7 +22,14 @@ export interface AudioState {
 /** middle note of the guardian's voice, Hz */
 const VOICE: Record<Mood, number> = { calm: 392, happy: 523, worried: 440, sad: 262, angry: 220 };
 
+const CAP: Record<string, [string, string]> = {
+  bell: ['[a deep bell rings]', '[深い鐘が鳴る]'], read: ['[paper rustles]', '[紙の音]'], turn: ['[a wheel turns]', '[歯車が回る]'], ring: ['[a bell chimes]', '[鈴が鳴る]'], wrong: ['[a dull knock]', '[にぶい音]'],
+  place: ['[something clicks into place]', '[かちりとはまる]'], solved: ['[a bright chime]', '[澄んだ音]'], sealed: ['[a heavy thud]', '[重い音]'], flare: ['[the flame flares]', '[炎がゆらめく]'], clap: ['[distant wooden clappers]', '[遠くの拍子木]'], knock: ['[knocking]', '[ノックの音]'],
+};
 export class AudioEngine {
+  /** called with a short bilingual description of each sound cue (the captions setting shows it) */
+  onCaption: ((en: string, ja: string) => void) | null = null;
+  private cap(k: string): void { const c = CAP[k]; if (c) this.onCaption?.(c[0], c[1]); }
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noise!: AudioBuffer;
@@ -108,7 +115,7 @@ export class AudioEngine {
     set(this.humGain.gain, s.era === 3 ? 0.05 : 0); set(this.townGain.gain, s.era === 0 ? 0.05 * open : s.era === 2 ? 0.02 * open : 0);
     // distant hyoshigi: two dry wooden claps, now and then, not in heavy rain or deep night
     this.nextClap -= dt;
-    if (this.nextClap < 0) { this.nextClap = 28 + Math.random() * 35; if (s.rain < 0.5 && s.night < 0.8) { this.clap(0); this.clap(0.55 + Math.random() * 0.2); if (Math.random() < 0.5) this.clap(1.2); } }
+    if (this.nextClap < 0) { this.nextClap = 28 + Math.random() * 35; if (s.rain < 0.5 && s.night < 0.8) { this.cap('clap'); this.clap(0); this.clap(0.55 + Math.random() * 0.2); if (Math.random() < 0.5) this.clap(1.2); } }
     // drips when the world is wet
     if (s.wet > 0.3) { this.nextDrip -= dt; if (this.nextDrip < 0) { this.nextDrip = (0.25 + Math.random() * 1.4) / (0.4 + s.wet); this.drip(); } }
   }
@@ -165,7 +172,7 @@ export class AudioEngine {
 
   /** resonant temple bell with a high wind shimmer; played when an era change starts */
   bell(forward = true): void {
-    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.cap('bell');
     const t = ctx.currentTime + 0.02, f0 = forward ? 196 : 164;
     [[1, 0.2, 7], [2.0, 0.1, 5], [2.76, 0.07, 4.2], [5.4, 0.04, 2.6], [8.93, 0.02, 1.6]].forEach(([r, a, dcy]) => this.tone(t, f0 * r, a, dcy));
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -176,7 +183,7 @@ export class AudioEngine {
 
   /** the journey: a clue read, a drum turned, season bell `n` struck, a false note, a piece put back, a machine solved or still sealed */
   cue(kind: 'read' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'sealed', n = 0): void {
-    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.cap(kind);
     const t = ctx.currentTime + 0.01, bell = (at: number, f: number, v: number, d: number): void => { this.tone(at, f, v, d); this.tone(at, f * 2.76, v * 0.4, d * 0.6); this.tone(at, f * 5.4, v * 0.16, d * 0.35); };
     if (kind === 'read') { bell(t, 784, 0.07, 1.6); bell(t + 0.14, 1175, 0.05, 1.8); }
     else if (kind === 'turn') { this.burst(t, 1500, 5, 'bandpass', 0.22, 0.05); this.burst(t + 0.09, 700, 3, 'bandpass', 0.2, 0.07); this.tone(t + 0.09, 190, 0.06, 0.1); }
@@ -201,7 +208,7 @@ export class AudioEngine {
     this.tone(t, f, 0.028, 0.16); this.tone(t, f * 2, 0.007, 0.1); this.burst(t, f * 3, 1.2, 'bandpass', 0.016, 0.12);
   }
   /** it flares up: comes to speak, or appears */
-  flare(): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.burst(ctx.currentTime, 620, 0.7, 'lowpass', 0.14, 0.5); this.burst(ctx.currentTime + 0.05, 2400, 0.9, 'bandpass', 0.03, 0.35); }
+  flare(): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.cap('flare'); this.burst(ctx.currentTime, 620, 0.7, 'lowpass', 0.14, 0.5); this.burst(ctx.currentTime + 0.05, 2400, 0.9, 'bandpass', 0.03, 0.35); }
 
   dispose(): void {
     for (const s of this.sources) { try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
