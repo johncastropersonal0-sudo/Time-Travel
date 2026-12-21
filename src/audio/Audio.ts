@@ -15,7 +15,8 @@ export interface AudioState {
   /** 0..1 */ rain: number; wet: number;
   /** 0..1 how enclosed the listener is (inside a hall) */ indoors: number;
   /** 0..1 fraction of the climb (the forest gets windier higher up) */ altitude: number;
-  /** 0..1 night / twilight darkness (crickets-free: just quieter birds / hyoshigi) */ night: number;
+  /** 0..1 night / twilight darkness */ night: number;
+  /** the era: 0 modern, 1 Edo, 2 Meiji, 3 2126 (its own ambience, crossfaded) */ era: number;
 }
 
 /** middle note of the guardian's voice, Hz */
@@ -25,6 +26,8 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noise!: AudioBuffer;
+  private amb!: GainNode; private fx!: GainNode; private insectGain!: GainNode; private cricketGain!: GainNode; private humGain!: GainNode; private townGain!: GainNode;
+  private ambLevel = 1; private fxLevel = 1;
   private windGain!: GainNode; private windBand!: BiquadFilterNode; private rumbleGain!: GainNode;
   private waterGain!: GainNode; private rainGain!: GainNode; private rainLow!: GainNode;
   private nodes: AudioNode[] = [];
@@ -42,6 +45,7 @@ export class AudioEngine {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume; this.master.connect(ctx.destination); this.nodes.push(this.master);
+    this.amb = ctx.createGain(); this.amb.gain.value = this.ambLevel; this.amb.connect(this.master); this.fx = ctx.createGain(); this.fx.gain.value = this.fxLevel; this.fx.connect(this.master); this.nodes.push(this.amb, this.fx);
     // 3 s of white noise, shared by every noise-based layer
     const len = ctx.sampleRate * 3, buf = (this.noise = ctx.createBuffer(1, len, ctx.sampleRate)), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -50,21 +54,31 @@ export class AudioEngine {
     // wind in the canopy: band-passed noise whose level and centre drift slowly + a low rumble
     this.windBand = ctx.createBiquadFilter(); this.windBand.type = 'bandpass'; this.windBand.frequency.value = 520; this.windBand.Q.value = 0.55;
     this.windGain = ctx.createGain(); this.windGain.gain.value = 0;
-    loop().connect(this.windBand); this.windBand.connect(this.windGain); this.windGain.connect(this.master);
+    loop().connect(this.windBand); this.windBand.connect(this.windGain); this.windGain.connect(this.amb);
     lfo(0.11, 0.05, this.windGain.gain); lfo(0.07, 160, this.windBand.frequency);
     const rum = ctx.createBiquadFilter(); rum.type = 'lowpass'; rum.frequency.value = 170; this.rumbleGain = ctx.createGain(); this.rumbleGain.gain.value = 0;
-    loop().connect(rum); rum.connect(this.rumbleGain); this.rumbleGain.connect(this.master); this.nodes.push(rum);
+    loop().connect(rum); rum.connect(this.rumbleGain); this.rumbleGain.connect(this.amb); this.nodes.push(rum);
     // pond water: bright babbling band + slow amplitude wobble
     const wb = ctx.createBiquadFilter(); wb.type = 'bandpass'; wb.frequency.value = 1700; wb.Q.value = 0.8;
     const wh = ctx.createBiquadFilter(); wh.type = 'highpass'; wh.frequency.value = 700;
     this.waterGain = ctx.createGain(); this.waterGain.gain.value = 0;
-    loop().connect(wb); wb.connect(wh); wh.connect(this.waterGain); this.waterGain.connect(this.master); lfo(0.4, 0.02, this.waterGain.gain); lfo(1.9, 300, wb.frequency); this.nodes.push(wb, wh);
+    loop().connect(wb); wb.connect(wh); wh.connect(this.waterGain); this.waterGain.connect(this.amb); lfo(0.4, 0.02, this.waterGain.gain); lfo(1.9, 300, wb.frequency); this.nodes.push(wb, wh);
     // rain: broadband hiss + low patter
     const rh = ctx.createBiquadFilter(); rh.type = 'highpass'; rh.frequency.value = 1400; this.rainGain = ctx.createGain(); this.rainGain.gain.value = 0;
-    loop().connect(rh); rh.connect(this.rainGain); this.rainGain.connect(this.master);
+    loop().connect(rh); rh.connect(this.rainGain); this.rainGain.connect(this.amb);
     const rl = ctx.createBiquadFilter(); rl.type = 'bandpass'; rl.frequency.value = 380; rl.Q.value = 0.7; this.rainLow = ctx.createGain(); this.rainLow.gain.value = 0;
-    loop().connect(rl); rl.connect(this.rainLow); this.rainLow.connect(this.master); this.nodes.push(rh, rl, this.windGain, this.waterGain, this.rainGain, this.rainLow, this.rumbleGain, this.windBand);
+    loop().connect(rl); rl.connect(this.rainLow); this.rainLow.connect(this.amb); this.nodes.push(rh, rl, this.windGain, this.waterGain, this.rainGain, this.rainLow, this.rumbleGain, this.windBand);
+    // era ambience, all faded in and out by `update`: cicadas by day, crickets at dusk and night, a soft hum in 2126, a hush of distant town today
+    const ib = ctx.createBiquadFilter(); ib.type = 'bandpass'; ib.frequency.value = 4300; ib.Q.value = 9; const iam = ctx.createGain(); iam.gain.value = 0.5; this.insectGain = ctx.createGain(); this.insectGain.gain.value = 0;
+    loop().connect(ib); ib.connect(iam); iam.connect(this.insectGain); this.insectGain.connect(this.amb); lfo(0.23, 0.5, iam.gain); lfo(31, 0.25, iam.gain);
+    const cr = ctx.createOscillator(), crg = ctx.createGain(); cr.frequency.value = 4700; crg.gain.value = 0.5; this.cricketGain = ctx.createGain(); this.cricketGain.gain.value = 0; cr.connect(crg); crg.connect(this.cricketGain); this.cricketGain.connect(this.amb); cr.start(); this.sources.push(cr); lfo(13, 0.5, crg.gain); lfo(0.31, 0.3, crg.gain);
+    this.humGain = ctx.createGain(); this.humGain.gain.value = 0; this.humGain.connect(this.amb);
+    for (const f of [55, 82.6, 110.3]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = f < 60 ? 0.5 : 0.2; o.connect(g); g.connect(this.humGain); o.start(); this.sources.push(o); lfo(0.05 + f / 4000, 0.15, g.gain); }
+    const tl = ctx.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.value = 260; this.townGain = ctx.createGain(); this.townGain.gain.value = 0; loop().connect(tl); tl.connect(this.townGain); this.townGain.connect(this.amb); this.nodes.push(ib, iam, crg, tl, this.insectGain, this.cricketGain, this.humGain, this.townGain);
   }
+  /** the sliders: ambience (wind, water, rain, insects) and effects (steps, bells, voice) */
+  setAmbience(v: number): void { this.ambLevel = Math.max(0, Math.min(1.5, v)); if (this.ctx) this.amb.gain.setTargetAtTime(this.ambLevel, this.ctx.currentTime, 0.06); }
+  setEffects(v: number): void { this.fxLevel = Math.max(0, Math.min(1.5, v)); if (this.ctx) this.fx.gain.setTargetAtTime(this.fxLevel, this.ctx.currentTime, 0.06); }
 
   setMuted(m: boolean): void {
     this.muted = m;
@@ -89,6 +103,9 @@ export class AudioEngine {
     const near = Math.max(0, 1 - s.pondDist / 30);
     set(this.waterGain.gain, near * near * 0.22 * (1 - 0.5 * s.indoors));
     set(this.rainGain.gain, s.rain * 0.16 * (1 - 0.55 * s.indoors)); set(this.rainLow.gain, s.rain * 0.12 * (1 - 0.4 * s.indoors));
+    const day = 1 - s.night, dry = 1 - s.rain, edoMeiji = s.era === 1 ? 1 : s.era === 2 ? 0.7 : s.era === 0 ? 0.35 : 0;
+    set(this.insectGain.gain, 0.05 * day * dry * edoMeiji * open); set(this.cricketGain.gain, 0.03 * s.night * dry * (s.era === 3 ? 0 : 1) * open);
+    set(this.humGain.gain, s.era === 3 ? 0.05 : 0); set(this.townGain.gain, s.era === 0 ? 0.05 * open : s.era === 2 ? 0.02 * open : 0);
     // distant hyoshigi: two dry wooden claps, now and then, not in heavy rain or deep night
     this.nextClap -= dt;
     if (this.nextClap < 0) { this.nextClap = 28 + Math.random() * 35; if (s.rain < 0.5 && s.night < 0.8) { this.clap(0); this.clap(0.55 + Math.random() * 0.2); if (Math.random() < 0.5) this.clap(1.2); } }
@@ -108,11 +125,11 @@ export class AudioEngine {
   private burst(t0: number, freq: number, q: number, type: BiquadFilterType, peak: number, decay: number, pan = 0): void {
     const ctx = this.ctx!, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
     s.buffer = this.noise; f.type = type; f.frequency.value = freq; f.Q.value = q; p.pan.value = pan;
-    s.connect(f); f.connect(g); g.connect(p); p.connect(this.master); this.env(g, t0, peak, decay);
+    s.connect(f); f.connect(g); g.connect(p); p.connect(this.fx); this.env(g, t0, peak, decay);
     s.start(t0, Math.random() * 2); s.stop(t0 + decay + 0.05);
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); p.disconnect(); };
   }
-  private tone(t0: number, freq: number, peak: number, decay: number, dest: AudioNode = this.master): void {
+  private tone(t0: number, freq: number, peak: number, decay: number, dest: AudioNode = this.fx): void {
     const ctx = this.ctx!, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = freq; o.connect(g); g.connect(dest); this.env(g, t0, peak, decay);
     o.start(t0); o.stop(t0 + decay + 0.05); o.onended = () => { o.disconnect(); g.disconnect(); };
   }
@@ -143,7 +160,7 @@ export class AudioEngine {
   private drip(): void {
     const ctx = this.ctx!, t = ctx.currentTime, f = 900 + Math.random() * 1300;
     const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.05);
-    o.connect(g); g.connect(this.master); this.env(g, t, 0.025, 0.09); o.start(t); o.stop(t + 0.12); o.onended = () => { o.disconnect(); g.disconnect(); };
+    o.connect(g); g.connect(this.fx); this.env(g, t, 0.025, 0.09); o.start(t); o.stop(t + 0.12); o.onended = () => { o.disconnect(); g.disconnect(); };
   }
 
   /** resonant temple bell with a high wind shimmer; played when an era change starts */
@@ -154,7 +171,7 @@ export class AudioEngine {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(forward ? 3500 : 7500, t); f.frequency.exponentialRampToValueAtTime(forward ? 7500 : 3500, t + 4.5);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.8);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 5); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+    s.connect(f); f.connect(g); g.connect(this.fx); s.start(t, Math.random()); s.stop(t + 5); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
   /** the journey: a clue read, a drum turned, season bell `n` struck, a false note, a piece put back, a machine solved or still sealed */

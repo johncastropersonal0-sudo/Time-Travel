@@ -498,3 +498,6 @@ New pack field `overgrowth.gateVines` (0..1, default 1; future pack 0.3): the sh
 
 ## 16 Game upgrade step 1 (partial): settings
 Added to the settings panel (saved in the browser): render scale cap, frame limit 60/30 (battery saver; the quality controller follows the cap), mouse sensitivity, invert Y, high contrast, large text. Auto tier detection, dynamic resolution and tab pause already existed. Not done: sound sliders, rebindable keys, subtitles, idle cheap frame, low-tier half-res AO. Not measured in a browser.
+
+## 17 Game upgrade step 2 (partial): sound
+Era ambience in Audio.ts (cicadas by day in Edo/Meiji/Modern, crickets at night, 2126 hum, modern town hush), crossfaded as the era changes; ambience and effects volume sliders in settings. The bell on era change already existed. Not done: footstep surfaces wood/wet/grass, 3D positional sound, flute near shrine, chants, bell echo, house sounds, ducking, music, captions. Not heard by me; only checked that the page loads with no errors.

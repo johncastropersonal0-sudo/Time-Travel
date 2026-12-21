@@ -167,7 +167,7 @@ async function main(): Promise<void> {
   const audio = new AudioEngine();
   audio.muted = settings.state.muted; audio.volume = settings.state.volume;
   world.torii.fx.onKnock = (d, heavy) => audio.knock(d, heavy);
-  const audioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0 };   // reused every frame (no allocation)
+  const audioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0, era: 0 };   // reused every frame (no allocation)
   const kick = (): void => audio.start();                       // browsers only allow audio after a user gesture
   addEventListener('pointerdown', kick); addEventListener('keydown', kick);
   const toastEl = document.createElement('div');
@@ -321,6 +321,8 @@ async function main(): Promise<void> {
     else if (k === 'reflection') reflAuto = true;
     else if (k === 'volume') audio.setVolume(st.volume);
     else if (k === 'muted') audio.setMuted(st.muted);
+    else if (k === 'ambience') audio.setAmbience(st.ambience);
+    else if (k === 'effects') audio.setEffects(st.effects);
     else if (k === 'reducedMotion') applyMotion();
     else if (k === 'renderScale') applyRes();
     else if (k === 'fpsCap') { adaptive.refreshMs = st.fpsCap === 'off' ? displayMs : 1000 / Number(st.fpsCap); adaptive.reset(); }
@@ -362,6 +364,7 @@ async function main(): Promise<void> {
   const offset = sunDir.clone().multiplyScalar(120);
   const near: Nearest = { d: 0, s: 0, hw: 0, py: 0, px: 0, pz: 0 };                 // where along the path the player is (reused)
   const tierText = (): string => `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
+  audio.setAmbience(settings.state.ambience); audio.setEffects(settings.state.effects);
   controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY;
   let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);
   renderer.setAnimationLoop(() => {
@@ -448,7 +451,7 @@ async function main(): Promise<void> {
       const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw || world.trail.top(cp.x, cp.z) > -Infinity ? 'stone' : 'earth';
       audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), surf, weather.wet);
       audioState.wind = rig.wind; audioState.pondDist = pondD; audioState.rain = weather.rain; audioState.wet = weather.wet; audioState.indoors = inside; audioState.altitude = Math.min(1, Math.max(0, cp.y / 240)); audioState.night = night;
-      audio.update(dt, audioState);
+      audioState.era = era.era; audio.update(dt, audioState);
     }
     fx.update(dt, innerHeight);
     // sun -> view space (leaf translucency) and screen space (god rays)
