@@ -546,3 +546,6 @@ Added docs/ARCHITECTURE.md, docs/WRITE-AN-ERA.md, CONTRIBUTING.md, CHANGELOG.md,
 
 ## 32 Site upgrade step 8: submission pack
 claude-kit/SUBMISSION.md: pitch, 100 and 300 word descriptions, tech list, credits (unconfirmed models flagged), upload paths, form notes (from general knowledge, may be out of date) and the owner's by-hand list. Nothing submitted, no accounts.
+
+## 33 Trailer
+claude-kit/scripts/make-trailer.mjs: 30 s silent trailer (VP9 WebM, 5.6 MB) = four walks up Senbon Torii (Edo, Meiji, today, 2126) joined by the game's own time-travel frames, with era captions and a title card; recorded with MediaRecorder (no ffmpeg). Output claude-kit/site/media/trailer.webm + poster, on press.html. Looked at 2 frames (Meiji walk, title card). The WebM has no duration metadata (MediaRecorder), so seeking in some players is limited. No sound.
