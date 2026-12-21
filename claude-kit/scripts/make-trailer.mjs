@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * node claude-kit/scripts/make-trailer.mjs [--gpu] [--quality=high] : a 30-second silent trailer from the real game.
+ * node claude-kit/scripts/make-trailer.mjs [--gpu] [--quality=high] : a 30-second trailer with generated music from the real game.
  * Four slow walks up Senbon Torii (Edo, Meiji, today, 2126) joined by the game's own time-travel frames (claude-kit/site/img/seq), then a title card.
  * Frames are screenshots; the movie is assembled and recorded in a browser page (MediaRecorder, VP9 or VP8 WebM), so no ffmpeg is needed.
  * Writes claude-kit/site/media/trailer.webm and trailer-poster.jpg. Do not save source files while it runs (the dev server reloads the page).
@@ -13,7 +13,7 @@ import { arg, flag, openGame } from '../../scripts/browser.mjs';
 const OUT = resolve('claude-kit/site/media'); mkdirSync(OUT, { recursive: true });
 const WALK = 100, TRANS = 30, TITLE = 110, FPS = 20, DRIFT = 3.2, XF = 10;
 const TMP = process.env.TRAILER_TMP || '/private/tmp/claude-501/trailer-frames'; mkdirSync(TMP, { recursive: true });
-const REUSE = flag('reuse') && existsSync(`${TMP}/w3-099.jpg`);
+const REUSE = existsSync(`${TMP}/w3-099.jpg`) && flag("reuse");
 const { browser, page, hook: D, close } = REUSE ? { browser: null, page: null, hook: null, close: async () => {} } : await openGame({ quality: arg('quality', 'high'), gpu: flag('gpu'), size: '1440x810' });
 if (!REUSE) {
 const gradePage = await browser.newPage(); await gradePage.setContent('<canvas id="c"></canvas>');
@@ -46,7 +46,7 @@ await close();
 const srv = createServer((req, res) => { const u = decodeURIComponent(req.url.slice(1)); const f = u.startsWith('seq/') ? resolve('claude-kit/site/img', u) : u === 'hero.jpg' ? resolve('claude-kit/site/img/hero.jpg') : `${TMP}/${u}`; try { const b = readFileSync(f); res.setHeader('Access-Control-Allow-Origin', '*'); res.end(b); } catch { res.statusCode = 404; res.end(); } }).listen(0); const PORT = srv.address().port;
 
 // assemble and record in a clean page
-const b2 = await (await import('playwright')).chromium.launch(); const rp = await b2.newPage({ viewport: { width: 1280, height: 720 } }); rp.on('crash', () => console.log('recorder page crashed')); await rp.setContent('<canvas id="c" width="1280" height="720"></canvas>');
+const b2 = await (await import('playwright')).chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); const rp = await b2.newPage({ viewport: { width: 1280, height: 720 } }); rp.on('crash', () => console.log('recorder page crashed')); await rp.setContent('<canvas id="c" width="1280" height="720"></canvas>');
 const labels = [['江戸 · Edo', '1603 – 1867'], ['明治 · Meiji', '1868 – 1912'], ['現代 · Today', '2026'], ['未来 · 2126', 'reclaimed']];
 const res = await rp.evaluate(async ({ PORT, WALK, TRANS, TITLE, FPS, XF, labels }) => {
   const urls = [], plan = [];                                                    // plan item: { a: blob index, b?: blob index, t?: 0..1 mix, label?, fade?, title?: 0..1 }
@@ -75,8 +75,27 @@ const res = await rp.evaluate(async ({ PORT, WALK, TRANS, TITLE, FPS, XF, labels
     const endFade = n > plan.length - 10 ? (n - (plan.length - 10)) / 10 : 0; if (endFade > 0) { g.fillStyle = `rgba(7,11,29,${endFade})`; g.fillRect(0, 0, 1280, 720); }
     for (const k of [...cache.keys()]) if (k !== it.a && k !== it.b && !(k >= it.a - 0 && false)) { /* keep small */ }
   };
-  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-  const stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_400_000 }), chunks = []; rec.ondataavailable = (e) => chunks.push(e.data);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  const ac = new AudioContext(), dest = ac.createMediaStreamDestination(); await ac.resume();
+  const T0 = ac.currentTime + 0.15, DUR = plan.length / FPS, st = (f) => (f / FPS);                      // times in seconds from the start of the picture
+  const master = ac.createGain(); master.gain.setValueAtTime(0.0001, T0); master.gain.exponentialRampToValueAtTime(0.9, T0 + 2.5); master.gain.setValueAtTime(0.9, T0 + DUR - 3); master.gain.exponentialRampToValueAtTime(0.0001, T0 + DUR - 0.2);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; master.connect(lp);
+  const rev = ac.createConvolver(), ir = ac.createBuffer(2, ac.sampleRate * 2.6, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); } rev.buffer = ir;
+  const wet = ac.createGain(); wet.gain.value = 0.38; lp.connect(dest); lp.connect(rev); rev.connect(wet); wet.connect(dest);
+  const D = 146.83, HIRA = [0, 2, 3, 7, 8];                                   // D hirajoshi: D E F A Bb
+  const hz = (deg, oct) => D * Math.pow(2, (HIRA[((deg % 5) + 5) % 5] + 12 * (oct + Math.floor(deg / 5))) / 12);
+  const pluck = (t, f, v, len = 1.6) => { const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(); o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 2.003; fl.type = 'lowpass'; fl.frequency.setValueAtTime(f * 7, t); fl.frequency.exponentialRampToValueAtTime(f * 1.4, t + 0.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); const g2 = ac.createGain(); g2.gain.value = 0.25; o.connect(fl); o2.connect(g2); g2.connect(fl); fl.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t + len + 0.1); o2.stop(t + len + 0.1); };
+  const bellAt = (t, f, v) => { for (const [m, a, d] of [[1, 1, 5], [2.76, 0.5, 3.2], [5.4, 0.22, 2], [8.93, 0.1, 1.2]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * a, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.1); } };
+  const pad = (t, len, freqs, v) => { for (const f of freqs) for (const det of [-4, 4]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 900; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(3, len / 3)); g.gain.setValueAtTime(v, t + len - 2); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(fl); fl.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.1); } };
+  pad(T0, DUR, [D / 2, D * 0.75], 0.018); pad(T0 + st(0), DUR, [D * 1.5], 0.006);
+  const melody = [[0, 4, 0], [2, 3, 0], [4, 2, 1], [5, 4, 0], [7, 3, 1], [9, 2, 0], [10, 4, 1], [12, 3, 0], [14, 2, 1], [15, 0, 1], [17, 4, 0], [19, 3, 1], [21, 2, 1], [23, 1, 1], [25, 0, 1]];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 48; k++) { const t = 0.8 + k * 0.5 + rnd() * 0.12; if (t > DUR - 6) break; if (rnd() < 0.18) continue; const deg = [0, 2, 3, 4, 5, 7, 8][Math.floor(rnd() * 7)] - (t > 19.5 ? 0 : 2); pluck(T0 + t, hz(deg, 1), 0.07 + rnd() * 0.05); }
+  for (const [t, d, o] of melody) if (t < DUR - 6) pluck(T0 + t + 0.4, hz(d + (t > 19 ? 1 : 0), o), 0.12, 2.2);
+  for (const t of [5.2, 11.7, 18.2]) { bellAt(T0 + t, D * 4, 0.12); pluck(T0 + t + 0.15, hz(4, 2), 0.1, 2.5); }
+  for (let k = 0; k < 20; k++) pluck(T0 + 19.7 + k * 0.2, hz([0, 2, 3, 4, 3, 2, 4, 5][k % 8], 2), 0.035, 0.9);   // the 2126 shimmer
+  const title = 24.4; pad(T0 + title, DUR - title + 0.3, [D, D * 1.5, D * 2.38], 0.022); bellAt(T0 + title + 0.1, D * 2, 0.16); for (const [i, d] of [0, 2, 3, 4].entries()) pluck(T0 + title + 0.5 + i * 0.35, hz(d + 2, 1), 0.12, 3);
+  const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...dest.stream.getAudioTracks()]), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_400_000, audioBitsPerSecond: 128_000 }), chunks = []; rec.ondataavailable = (e) => chunks.push(e.data);
   await draw(plan[0], 0); rec.start(500); const t0 = performance.now(); let last = -1, poster = null;
   for (;;) {
     const n = Math.floor((performance.now() - t0) / (1000 / FPS)); if (n >= plan.length) break;

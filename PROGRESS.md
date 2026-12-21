@@ -549,3 +549,6 @@ claude-kit/SUBMISSION.md: pitch, 100 and 300 word descriptions, tech list, credi
 
 ## 33 Trailer
 claude-kit/scripts/make-trailer.mjs: 30 s silent trailer (VP9 WebM, 5.6 MB) = four walks up Senbon Torii (Edo, Meiji, today, 2126) joined by the game's own time-travel frames, with era captions and a title card; recorded with MediaRecorder (no ffmpeg). Output claude-kit/site/media/trailer.webm + poster, on press.html. Looked at 2 frames (Meiji walk, title card). The WebM has no duration metadata (MediaRecorder), so seeking in some players is limited. No sound.
+
+## 34 Trailer music
+The trailer now has music generated in code during recording (Web Audio into the MediaRecorder stream): D hirajoshi koto-like plucks, a soft pad, bells at each time travel, a shimmer in 2126, a closing chord and fade-out. Checked by decoding the file: 30.0 s of audio, RMS 0.03-0.06, fading at the end. Not listened to by me; taste is the owner's. Re-run with --reuse to re-record from saved frames.

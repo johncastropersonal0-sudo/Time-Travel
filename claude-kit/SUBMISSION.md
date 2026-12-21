@@ -31,7 +31,7 @@ See /credits.html. Confirmed: three.js (MIT), postprocessing (Zlib), n8ao (ISC),
 - Open Graph image 1200×630: `claude-kit/site/img/og-image.jpg`
 - Screenshots: `claude-kit/site/img/hero.jpg`, `slide-edo.jpg`, `slide-meiji.jpg`, `slide-modern.jpg`, `slide-future.jpg`, `guardian.jpg`, `lookout.jpg`
 - Everything in one file: `/press-kit.zip` on the live site
-- Trailer: `claude-kit/site/media/trailer.webm` (30 s, silent, 1280x720 WebM, 5.6 MB; poster `trailer-poster.jpg`). Some sites want MP4 or sound; convert and add music yourself if needed
+- Trailer: `claude-kit/site/media/trailer.webm` (30 s, with music generated in code, 1280x720 WebM, 5.9 MB; poster `trailer-poster.jpg`). Some sites want MP4; convert it if needed
 - Frame-rate proof and numbers: `/making-of.html`
 
 ## What each site's form usually needs
@@ -44,7 +44,7 @@ See /credits.html. Confirmed: three.js (MIT), postprocessing (Zlib), n8ao (ISC),
 ## What you must do by hand
 1. **Licences**: confirm the author and licence of the lantern, torii and koi models (or replace them), then add them to `claude-kit/site/credits.html`. Choose a licence for the project's own code and add a `LICENSE` file.
 2. **Accounts and payment** on each award site, and the actual submissions.
-3. **Trailer**: watch it; add music or convert to MP4 if a site needs it.
+3. **Trailer**: watch and listen to it; convert to MP4 if a site needs it.
 4. **Performance proof** on real devices: a phone, an older laptop and a 180 Hz desktop; replace the single-machine table in `making-of.html`.
 5. **Custom domain** (optional): buy it, point DNS at GitHub Pages, set it in the repository's Pages settings, rebuild with `--url=` of the new address.
 6. **Outside testers**: have 5 to 10 people play and fix the top three problems.
