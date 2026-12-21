@@ -531,3 +531,6 @@ css/typo.css: fluid type scale (clamp), red hanko stamps with kanji section nume
 
 ## 27 Site upgrade step 4 (partial): making-of
 making-of.html (bilingual, footer link, sitemap): data packs and validator (659 checks), 1900 trees per era (verify:visual --gpu), plain-SVG frame-time chart and table, download sizes. Measured with the new claude-kit/scripts/measure-making-of.mjs on an Apple A18 Pro, medium, 1920x1080, Senbon: avg frame 26.7/27.0/28.9/28.2 ms (Edo/Meiji/Modern/2126), render step 8.4-9.9 ms, 156 textures (~379 MB), 158 programs, geometries 2168-2232. The machine was under heavy load (load avg ~12), so this is a baseline, and 180 fps is NOT reached. Draw calls and triangles were not measured, so not claimed. Not done: live stats strip reading the real game, high/low tier timings, a clean idle-machine run.
+
+## 28 Site upgrade step 5 (partial): press kit
+press.html (pitch, fact sheet, six screenshots, footer link, sitemap) and press-kit.zip built by build-site.mjs with the system zip command (logo, screenshots, fact-sheet.txt; 2.2 MB). JSON-LD and the 404 already existed. Not done: the 30-second trailer (not captured; the page says so), per-era 1200x630 share cards with their own Open Graph tags, Web Share and copy-link buttons. The zip step warns instead of failing if zip is missing.

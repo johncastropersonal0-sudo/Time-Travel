@@ -29,6 +29,15 @@ for (const f of walk(OUT).filter((p) => TEXT.test(p))) {
 }
 if (!URL_) console.warn('WARNING: no --url given, so canonical, og:image and the sitemap keep the placeholder %SITE_URL%. Social cards will not work until it is set.');
 
+// 1b. the press kit zip (logo, screenshots, fact sheet): built from press.html's own list, so the page and the zip cannot drift apart
+{
+  const kit = join(OUT, 'press-kit'); mkdirSync(kit, { recursive: true });
+  for (const f of ['favicon.svg', 'img/hero.jpg', 'img/guardian.jpg', 'img/lookout.jpg', 'img/slide-edo.jpg', 'img/slide-meiji.jpg', 'img/slide-modern.jpg', 'img/slide-future.jpg', 'img/og-image.jpg']) cpSync(join(OUT, f), join(kit, f.split('/').pop()));
+  cpSync(join(SRC, 'press-fact-sheet.txt'), join(kit, 'fact-sheet.txt'));
+  try { execFileSync('zip', ['-qr', join(OUT, 'press-kit.zip'), '.'], { cwd: kit }); } catch { console.warn('WARNING: the zip command is missing, so press-kit.zip was not built.'); }
+  rmSync(kit, { recursive: true, force: true });
+}
+
 // 2. the game, in /play/ (relative base: every asset path must be built from import.meta.env.BASE_URL)
 // The owner's panel (Ctrl+Shift+D) and the ?test hook are in /play/ itself when claude-kit/dev-edition.hash exists: the panel opens only with a passcode, and the
 // build carries only salted hashes of it (never the passcode). --no-dev builds the plain game without them.

@@ -1,0 +1,15 @@
+Fushimi Inari · Time Travel (伏見稲荷・時の旅)
+A fan-made, fictional first-person walk up one mountain in four times, in the browser.
+
+Pitch: One mountain, four hundred years, and the name you lost. You wake on the stones of Fushimi Inari with no memory, and climb through the Edo period (1603-1867), the Meiji era (1868-1912), the Modern Day (2026) and an imagined, reclaimed 2126, following a small fire guardian.
+
+Facts
+- Platform: desktop browser with WebGL 2 (Chrome, Edge, Firefox, Safari). No install, no account, no tracking.
+- Languages: English and Japanese.
+- Built with: three.js, postprocessing, n8ao, TypeScript, Vite. Textures and sound are generated in code.
+- Story: five memories, five machines, one name. Also a free-walk mode with a little house.
+- 1900 trees in every era (checked automatically).
+- Performance: a baseline of about 27-29 ms per frame at medium quality (1920x1080, one busy Apple A18 Pro). 180 fps has NOT been reached yet; see the making-of page.
+
+Not affiliated: this is not made by, approved by or connected to Fushimi Inari Taisha or any real organisation.
+Licences: see credits.html. The lantern, torii and koi models are still to be confirmed.
