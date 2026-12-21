@@ -530,7 +530,7 @@ export class World {
         sc.set(scale, 1, 1);
         ps.set(p.x, top - STAIR_DEPTH / 2, p.z);
         mesh.setMatrixAt(k, m4.compose(ps, q, sc));
-        aW[k] = rng(); aM[k] = 0.45 + rng() * 0.55; aS[k] = scale; aT[k] = tilt;
+        aW[k] = rng(); aM[k] = 0.1 + rng() * 0.35; aS[k] = scale; aT[k] = tilt;
       }
       geo.setAttribute('aWeathering', new THREE.InstancedBufferAttribute(aW, 1));
       geo.setAttribute('aMossFactor', new THREE.InstancedBufferAttribute(aM, 1));
