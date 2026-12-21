@@ -7,7 +7,7 @@
   if (pre) { if (calm) pre.remove(); else if (document.readyState === 'complete') hide(); else addEventListener('load', hide, { once: true }); }
   const counters = document.querySelectorAll('[data-count]');
   const run = (el) => { const n = Number(el.dataset.count); if (calm) { el.textContent = String(n); return; } const s = performance.now(); const f = (t) => { const k = Math.min(1, (t - s) / 1400); el.textContent = String(Math.round(n * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
-  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } }); counters.forEach((c) => { c.textContent = '0'; io.observe(c); }); }
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } }); counters.forEach((c) => io.observe(c)); }
   if (calm || !matchMedia('(pointer: fine)').matches) return;
   const g = document.createElement('div'); g.id = 'glow'; g.setAttribute('aria-hidden', 'true'); document.body.append(g);
   let tx = 0, ty = 0, x = 0, y = 0, raf = 0;

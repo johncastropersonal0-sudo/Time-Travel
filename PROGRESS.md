@@ -525,3 +525,6 @@ New claude-kit/site/credits.html (bilingual, footer link, in sitemap): libraries
 
 ## 25 Site upgrade step 2 (partial): preloader and motion
 claude-kit/site/css/motion.css and js/motion.js: torii gate draws itself over a dark preloader (shown at least 1.1 s, hidden on load, a CSS fallback removes it after 3.5 s even if scripts fail), lantern-glow cursor and magnetic buttons (fine pointers only), count-up "1900 trees" line in the about section. All removed under reduced motion. Not done: scroll-driven WebGL hero, pinned slider, era-tinted palette, parallax, text reveal, smooth scrolling, gate wipe, footer fox, lantern-pull egg. The preloader may cost some Lighthouse LCP; not measured.
+
+## 26 Site upgrade step 3 (partial): typography and identity
+css/typo.css: fluid type scale (clamp), red hanko stamps with kanji section numerals (CSS counter-style japanese-informal), vertical 時の旅 accent in the hero (hidden on phones), brush-underline links, era colour tokens; new style.html (noindex) listing colours, era tokens, type and components. Counter now keeps the real number in the markup. Not done: self-hosted subsetted display and reading fonts (no font files in the project and nothing may be downloaded; system serif is used), ink-brush kanji headlines, new logo or full icon set (favicon.svg and apple-touch-icon.png exist).

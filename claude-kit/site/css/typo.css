@@ -1,0 +1,16 @@
+/* Step 3: type and identity. System fonts only (no web fonts, no outside requests); a fluid scale; kanji section numerals in red hanko stamps; brush underlines; era colour tokens. */
+:root{--edo:#d99a4e;--meiji:#9a7ab0;--modern:#6aa0c4;--future:#6fc29a;--stamp:#c3331a;--step--1:clamp(.82rem,.8rem + .1vw,.9rem);--step-0:clamp(1rem,.95rem + .25vw,1.18rem);--step-1:clamp(1.25rem,1.1rem + .7vw,1.65rem);--step-2:clamp(1.6rem,1.3rem + 1.4vw,2.5rem);--step-3:clamp(2rem,1.4rem + 2.8vw,3.6rem)}
+body{font-size:var(--step-0)}
+h2{font-size:var(--step-2);line-height:1.2;letter-spacing:.02em}
+html[data-lang=ja] h1,html[data-lang=ja] h2{font-feature-settings:"palt";letter-spacing:.06em}
+@counter-style kan{system:extends japanese-informal}
+main{counter-reset:sec}
+main section:not(.hero) h2{counter-increment:sec;display:flex;align-items:center;gap:.6em}
+main section:not(.hero) h2::before{content:counter(sec,kan);flex:none;display:grid;place-items:center;width:1.55em;height:1.55em;background:var(--stamp);color:#fff3e0;border-radius:.2em;font-size:.62em;font-weight:700;line-height:1;transform:rotate(-4deg);box-shadow:inset 0 0 0 .09em rgba(255,243,224,.35)}
+.vert{position:absolute;right:clamp(14px,4vw,56px);top:clamp(96px,18vh,200px);writing-mode:vertical-rl;font:600 clamp(1.4rem,1rem + 2vw,2.8rem)/1.4 var(--serif);letter-spacing:.4em;color:rgba(243,231,207,.55);z-index:2;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.hero{position:relative}
+@media (max-width:640px){.vert{display:none}}
+.doc a,.quiet a,.foot a{text-decoration:none;background:linear-gradient(var(--ember),var(--ember)) 0 100%/0 2px no-repeat;padding-bottom:2px;transition:background-size .35s ease}
+.doc a:hover,.quiet a:hover,.foot a:hover,.doc a:focus-visible,.foot a:focus-visible{background-size:100% 2px}
+.era-edo{--era:var(--edo)}.era-meiji{--era:var(--meiji)}.era-modern{--era:var(--modern)}.era-future{--era:var(--future)}
+@media (prefers-reduced-motion:reduce){.doc a,.quiet a,.foot a{transition:none}}
