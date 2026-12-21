@@ -513,3 +513,6 @@ Hidden foxes (src/world/Foxes.ts): 3 small white fox statues per era (12), E pic
 
 ## 21 Game upgrade step 6 (partial): minimap
 Round minimap/compass (src/ui/Minimap.ts, key N, on by default in ?world): turns with the player, path, landmarks, house (orange, pinned to the edge when far), N mark; redrawn 8x/s, free while hidden. Photo mode (K) came earlier. Not done: fast-travel stones, lantern trail, gate frame, more house life, era window view. Checked in one screenshot.
+
+## 22 Game upgrade step 7 (partial): journal
+Journal (src/ui/Journal.ts, key J): every guardian and mother line, once each, kept in this browser only (cap 300), English plus Japanese when labels are bilingual. Collects only existing pack text: no new story text was written. Not done: chapter select, memory replay, New Game+, speaker names, mood by weather, credits roll with carved name (the ending already has credits).

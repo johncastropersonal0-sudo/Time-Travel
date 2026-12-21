@@ -22,6 +22,7 @@ export class Speech {
   private queue: Say[] = []; private line: Say | null = null; private typed = 0; private hold = 0; private bi = true; private mouth = 0;
   /** the panel opens: the note at the same place has to go */
   onOpen: (() => void) | null = null;
+  /** every line as it is spoken (the journal keeps them) */ onHeard: ((l: Say) => void) | null = null;
   /** a new line begins, one more letter of the guardian that can be heard, and nothing is said any more */
   onLine: ((line: Say) => void) | null = null; onLetter: ((mood: Mood) => void) | null = null; onEnd: ((mood: Mood) => void) | null = null;
 
@@ -54,7 +55,7 @@ export class Speech {
     const q = this.queue.shift(); if (!q) { this.stop(); return; }
     const l = this.fill ? this.fill(q) : q;
     this.line = l; this.typed = 0; this.hold = 1.5 + l.en.length * 0.035;
-    this.box.style.setProperty('--m', l.you ? YOU : l.mom ? MOM : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l);
+    this.box.style.setProperty('--m', l.you ? YOU : l.mom ? MOM : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l); this.onHeard?.(l);
   }
   private words(): void {
     const you = this.line?.you, mom = this.line?.mom; this.who.textContent = this.bi ? (you ? 'You · わたし' : mom ? 'Mom · お母さん' : 'Fire guardian · 火の守り') : you ? 'You' : mom ? 'Mom' : 'Fire guardian'; this.key.textContent = this.bi ? 'H · next 次へ' : 'H · next';

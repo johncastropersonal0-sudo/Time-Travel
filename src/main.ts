@@ -40,6 +40,7 @@ import { Fireflies } from './world/Fireflies';
 import { GamepadInput } from './player/Gamepad';
 import { Foxes } from './world/Foxes';
 import { Minimap } from './ui/Minimap';
+import { Journal } from './ui/Journal';
 import { PhotoMode } from './ui/PhotoMode';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
@@ -373,6 +374,8 @@ async function main(): Promise<void> {
   const foxes = new Foxes(world, (m) => toast(m, 3), () => audio.cue('solved')); scene.add(foxes.group); foxes.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));
   interact.charm = foxes;
   const minimap = new Minimap(world, worldMode);
+  const journal = new Journal(() => bilingual());
+  if (journey) journey.speech.onHeard = (l) => journal.add(l);
   const gamepad = new GamepadInput(); controller.pad = gamepad; let zoom = 0, zoomKey = false, lastZoomT = 0;
   addEventListener('keydown', (e) => { if (e.code === 'KeyZ' && !e.metaKey && !e.ctrlKey) zoomKey = true; }); addEventListener('keyup', (e) => { if (e.code === 'KeyZ') zoomKey = false; }); addEventListener('blur', () => { zoomKey = false; });
   let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);
