@@ -22,15 +22,28 @@ export class Roadside {
     const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, yaw: number): THREE.BufferGeometry => { g.rotateY(yaw); g.translate(x, y, z); return g; };
     const MODERN = eraBits((p) => p.props.family === 'modern' && p.props.lamps === 'lit'), OLD = eraBits((p) => p.props.family === 'edo' || p.props.family === 'meiji');
 
-    // vending machines: a body and a bright front panel, two side by side at either side of the approach
-    const body: THREE.BufferGeometry[] = [], panel: THREE.BufferGeometry[] = [];
-    for (const [ds, lat] of [[9, -6.2], [9, 6.2], [11, 6.2]] as const) {
-      const { f, y, yaw } = at(seg.s0 + ds, lat), face = lat < 0 ? yaw - Math.PI / 2 : yaw + Math.PI / 2;
-      body.push(put(new THREE.BoxGeometry(0.9, 1.8, 0.75).translate(0, 0.9, 0), f.x, y, f.z, face));
-      const pn = new THREE.BoxGeometry(0.7, 1.3, 0.04).translate(0, 1.0, 0.4); panel.push(put(pn, f.x, y, f.z, face));
+    // vending machines: a coloured body and a lit front drawn on a small canvas (rows of drinks, a coin slot, buttons)
+    const face = ((): THREE.CanvasTexture => {
+      const c = document.createElement('canvas'); c.width = 96; c.height = 192; const g = c.getContext('2d')!;
+      g.fillStyle = '#e9f2ff'; g.fillRect(0, 0, 96, 192);
+      const cols = ['#d8402a', '#2a7fd8', '#3aa655', '#e8b020', '#8a4fc0', '#e8e8e8'];
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) { g.fillStyle = cols[(r * 3 + k) % cols.length]; g.fillRect(6 + k * 17, 10 + r * 30, 11, 22); g.fillStyle = '#ffffffaa'; g.fillRect(8 + k * 17, 12 + r * 30, 3, 18); }
+      g.fillStyle = '#1b2430'; g.fillRect(0, 136, 96, 56);
+      g.fillStyle = '#555'; g.fillRect(8, 142, 40, 8); g.fillStyle = '#ffd24a'; for (let k = 0; k < 5; k++) g.fillRect(8 + k * 8, 156, 6, 6);
+      g.fillStyle = '#0c1118'; g.fillRect(20, 170, 56, 16);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })();
+    this.mats.push({ dispose: () => face.dispose() } as THREE.Material);
+    const bodyR: THREE.BufferGeometry[] = [], bodyB: THREE.BufferGeometry[] = [], panel: THREE.BufferGeometry[] = [];
+    let vi = 0;
+    for (const [ds, lat] of [[9, -6.2], [11, -6.2], [9, 6.2], [11, 6.2]] as const) {
+      const { f, y, yaw } = at(seg.s0 + ds, lat), faceYaw = lat < 0 ? yaw - Math.PI / 2 : yaw + Math.PI / 2;
+      const b = put(new THREE.BoxGeometry(0.9, 1.8, 0.75).translate(0, 0.9, 0), f.x, y, f.z, faceYaw); (vi++ % 2 ? bodyB : bodyR).push(b);
+      panel.push(put(new THREE.PlaneGeometry(0.76, 1.5).translate(0, 1.0, 0.385), f.x, y, f.z, faceYaw));
     }
-    place(mergeGeometries(body)!, mat({ color: 0xc8c8cc, roughness: 0.4, metalness: 0.6 }), MODERN, 'vending-body');
-    place(mergeGeometries(panel)!, mat({ color: 0x223040, emissive: 0xcfe4ff, emissiveIntensity: 1.6, roughness: 0.3 }), MODERN, 'vending-glow');
+    place(mergeGeometries(bodyR)!, mat({ color: 0xc03028, roughness: 0.4, metalness: 0.4 }), MODERN, 'vending-body-red');
+    place(mergeGeometries(bodyB)!, mat({ color: 0x2a62b8, roughness: 0.4, metalness: 0.4 }), MODERN, 'vending-body-blue');
+    place(mergeGeometries(panel)!, mat({ color: 0xffffff, map: face, emissive: 0xffffff, emissiveMap: face, emissiveIntensity: 0.8, roughness: 0.3 }), MODERN, 'vending-glow');
 
     // paper lanterns on posts along both edges of the plaza: a post with a short arm, a ribbed paper cylinder with dark caps
     const pole: THREE.BufferGeometry[] = [], paper: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [];

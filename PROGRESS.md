@@ -603,3 +603,6 @@ reference/ now holds the 4 photos, 2 collages and 116 tiles (not committed, 39 M
 
 ## 50 Reference brief, step 2 (gate, foxes, lanterns vs photo 02)
 Found that my earlier fox pair stood at plaza+5, behind the entrance spawn point (plaza+8), so you never saw it. Moved it to plaza+23, either side of the big gate and 5.2 m off the axis, scale 1.5, with the lantern posts beside them as in photo 02. Replaced the string of balloon-like lanterns across the path with lantern posts (post, arm, ribbed paper cylinder with dark caps) along both plaza edges every 7 m. Screenshot ref-fox-gate.png. Checked: tsc, verify:visual --gpu 1900 trees, verify:journey. Honest: the foxes still face the arriving visitor sideways-on at this angle, the plinths are 2 steps not 3, and the orange paper boxes glow flat orange.
+
+## 51 Reference brief, step 3 (Modern props)
+Vending machines now have red and blue bodies and a lit front drawn on a 96x192 canvas (rows of drinks, coin slot, buttons), four of them beside the entrance plaza, Modern only. Seen in ref-modern-vending.png (looking back toward the start). Checked: tsc, verify:visual --gpu, verify:journey. Honest: the far tower in that shot is a plain brown column (the Modern tower of the valley), nothing like the city skyline in the Modern tile; the skyline is hidden by trees from inside the forest.
