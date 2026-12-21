@@ -540,3 +540,6 @@ Lighthouse 13 (local build of the landing page, Chrome for Testing, 127.0.0.1): 
 
 ## 30 Site upgrade step 6 (more): installable and offline
 manifest.webmanifest, icon-192.png and icon-512.png (rendered from favicon.svg), sw.js (pages network-first with cache fallback, everything else cache-first and filled as used, including play/), registered from motion.js. Tested on the built landing page: the worker registers and a reload with the network off still shows the page. Not tested: offline play of the game itself (needs one online visit first), the "update available" toast (not built; skipWaiting makes a new version take over on the next load). Not done: fast-3G test, Lighthouse on the game, screen-reader pass.
+
+## 31 Site upgrade step 7 (partial): open-source packaging
+Added docs/ARCHITECTURE.md, docs/WRITE-AN-ERA.md, CONTRIBUTING.md, CHANGELOG.md, PR template, bug template, .github/workflows/ci.yml (typecheck, test:packs, vite build; the dev-edition check is not in CI), scripts/licence-report.mjs (32 packages, none unknown), README links. NOT done: a LICENSE file for the project code (the owner must choose one), hero GIF, roadmap page, an example pack with its own test, CI cache beyond npm cache. CI not yet seen running on GitHub.

@@ -13,6 +13,9 @@ A new game starts with a cutscene (`src/story/Opening.ts`, words in the journey 
 ## The fire guardian
 A blue flame spirit that floats ahead to show the way and comes closer to speak (`src/story/Guardian.ts`, its words in `src/ui/Speech.ts` and the journey pack). It greets you, and gives hints when you press `H`, after a wrong answer, and by itself after 30 seconds without getting any further. Each thing to find or solve has three hints; the third one of a machine is the answer. Five moods, each easing into the next: calm (bright blue), happy (gold), worried (pale blue), sad (dark blue), angry (red).
 
+## More
+[Architecture](docs/ARCHITECTURE.md) · [Write your own era](docs/WRITE-AN-ERA.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · `node scripts/licence-report.mjs` lists the licence of every dependency. Credits and the models whose licences are still to be confirmed: the site's credits page.
+
 ## Run
 ```
 npm install
