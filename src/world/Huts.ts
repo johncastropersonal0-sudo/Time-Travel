@@ -186,6 +186,24 @@ const machiya: Design = (s) => {
   }
   return { w: w + 0.2, d: d + 0.6, h: h1 + h2 + rise };
 };
+/** Meiji merchant shopfront (the street in the benchmark picture): dark timber two storeys, shuttered shop below, balcony above, deep tiled eaves with paper lanterns hung from them */
+const shopfront: Design = (s) => {
+  const r = s.r, w = 5.4 + r() * 2.8, d = 7 + r() * 1.4, h1 = 3.0, h2 = 2.5, rise = 2.1, wd = pick(r, [0x5a4030, 0x4a3426, 0x66482f].map(hex)), pl = pick(r, PLASTER), ti = pick(r, TILE), cl = pick(r, CLOTH), dk = pick(r, DARK);
+  s.box(L.wood, wd, w, h1, d, 0, 0, 0); s.box(L.wood, shade(wd, 0.9), w, h2, d - 0.4, 0, h1, -0.2);
+  s.gable(L.tile, ti, w, d - 0.4, h1 + h2, rise, 0.8, 0.5, 0.24, 0.1, -0.2); s.gableEnds(L.plaster, pl, w, d - 0.4, h1 + h2, rise, -0.2);
+  if (!s.far) {
+    s.box(L.tile, shade(ti, 0.7), w + 0.9, 0.3, 0.4, 0, h1 + h2 + rise - 0.04, -0.2);
+    s.face(L.tile, ti, [0, 1, 0.5], [[-w / 2 - 0.3, h1 - 0.1, d / 2 + 1.1], [w / 2 + 0.3, h1 - 0.1, d / 2 + 1.1], [w / 2 + 0.3, h1 + 0.5, d / 2 - 0.2], [-w / 2 - 0.3, h1 + 0.5, d / 2 - 0.2]]);
+    s.face(L.wood, shade(dk, 0.6), [0, -1, 0], [[-w / 2 - 0.3, h1 - 0.22, d / 2 + 1.1], [w / 2 + 0.3, h1 - 0.22, d / 2 + 1.1], [w / 2 + 0.3, h1 + 0.2, d / 2 - 0.2], [-w / 2 - 0.3, h1 + 0.2, d / 2 - 0.2]]);
+    s.panel(L.lattice, WHITE, 0, d / 2 + 0.02, -w * 0.16, 0.3, w * 0.62, 2.3); s.panel(L.shoji, WHITE, 0, d / 2 + 0.03, w * 0.34, 0.1, 1.6, 2.2, 2, 1);
+    s.panel(L.plaster, cl, 0, d / 2 + 0.5, w * 0.34, 1.7, 1.7, 0.8); s.panel(L.shoji, WHITE, 0, d / 2 - 0.2, 0, h1 + 0.35, w * 0.8, 1.7, Math.round(w / 1.3), 1);
+    s.box(L.wood, dk, w + 0.3, 0.1, 0.9, 0, h1 + 0.02, d / 2 + 0.45, 0, true); for (const x of [-1, 1]) s.box(L.wood, dk, 0.1, 0.9, 0.08, x * (w / 2 + 0.1), h1 + 0.1, d / 2 + 0.8);
+    s.box(L.wood, dk, w + 0.3, 0.08, 0.08, 0, h1 + 1.0, d / 2 + 0.88);
+    for (let i = 0; i < 6; i++) s.box(L.wood, dk, 0.14, h1, 0.1, (i / 5 - 0.5) * (w - 0.14), 0, d / 2 + 0.02);
+    for (const x of [-w * 0.36, w * 0.0, w * 0.36]) { s.beam(L.wood, dk, [x, h1 - 0.1, d / 2 + 0.95], [x, h1 - 0.45, d / 2 + 0.95], 0.015); s.box(L.shoji, [1, 0.9, 0.7], 0.34, 0.5, 0.34, x, h1 - 0.98, d / 2 + 0.95); s.box(L.wood, dk, 0.4, 0.05, 0.4, x, h1 - 0.46, d / 2 + 0.95); }
+  }
+  return { w: w + 0.3, d: d + 1.2, h: h1 + h2 + rise };
+};
 /** roadside tea house: open front, bark roof with a small gable on top, red benches */
 const chaya: Design = (s) => {
   const r = s.r, w = 5.2 + r() * 1.6, d = 4.2 + r() * 0.6, h = 2.4, bark = pick(r, [0x7d6a55, 0x8f7a5c, 0x6c6456].map(hex)), dk = pick(r, DARK), pl = pick(r, PLASTER), cl = pick(r, CLOTH), rise = 2.2, ridge = w * 0.52;
@@ -303,7 +321,7 @@ const ruin: Design = (s) => {
   return { w: w + 0.6, d: d + 0.6, h: 2.6 };
 };
 
-export const DESIGNS = { minka: minka(L.thatch), tinMinka: minka(L.metal), gassho, kura, machiya, chaya, woodhut, takakura, western, brickhall, school, house, cube, flats, greenhouse, shop, ruin };
+export const DESIGNS = { minka: minka(L.thatch), tinMinka: minka(L.metal), gassho, kura, machiya, chaya, shopfront, woodhut, takakura, western, brickhall, school, house, cube, flats, greenhouse, shop, ruin };
 export type DesignName = keyof typeof DESIGNS;
 
 // ---------- things that stand about ----------

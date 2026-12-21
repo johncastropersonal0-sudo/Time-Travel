@@ -33,8 +33,8 @@ type TreeKind = 'maple' | 'ginkgo' | 'persimmon' | 'broad' | 'pine' | 'cherry';
 const AREA = { x0: -530, x1: 340, z0: -950, z1: 285 }, CELL = 112, ERAS = [0, 1, 2, 3], ALL = 15, RUINED = 3;
 /** which buildings stand on a plot, by size of the plot: [Modern, Edo, Meiji] */
 const PLOTS: Record<'big' | 'mid' | 'small' | 'store' | 'public', DesignName[][]> = {
-  big: [['house', 'cube', 'tinMinka', 'house', 'flats'], ['minka', 'gassho', 'minka', 'machiya'], ['minka', 'western', 'tinMinka', 'machiya', 'gassho']],
-  mid: [['house', 'cube', 'house', 'shop', 'machiya'], ['machiya', 'minka', 'chaya'], ['machiya', 'western', 'tinMinka', 'kura']],
+  big: [['house', 'cube', 'tinMinka', 'house', 'flats'], ['minka', 'gassho', 'minka', 'machiya'], ['shopfront', 'minka', 'shopfront', 'western', 'machiya']],
+  mid: [['house', 'cube', 'house', 'shop', 'machiya'], ['machiya', 'minka', 'chaya'], ['shopfront', 'machiya', 'shopfront', 'western', 'tinMinka']],
   small: [['woodhut', 'kura', 'takakura'], ['woodhut', 'takakura', 'chaya', 'woodhut'], ['woodhut', 'kura', 'takakura']],
   store: [['kura', 'greenhouse', 'kura'], ['kura', 'takakura'], ['kura']],
   public: [['flats', 'shop', 'school'], ['gassho', 'machiya'], ['school', 'brickhall']],
@@ -185,12 +185,12 @@ export class Countryside {
 
   /** a way trodden into the ground (asphalt today), lying just above it */
   private lane(d: Draft, pts: [number, number][], width: number): void {
-    const s: Shape[] = [new Shape(d.r), new Shape(d.r), new Shape(d.r)], n = pts.length;
+    const s: Shape[] = [new Shape(d.r), new Shape(d.r), new Shape(d.r), new Shape(d.r)], n = pts.length;
     for (let i = 0; i < n; i++) if (i % 2 === 0) this.yards.push({ x: pts[i][0], z: pts[i][1], r: width * 1.5 + 1.2, k: 0.9 * Math.sin(Math.PI * (i + 0.5) / n) ** 0.5 });
     const edge = (i: number, e: number, wide: number): V3 => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1, q = e * wide * (0.25 + 0.75 * Math.min(1, 4 * Math.min(i, n - 1 - i) / n)) * (0.85 + 0.3 * vnoise(i * 0.6, e * 3)) / 2, x = pts[i][0] - tz / l * q, z = pts[i][1] + tx / l * q; return [x, this.w.terrainAt(x, z) + 0.075, z]; };
-    const look: [Layer, C3, number][] = [[L.earth, [0.17, 0.17, 0.18], 1.25], [L.earth, [0.52, 0.41, 0.28], 1], [L.earth, [0.42, 0.42, 0.26], 0.9]];
+    const look: [Layer, C3, number][] = [[L.earth, [0.17, 0.17, 0.18], 1.25], [L.earth, [0.52, 0.41, 0.28], 1], [L.earth, [0.42, 0.42, 0.26], 0.9], [L.earth, [0.36, 0.34, 0.32], 1.15]];  // 3: Meiji cobbles
     for (let i = 0; i + 1 < n; i++) look.forEach(([l, c, k], j) => { const K = k * width; for (const [p, q] of [[-1, 0], [0, 1]]) s[j].face(l, c, [0, 1, 0], [edge(i, p, K), edge(i, q, K), edge(i + 1, q, K), edge(i + 1, p, K)]); });
-    for (const [e, j] of [[0, 0], [1, 1], [2, 1], [3, 2]]) { s[j].into(d.near[e], 0, 0, 0); s[j].into(d.far[e], 0, 0, 0); }
+    for (const [e, j] of [[0, 0], [1, 1], [2, 3], [3, 2]]) { s[j].into(d.near[e], 0, 0, 0); s[j].into(d.far[e], 0, 0, 0); }
   }
   private line(d: Draft, half: number): [number, number][] {
     const [gx, gz] = this.grad(d.x, d.z, 12), g = Math.hypot(gx, gz), a0 = g > 0.02 ? Math.atan2(gx, -gz) : d.r() * 6.283, bend = (d.r() - 0.5) * 0.028, out: [number, number][] = [];       // along the slope, gently curved
