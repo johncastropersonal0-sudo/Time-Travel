@@ -510,3 +510,6 @@ Gamepad (src/player/Gamepad.ts): sticks walk/look (analog speed), A jump, B crou
 
 ## 20 Game upgrade step 5 (partial): charm
 Hidden foxes (src/world/Foxes.ts): 3 small white fox statues per era (12), E picks one up, counter toast "Fox n / 12", kept in localStorage. Placed relative to romon, senbon and okusha; not checked against trees or by eye. Not done: fortune slips, wish board, kitsune nod, gate counter, poems, easter egg, visitors, checklist, seasons.
+
+## 21 Game upgrade step 6 (partial): minimap
+Round minimap/compass (src/ui/Minimap.ts, key N, on by default in ?world): turns with the player, path, landmarks, house (orange, pinned to the edge when far), N mark; redrawn 8x/s, free while hidden. Photo mode (K) came earlier. Not done: fast-travel stones, lantern trail, gate frame, more house life, era window view. Checked in one screenshot.
