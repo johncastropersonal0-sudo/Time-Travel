@@ -1,6 +1,7 @@
 /* Step 2 motion: no libraries, no network. Preloader, lantern cursor, magnetic buttons, counters. All skipped under reduced motion. */
 (() => {
   'use strict';
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => undefined));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
   const pre = document.getElementById('pre');
   const hide = () => { if (!pre) return; const wait = Math.max(0, 1100 - (performance.now() - t0)); setTimeout(() => { pre.classList.add('done'); setTimeout(() => pre.remove(), 800); }, wait); };
