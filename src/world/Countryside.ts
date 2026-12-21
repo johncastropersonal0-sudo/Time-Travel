@@ -137,7 +137,8 @@ export class Countryside {
       this.w.colliders.addObb(mid[0], mid[1], f.w * b.k / 2, f.d * b.k / 2, p.yaw, 1 << e, y + f.h * b.k); this.stats.buildings++; this.stats.designs.add(b.n);
       if (e === 1 && f.smoke && r() < 0.5) { const a = q(f.smoke[0] * k, f.smoke[2] * k - 0.35); this.hearths.push(a[0], y + f.smoke[1] * k, a[1]); }
     });
-    this.footprints.push([p.x, p.z, w, dp, p.yaw, y]); this.take(p.x, p.z, Math.min(w, dp) / 2 + 0.6); for (const e of [-1, 1]) this.take(...q(e * (w / 2 - 1.6), 0), 2.4); this.yards.push({ x: p.x, z: p.z, r: Math.max(w, dp) * 0.5 + 4, k: 0.8 });
+    this.footprints.push([p.x, p.z, w, dp, p.yaw, y, names[2] === "shopfront" ? 1 : 0]);   // 7th value: 1 where Meiji has a shopfront (screenshots, checks)
+    this.take(p.x, p.z, Math.min(w, dp) / 2 + 0.6); for (const e of [-1, 1]) this.take(...q(e * (w / 2 - 1.6), 0), 2.4); this.yards.push({ x: p.x, z: p.z, r: Math.max(w, dp) * 0.5 + 4, k: 0.8 });
     return true;
   }
 

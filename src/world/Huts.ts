@@ -188,7 +188,7 @@ const machiya: Design = (s) => {
 };
 /** Meiji merchant shopfront (the street in the benchmark picture): dark timber two storeys, shuttered shop below, balcony above, deep tiled eaves with paper lanterns hung from them */
 const shopfront: Design = (s) => {
-  const r = s.r, w = 5.4 + r() * 2.8, d = 7 + r() * 1.4, h1 = 3.0, h2 = 2.5, rise = 2.1, wd = pick(r, [0x5a4030, 0x4a3426, 0x66482f].map(hex)), pl = pick(r, PLASTER), ti = pick(r, TILE), cl = pick(r, CLOTH), dk = pick(r, DARK);
+  const r = s.r, w = 5.4 + r() * 2.8, d = 7 + r() * 1.4, h1 = 3.0, h2 = 2.5, rise = 2.1, wd = pick(r, [0x8a6240, 0x7a5638, 0x946a44].map(hex)), pl = pick(r, PLASTER), ti = pick(r, TILE), cl = pick(r, CLOTH), dk = pick(r, DARK);
   s.box(L.wood, wd, w, h1, d, 0, 0, 0); s.box(L.wood, shade(wd, 0.9), w, h2, d - 0.4, 0, h1, -0.2);
   s.gable(L.tile, ti, w, d - 0.4, h1 + h2, rise, 0.8, 0.5, 0.24, 0.1, -0.2); s.gableEnds(L.plaster, pl, w, d - 0.4, h1 + h2, rise, -0.2);
   if (!s.far) {
@@ -200,7 +200,7 @@ const shopfront: Design = (s) => {
     s.box(L.wood, dk, w + 0.3, 0.1, 0.9, 0, h1 + 0.02, d / 2 + 0.45, 0, true); for (const x of [-1, 1]) s.box(L.wood, dk, 0.1, 0.9, 0.08, x * (w / 2 + 0.1), h1 + 0.1, d / 2 + 0.8);
     s.box(L.wood, dk, w + 0.3, 0.08, 0.08, 0, h1 + 1.0, d / 2 + 0.88);
     for (let i = 0; i < 6; i++) s.box(L.wood, dk, 0.14, h1, 0.1, (i / 5 - 0.5) * (w - 0.14), 0, d / 2 + 0.02);
-    for (const x of [-w * 0.36, w * 0.0, w * 0.36]) { s.beam(L.wood, dk, [x, h1 - 0.1, d / 2 + 0.95], [x, h1 - 0.45, d / 2 + 0.95], 0.015); s.box(L.shoji, [1, 0.9, 0.7], 0.34, 0.5, 0.34, x, h1 - 0.98, d / 2 + 0.95); s.box(L.wood, dk, 0.4, 0.05, 0.4, x, h1 - 0.46, d / 2 + 0.95); }
+    for (const x of [-w * 0.36, w * 0.0, w * 0.36]) { s.beam(L.wood, dk, [x, h1 - 0.1, d / 2 + 0.95], [x, h1 - 0.45, d / 2 + 0.95], 0.015); s.box(L.shoji, [1.5, 0.85, 0.55], 0.5, 0.72, 0.5, x, h1 - 1.2, d / 2 + 0.95); s.box(L.wood, dk, 0.58, 0.06, 0.58, x, h1 - 0.5, d / 2 + 0.95); s.box(L.wood, dk, 0.58, 0.06, 0.58, x, h1 - 1.26, d / 2 + 0.95); }
   }
   return { w: w + 0.3, d: d + 1.2, h: h1 + h2 + rise };
 };
