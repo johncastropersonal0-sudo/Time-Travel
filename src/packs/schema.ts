@@ -189,6 +189,9 @@ export interface EndingPack {
   credits: Text[]; walk: Text; again: Text;
 }
 
+/** the playable house: one bilingual line for each thing that can be looked at with E (`id` ties it to its place in src/story/HomeLife.ts) */
+export interface HomePack { spots: { id: string; title: Text; text: Text }[] }
+
 // ====================== the player's own name ======================
 /** the player's own name: asked once in the opening, kept only in this browser (localStorage `key`), never sent anywhere */
 export interface NamePack {
@@ -235,7 +238,7 @@ export function fillName<T extends Text>(line: T, pack: Pick<NamePack, 'fallback
 }
 
 export const ENDING_MEMORIES = 5;
-export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text }; ending: EndingPack; name: NamePack }
+export interface JourneyPack { id: string; gateBuild: GateBuildPack; guardian: GuardianPack; stages: StagePack[]; finale: { title: Text; text: Text }; ending: EndingPack; name: NamePack; home: HomePack }
 
 // ====================== known-good baseline ======================
 const NOTE: Text = { en: 'Fushimi Inari Taisha.', ja: '伏見稲荷大社。' };

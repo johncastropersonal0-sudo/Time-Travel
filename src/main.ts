@@ -36,6 +36,7 @@ import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
 import { Journey } from './story/Journey';
 import { WorldHouse } from './story/WorldHouse';
+import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
 import { StageHUD } from './ui/StageHUD';
 
@@ -207,7 +208,8 @@ async function main(): Promise<void> {
   /** the playable house (and its kitchen and mother): built once; for the story's ending it stands near the valley of the ending's window view */
   function ensureHouse(): WorldHouse {
     if (!house) { house = new WorldHouse(world, { x: 20, z: 60 }); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); }
-    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), audio, (x, z, yaw) => controller.place(x, z, yaw)); interact.home = life; }
+    if (JOURNEY) PlayerName.configure(JOURNEY.name);
+    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), JOURNEY?.home.spots ?? [], (l) => PlayerName.fill(l), audio, (x, z, yaw) => controller.place(x, z, yaw)); interact.home = life; }
     return house;
   }
   if (worldMode) {

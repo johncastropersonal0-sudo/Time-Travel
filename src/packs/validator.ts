@@ -1,6 +1,6 @@
 import {
   CLUE_PROPS, ENDING_MEMORIES, GATE_KEEPS, GATE_ODDS, HELP_STEPS, LANDMARK_IDS, MOODS, MOTE_KINDS, PLUME_KINDS, PROP_FAMILIES, PUZZLE_KINDS, RAIL_KINDS, solveSluice, SAFE_BUILD, SAFE_DEFAULTS, TRAIN_KINDS, VALLEY_KINDS,
-  type CluePack, type EraDataPack, type JourneyPack, type NamePack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
+  type CluePack, type EraDataPack, type JourneyPack, type NamePack, type HomePack, type LandmarkId, type MachinePack, type Place, type PuzzlePack, type Say, type SkylineLayer, type StagePack, type Text,
 } from './schema';
 
 type Obj = Record<string, unknown>;
@@ -198,6 +198,7 @@ export function validateJourney(raw: unknown, eraIds: readonly string[]): { pack
     box: { title: r.text('name.box.title', nb.title), placeholder: r.text('name.box.placeholder', nb.placeholder), ok: r.text('name.box.ok', nb.ok), skip: r.text('name.box.skip', nb.skip), privacy: r.text('name.box.privacy', nb.privacy) },
     errors: { empty: r.text('name.errors.empty', ne.empty), long: r.text('name.errors.long', ne.long) }, slip: say('name.slip', nm.slip), none: say('name.none', nm.none),
   };
-  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) }, ending, name };
+  const hm = r.sub('home', raw.home), home: HomePack = { spots: r.list('home.spots', hm.spots).map((s, i) => { const o = r.sub(`home.spots[${i}]`, s), t = { id: r.str(`home.spots[${i}].id`, o.id, ''), title: r.text(`home.spots[${i}].title`, o.title), text: r.text(`home.spots[${i}].text`, o.text) }; if (!t.id || !t.title.en || !t.title.ja || !t.text.en || !t.text.ja) broken.push(`home.spots[${i}] needs an id and a title and text in English and Japanese`); return t; }) };
+  const pack: JourneyPack = { id: r.str('id', raw.id, 'journey'), gateBuild, guardian, stages, finale: { title: r.text('finale.title', f.title), text: r.text('finale.text', f.text) }, ending, name, home };
   return { pack: broken.length ? null : pack, issues: [...broken, ...r.issues] };
 }

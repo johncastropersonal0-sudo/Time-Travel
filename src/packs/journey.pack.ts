@@ -265,6 +265,26 @@ export const journeyPack: JourneyPack = {
     walk: { en: 'Walk the mountain', ja: '山を歩く' },
     again: { en: 'Begin again', ja: 'はじめから' },
   },
+  // the playable house: what each thing says when looked at with E (src/story/HomeLife.ts); {name} is the player's name
+  home: {
+    spots: [
+    { id: 'futon', title: { en: 'The futon', ja: '布団' }, text: { en: 'Still warm. You woke up here, and a promise woke up with you.', ja: 'まだあたたかい。きみはここで目覚め、約束も一緒に目覚めた。' } },
+    { id: 'table', title: { en: 'The low table', ja: 'ちゃぶ台' }, text: { en: 'Two cups, one pot of tea. Someone always sets a place for you.', ja: '湯のみが二つと急須がひとつ。いつも、きみの席が用意されている。' } },
+    { id: 'photo', title: { en: 'The photograph', ja: '写真' }, text: { en: 'A small hand held by an old, warm hand, and a lantern between them.', ja: '古くてあたたかい手に包まれた小さな手。二人のあいだに、ひとつの灯。' } },
+    { id: 'fox', title: { en: 'The fox figurine', ja: '狐の置物' }, text: { en: 'A little white fox. It looks left, with its tail held high.', ja: '小さな白い狐。左を向き、尻尾を高く掲げている。' } },
+    { id: 'lantern', title: { en: 'The lantern', ja: '灯籠' }, text: { en: 'A small lantern, the twin of the one on the mountain. It has never been lit by anyone but you.', ja: '山の灯籠の双子。点けたのは、いつもきみだけ。' } },
+    { id: 'lamp', title: { en: 'The paper lamp', ja: '行灯' }, text: { en: 'Its glow is the first thing you saw this morning.', ja: '今朝、最初に見えたのは、この灯りだった。' } },
+    { id: 'window', title: { en: 'The window', ja: '窓' }, text: { en: 'Inari mountain in the morning light, with its red gates climbing the slope. The flame is up there, and it is waiting.', ja: '朝の光の中の稲荷山。赤い鳥居が斜面を登っていく。あの火は、頂で待っている。' } },
+    { id: 'scroll', title: { en: 'The hanging scroll', ja: '掛け軸' }, text: { en: 'Ink bamboo on paper: it bends in the wind, but it does not break.', ja: '紙に描かれた墨の竹。風にしなっても、折れない。' } },
+    { id: 'kitchen', title: { en: 'The kitchen', ja: '台所' }, text: { en: 'Rice, miso, and a kettle that never quite stops singing. Mom cooks here every morning.', ja: 'ごはんと味噌汁、そして歌い続けるやかん。お母さんは毎朝ここで料理をする。' } },
+    { id: 'cooker', title: { en: 'The rice cooker', ja: '炊飯器' }, text: { en: 'Full of rice, still warm. Enough for two, always.', ja: '炊きたてのごはん。いつも二人分。' } },
+    { id: 'stove', title: { en: 'The stove', ja: 'かまど' }, text: { en: 'The pot is simmering. It smells like the winter you were small.', ja: '鍋がことこと煮えている。小さかった冬の匂いがする。' } },
+    { id: 'mom', title: { en: 'Mom', ja: 'お母さん' }, text: { en: '“Welcome home, {name}. Have you eaten? Sit, sit. The mountain will still be there after breakfast.”', ja: '「おかえり、{name}。ごはんは食べた？ほら、座って。山は朝ごはんのあとでも、ちゃんとそこにあるよ。」' } },
+    { id: 'sink', title: { en: 'The sink', ja: '流し' }, text: { en: 'Cold water from the mountain spring. It tastes of stone and snow.', ja: '山の湧き水。石と雪の味がする。' } },
+    { id: 'shelf', title: { en: 'The shelf of bowls', ja: '器の棚' }, text: { en: 'Blue bowls, one for every winter. The chipped one is yours.', ja: '冬の数だけ並んだ青い器。欠けているのは、きみのもの。' } },
+    { id: 'dining', title: { en: 'The kitchen table', ja: '食卓' }, text: { en: 'Four stools, but only two are ever used. Mom keeps the others for guests who never stay.', ja: '四つの腰掛け、使うのはいつも二つだけ。残りは、泊まらない客のために。' } },
+    ],
+  },
   // the player's own name: asked in the opening, kept only in this browser, carved on the last gate (src/story/PlayerName.ts)
   name: {
     key: 'fushimi.name',
