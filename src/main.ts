@@ -36,6 +36,7 @@ import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
 import { Journey } from './story/Journey';
 import { WorldHouse } from './story/WorldHouse';
+import { PhotoMode } from './ui/PhotoMode';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
 import { StageHUD } from './ui/StageHUD';
@@ -236,6 +237,7 @@ async function main(): Promise<void> {
   controller.onLockChange = (l) => menu(!l && !journey?.asking);
   info.addEventListener('click', () => controller.enter());
   menu(true);
+  const photo = new PhotoMode(renderer.domElement, () => `${document.querySelector('#era, .era')?.textContent?.trim() || document.title}  ·  ${new Date().toISOString().slice(0, 10)}`, (t) => toast(t));
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && !e.repeat) { weather.next(); setWeather(weather.id); settings.setWeather(weather.id); }   // weather / light cycle
     if (e.code === 'KeyF' && !e.repeat) { const cur = settings.state.reflection, m = cur === 'planar' ? 'ssr' : cur === 'ssr' ? 'env' : 'planar'; settings.sync({ reflection: m }); reflAuto = true; toast(`Water reflections: ${m === 'planar' ? 'Planar (real-time mirror)' : m === 'ssr' ? (aoOn ? 'Screen-space (SSR)' : 'Screen-space (SSR) — needs AO (Q), using the environment map for now') : 'Environment map'}`); }
@@ -505,7 +507,7 @@ async function main(): Promise<void> {
         if (reflSlow > 3) { reflAuto = false; reflSlow = 0; toast('Water reflections: environment map (frame time over 20 ms)'); }
       } else reflSlow = 0;
     }
-    composer.render();
+    composer.render(); photo.afterRender();
     if (SYNC) renderer.getContext().finish();   // ?sync: include the GPU's (or software rasteriser's) work in the render time
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
     camera.getWorldDirection(viewDir);
