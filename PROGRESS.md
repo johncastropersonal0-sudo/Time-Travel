@@ -522,3 +522,6 @@ Sound captions (settings, off by default): short bilingual line for bells, cue s
 
 ## 24 Site upgrade step 1: credits, licences, privacy
 New claude-kit/site/credits.html (bilingual, footer link, in sitemap): libraries with confirmed licences (three MIT, postprocessing Zlib, n8ao ISC, read from node_modules), Forest Slope CC0, generated textures and sound, fan-made notice, privacy, accessibility. TO CONFIRM (owner): lantern (JLantern.fbx), torii (torii_4.fbx) and koi (Koi Fish.fbx) author and licence are unrecorded; listed on the page as unconfirmed, not replaced, hidden comment kept. Links are written as plain text because the build forbids outside addresses on the page. Not done: "what is real, what is invented" page, steps 2 to 8 of the site prompt.
+
+## 25 Site upgrade step 2 (partial): preloader and motion
+claude-kit/site/css/motion.css and js/motion.js: torii gate draws itself over a dark preloader (shown at least 1.1 s, hidden on load, a CSS fallback removes it after 3.5 s even if scripts fail), lantern-glow cursor and magnetic buttons (fine pointers only), count-up "1900 trees" line in the about section. All removed under reduced motion. Not done: scroll-driven WebGL hero, pinned slider, era-tinted palette, parallax, text reveal, smooth scrolling, gate wipe, footer fox, lantern-pull egg. The preloader may cost some Lighthouse LCP; not measured.

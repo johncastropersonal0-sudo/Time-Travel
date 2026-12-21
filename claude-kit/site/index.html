@@ -19,11 +19,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" as="image" href="img/hero.jpg" fetchpriority="high">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/motion.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"VideoGame","name":"Fushimi Inari · Time Travel","alternateName":"伏見稲荷 · 時の旅","description":"A first-person walk through Fushimi Inari in four times, with five puzzles and a lost name to find.","genre":["Adventure","Puzzle"],"playMode":"SinglePlayer","applicationCategory":"Game","operatingSystem":"Any (web browser with WebGL 2)","inLanguage":["en","ja"],"image":"%SITE_URL%/img/og-image.jpg","url":"%SITE_URL%/"}
 </script>
 </head>
 <body data-play="play/">
+<div id="pre" aria-hidden="true"><div><svg viewBox="0 0 64 64"><path pathLength="1" d="M4 14 Q32 22 60 14"/><path pathLength="1" d="M10 26 H54"/><path pathLength="1" d="M18 22 V60"/><path pathLength="1" d="M46 22 V60"/></svg><small>伏見稲荷</small></div></div>
 <a class="skip" href="#play"><span lang="en">Skip to play</span><span lang="ja">プレイへ移動</span></a>
 
 <header class="nav" id="top">
@@ -140,6 +142,7 @@
     <h2 id="h-about"><span lang="en">About this walk</span><span lang="ja">この作品について</span></h2>
     <p><span lang="en">Fushimi Inari Taisha is a real shrine in Kyoto. This is a fan-made, fictional walk through a compressed version of its mountain. It is not made by or connected to the shrine, and the story, the machines, the side path and the year 2126 are all invented. Where the buildings and customs are real, the notes inside the game say so.</span><span lang="ja">伏見稲荷大社は、京都に実在する神社です。この作品は、その山を縮めて歩く、ファンによる架空の物語で、神社とは関係ありません。物語、仕掛け、脇道、2126年はすべて創作です。実在の建物や習わしについては、ゲーム内の解説に記しています。</span></p>
     <p class="quiet"><span lang="en">Made with three.js, postprocessing and n8ao. Sky lighting: “Forest Slope” by Andreas Mischok, from Poly Haven (CC0).</span><span lang="ja">three.js、postprocessing、n8ao で制作。空の光：Andreas Mischok 作「Forest Slope」（Poly Haven、CC0）。</span></p>
+    <p class="stat"><b data-count="1900">1900</b> <span lang="en">trees stand on the mountain in every one of the four times.</span><span lang="ja">四つの時代のどれにも、1900本の木が立っています。</span></p>
     <!-- LICENCE-CHECK: the lantern, torii and koi models have no confirmed licence (see src/assets/README.md). Add their credits here, or swap the models, before this page goes public. -->
   </div>
 </section>
@@ -155,5 +158,6 @@
 
 <button id="snd" class="snd" type="button" aria-pressed="false" aria-label="Sound"><span lang="en">Sound: off</span><span lang="ja">音：オフ</span></button>
 <script src="js/site.js" defer></script>
+<script src="js/motion.js" defer></script>
 </body>
 </html>
