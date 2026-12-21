@@ -29,6 +29,9 @@ for (const f of walk(OUT).filter((p) => TEXT.test(p))) {
 }
 if (!URL_) console.warn('WARNING: no --url given, so canonical, og:image and the sitemap keep the placeholder %SITE_URL%. Social cards will not work until it is set.');
 
+// 1a. the live 3D hero: three.js bundled with the hero scene (the page works without it)
+execFileSync('node', ['claude-kit/scripts/build-hero.mjs', `--out=${OUT}`], { stdio: 'inherit' });
+
 // 1b. the press kit zip (logo, screenshots, fact sheet): built from press.html's own list, so the page and the zip cannot drift apart
 {
   const kit = join(OUT, 'press-kit'); mkdirSync(kit, { recursive: true });
