@@ -72,7 +72,7 @@ export async function createMaterials(assets: AssetManager): Promise<Mats> {
     return m;
   };
   // Myōjin vermilion (#D94423, roughness ~0.35 via roughnessMap modulation of 0.4)
-  const vermP = { color: 0xd94423, roughness: 0.4, metalness: 0 };
+  const vermP = { color: 0xea5420, roughness: 0.4, metalness: 0 };                  // a little more orange than #D94423: the benchmark gates glow vermilion-orange
   const blackP = { color: 0x0e0c0b, roughness: 0.3, metalness: 0 };
   const wxT = { worldUV: 1 / 1.5, contact: true } as const;
   void ERA_BLACK;

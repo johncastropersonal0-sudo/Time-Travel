@@ -87,9 +87,9 @@ export class FinishPass extends Pass {
       c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb;
       // warm golden-hour grade: teal-green shadows, golden highlights, saturation, soft highlight knee, vignette
       vec3 g = c; float l = dot(g, vec3(0.299, 0.587, 0.114));
-      g = mix(vec3(l), g, 1.1);
+      g = mix(vec3(l), g, 1.24);
       g = min(g, vec3(0.8)) + (1.0 - exp(-(max(g, vec3(0.8)) - 0.8) * 5.0)) * 0.2;
-      g *= mix(vec3(0.93, 1.01, 0.97), vec3(1.07, 1.0, 0.9), smoothstep(0.18, 0.85, l));
+      g *= mix(vec3(1.02, 0.95, 0.86), vec3(1.12, 1.0, 0.8), smoothstep(0.15, 0.8, l));              // warm throughout (brown-amber shadows, golden highlights): the benchmark photos glow orange, not green
       g *= 1.0 - 0.34 * smoothstep(0.35, 1.05, distance(vUv, vec2(0.5)));
       gl_FragColor = vec4(mix(c, g, uGrade), t.a);
     }`, {

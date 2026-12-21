@@ -263,6 +263,7 @@ export class World {
       }
       this.kitsune.push({ x: f.x, y: g.position.y, z: f.z, yaw: g.rotation.y }); this.colliders.addObb(f.x, f.z, 0.65 * sc, 0.75 * sc, Math.atan2(-f.tx, -f.tz));
     };
+    fox(seg('plaza').s0 + 5, -3.7, 'sheaf', 'down'); fox(seg('plaza').s0 + 5, 3.7, 'scroll', 'down');      // the pair that greets you at the big gate, as in the benchmark photographs
     fox(c0 + 14, -3.4, 'jewel', 'down'); fox(c0 + 14, 3.4, 'key', 'down');
     fox(c0 + 31, -20, 'scroll', 'toPath', 1.1); fox(c0 + 37, -20, 'sheaf', 'toPath', 1.1);
     fox(seg('okusha').s0 + 6, 5.2, 'key', 'down', 0.9); fox(seg('okusha').s0 + 6, -5.2, 'jewel', 'down', 0.9);
