@@ -543,3 +543,6 @@ manifest.webmanifest, icon-192.png and icon-512.png (rendered from favicon.svg),
 
 ## 31 Site upgrade step 7 (partial): open-source packaging
 Added docs/ARCHITECTURE.md, docs/WRITE-AN-ERA.md, CONTRIBUTING.md, CHANGELOG.md, PR template, bug template, .github/workflows/ci.yml (typecheck, test:packs, vite build; the dev-edition check is not in CI), scripts/licence-report.mjs (32 packages, none unknown), README links. NOT done: a LICENSE file for the project code (the owner must choose one), hero GIF, roadmap page, an example pack with its own test, CI cache beyond npm cache. CI not yet seen running on GitHub.
+
+## 32 Site upgrade step 8: submission pack
+claude-kit/SUBMISSION.md: pitch, 100 and 300 word descriptions, tech list, credits (unconfirmed models flagged), upload paths, form notes (from general knowledge, may be out of date) and the owner's by-hand list. Nothing submitted, no accounts.
