@@ -20,7 +20,7 @@ export class Blossoms {
       g.setAttribute('color', new THREE.BufferAttribute(a, 3));
       return g.index ? g.toNonIndexed() : g;
     };
-    const trunk = new THREE.CylinderGeometry(0.16, 0.3, 3.4, 7, 1); trunk.translate(0, 1.7, 0);
+    const trunk = new THREE.CylinderGeometry(0.16, 0.3, 3.4, 7, 1); trunk.translate(0, 1.7, 0); trunk.deleteAttribute('uv');
     parts.push(paint(trunk, new THREE.Color(0x4a3426)));
     const pinks = [0xf2b4c8, 0xe99ab4, 0xf8cbd8, 0xdc88a6];
     for (let i = 0; i < 6; i++) {
