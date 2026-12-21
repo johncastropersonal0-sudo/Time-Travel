@@ -43,7 +43,7 @@ export class Roadside {
       }
     }
     place(mergeGeometries(pole)!, mat({ color: 0x3a2a1e, roughness: 0.9 }), OLD, 'lantern-poles');
-    place(mergeGeometries(lamp)!, mat({ color: 0xb83a24, emissive: 0xe85a24, emissiveIntensity: 1.0, roughness: 0.6 }), OLD, 'paper-lanterns');
+    place(mergeGeometries(lamp)!, mat({ color: 0xb83a24, emissive: 0xe85a24, emissiveIntensity: 0.5, roughness: 0.6 }), OLD, 'paper-lanterns');
   }
   dispose(): void { this.geos.forEach((g) => g.dispose()); this.mats.forEach((m) => m.dispose()); }
 }

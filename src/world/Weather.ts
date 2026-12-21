@@ -15,8 +15,8 @@ import { sharedUniforms } from '../materials/Weathering';
  *  5 Misty Twilight     12000 K indigo ambient, dense valley fog, 2200 K lantern glow
  *  6 Rain -> Post-rain  streaks and ripples, uWetness 0.9; after ~55 s clears to sunbeams with uWetness 0.65
  */
-export type WeatherId = 'overcast' | 'morning' | 'golden' | 'sunset' | 'twilight' | 'rain' | 'night';
-export const WEATHER_ORDER: WeatherId[] = ['overcast', 'morning', 'golden', 'sunset', 'twilight', 'rain'];
+export type WeatherId = 'overcast' | 'morning' | 'golden' | 'sunset' | 'twilight' | 'rain' | 'night' | 'sunbeams' | 'goldenfog' | 'mossruin';
+export const WEATHER_ORDER: WeatherId[] = ['overcast', 'morning', 'golden', 'sunset', 'twilight', 'rain', 'sunbeams', 'goldenfog', 'mossruin'];
 
 export interface WeatherMod {
   sunMul: number; sunTint: THREE.Color; sunTintK: number; elevAdd: number; skyElevAdd: number;
@@ -50,6 +50,10 @@ export const WEATHER: Record<WeatherId, Target> = {
   twilight: T({ en: 'Misty Twilight', ja: '霧の黄昏', kelvin: '12000 K', sunMul: 0.1, sunTint: 0x6070b8, sunTintK: 1, elevAdd: -14, skyElevAdd: -16, hemiMul: 1.6, hemiTint: 0x4452a0, hemiTintK: 0.85, fogTint: 0x56619f, fogTintK: 0.92, fogMul: 2.3, exposureMul: 1.7, envMul: 0.7, turbAdd: -2, lampMul: 3.4, cloud: 0.55, soft: 2.5, birds: 0, flies: 0 }),
   // not in WEATHER_ORDER: only the memory scenes use it
   night: T({ en: 'Night', ja: '夜', kelvin: '9000 K', sunMul: 0.02, sunTint: 0x4060b0, sunTintK: 1, elevAdd: -40, skyElevAdd: -40, hemiMul: 1.1, hemiTint: 0x1c2858, hemiTintK: 0.9, fogTint: 0x0b1230, fogTintK: 0.95, fogMul: 1.8, exposureMul: 1.5, envMul: 0.35, turbAdd: -2, lampMul: 4, cloud: 0.1, soft: 2, birds: 0, flies: 0 }),
+  // mood presets from the reference photos (reference/Main_Images 01, 04, 03)
+  sunbeams: T({ en: 'Green Sunbeams', ja: '緑の木漏れ日', kelvin: '5200 K', sunMul: 1.3, sunTint: 0xfff0b0, sunTintK: 0.5, elevAdd: 14, skyElevAdd: 12, hemiMul: 1.05, hemiTint: 0x9fd08a, hemiTintK: 0.45, fogTint: 0xb8d49a, fogTintK: 0.5, fogMul: 1.8, exposureMul: 1.04, envMul: 0.9, turbAdd: 2, rayAdd: 0.6, cloud: 0.1, soft: 1.1 }),
+  goldenfog: T({ en: 'Thick Golden Fog', ja: '黄金の濃霧', kelvin: '3400 K', sunMul: 0.6, sunTint: 0xffd98a, sunTintK: 0.8, elevAdd: 4, skyElevAdd: 4, hemiMul: 1.1, hemiTint: 0xcfc08a, hemiTintK: 0.5, fogTint: 0xe6c47a, fogTintK: 0.85, fogMul: 3.4, exposureMul: 1.1, envMul: 0.8, turbAdd: 3, rayAdd: 0.4, cloud: 0.3, birds: 0.5, soft: 2 }),
+  mossruin: T({ en: 'Moss & Ruin Gloom', ja: '苔むす廃墟', kelvin: '6500 K', sunMul: 0.35, sunTint: 0xdfeccf, sunTintK: 0.6, elevAdd: 8, skyElevAdd: 8, hemiMul: 1.2, hemiTint: 0x9db890, hemiTintK: 0.5, fogTint: 0x9fb59a, fogTintK: 0.7, fogMul: 2.0, exposureMul: 1.1, envMul: 1.0, turbAdd: 3, cloud: 0.8, wet: 0.55, soft: 2.2 }),
   rain: T({ en: 'Rain', ja: '雨', kelvin: '6800 K', sunMul: 0.2, sunTint: 0xcfd8e6, sunTintK: 0.85, elevAdd: 6, skyElevAdd: 6, hemiMul: 0.95, hemiTint: 0xb5c0cc, hemiTintK: 0.5, fogTint: 0x8e99a2, fogTintK: 0.8, fogMul: 2.3, exposureMul: 1.1, envMul: 0.6, turbAdd: 6, lampMul: 1.4, cloud: 1, wet: 0.9, rain: 1, birds: 0, flies: 0, soft: 2.6 }),
 };
 /** the clearing phase of the Rain state: sunbeams on wet ground */
