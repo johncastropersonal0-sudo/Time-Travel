@@ -9,7 +9,7 @@ import { Mother } from './Mother';
  * standing at it (she turns her head to the player), and a spot on everything in the room that can be looked at and read with E. It is the room of the
  * ending (Bedroom.ts) plus the kitchen corner; the walls, the window view and the door are the house's own.
  */
-interface Spot { x: number; y: number; z: number; title: Text; text: Text; r?: number }
+interface Spot { x: number; y: number; z: number; title: Text; text: Text; r?: number; lift?: 'up' | 'down' }
 const T = (en: string, ja: string): Text => ({ en, ja });
 const SPOTS: Spot[] = [
   { x: -0.95, y: 0.35, z: 0.45, title: T('The futon', '布団'), text: T('Still warm. You woke up here, and a promise woke up with you.', 'まだあたたかい。きみはここで目覚め、約束も一緒に目覚めた。') },
@@ -31,7 +31,7 @@ export class HomeLife implements Aimable {
   private mom = new Mother(); private mats: THREE.Material[] = []; private geos: THREE.BufferGeometry[] = [];
   private pos = new THREE.Vector3(); private to = new THREE.Vector3(); private look = new THREE.Vector3(); private near: Spot | null = null;
 
-  constructor(private house: WorldHouse, private read: (title: Text, sub: string, text: Text) => void, private audio?: { cue(k: 'read'): void }) {
+  constructor(private house: WorldHouse, private read: (title: Text, sub: string, text: Text) => void, private audio?: { cue(k: 'read'): void }, private go?: (x: number, z: number, yaw: number) => void) {
     const { x, y, z } = house.at, g = house.group;
     const m = (c: number, rough = 0.8, metal = 0): THREE.MeshStandardMaterial => { const k = new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }); this.mats.push(k); return k; };
     const wood = m(0x6a4a30), dark = m(0x23201d, 0.5, 0.4), steel = m(0xb9bdc2, 0.35, 0.7), white = m(0xeeeae0, 0.6), bowl = m(0x3d5f8a, 0.5), warm = m(0xe8b25a, 0.5, 0.3);
@@ -54,7 +54,14 @@ export class HomeLife implements Aimable {
   update(dt: number, cam: THREE.Vector3): void { this.look.set(cam.x, cam.y - 0.1, cam.z); this.mom.update(dt, { walk: 0, look: this.look, talk: 0, tray: 0, fold: 1, bend: 0 }); }
 
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
-    this.near = null; const { x, y, z } = this.house.at; if (Math.abs(cam.x - x) > 4 || Math.abs(cam.z - z) > 4 || Math.abs(cam.y - y) > 3) return null;
+    this.near = null; const { x, y, z } = this.house.at;
+    if (this.house.raised) {                                                              // the stone lift: a pad at the foot of the tower and a lever on the landing
+      const f = this.house.outside, l = this.house.landing;
+      for (const [p, k] of [[f, 'up'], [l, 'down']] as const) {
+        if (Math.hypot(cam.x - p.x, cam.z - p.z) < 2.2 && Math.abs(cam.y - p.y) < 4) { this.near = { x: 0, y: 0, z: 0, lift: k, title: k === 'up' ? T('The stone lift', '石の昇降台') : T('The stone lift', '石の昇降台'), text: T('', '') }; return k === 'up' ? T('ride up to the house', '家へ上がる') : T('ride down to the mountain', '山へ降りる'); }
+      }
+    }
+    if (Math.abs(cam.x - x) > 4 || Math.abs(cam.z - z) > 4 || Math.abs(cam.y - y) > 3) return null;
     let best = 0.9;
     for (const s of SPOTS) {
       this.pos.set(x + s.x, y + s.y, z + s.z); this.to.subVectors(this.pos, cam); const d = this.to.length(); if (d > (s.r ?? 1.9)) continue;
@@ -62,7 +69,7 @@ export class HomeLife implements Aimable {
     }
     return this.near ? T('look', '見る') : null;
   }
-  use(): void { if (this.near) { this.audio?.cue('read'); this.read(this.near.title, '', this.near.text); } }
+  use(): void { if (this.near?.lift) { this.audio?.cue('read'); const d = this.near.lift === 'up' ? this.house.landing : this.house.outside; this.go?.(d.x, d.z, Math.PI / 2); return; } if (this.near) { this.audio?.cue('read'); this.read(this.near.title, '', this.near.text); } }
   dispose(): void { this.mom.dispose(); this.mom.root.removeFromParent(); for (const m of this.mats) m.dispose(); for (const g of this.geos) g.dispose(); }
 }
 

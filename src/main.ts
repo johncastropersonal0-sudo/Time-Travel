@@ -207,11 +207,11 @@ async function main(): Promise<void> {
   /** the playable house (and its kitchen and mother): built once; for the story's ending it stands near the valley of the ending's window view */
   function ensureHouse(): WorldHouse {
     if (!house) { house = new WorldHouse(world, { x: 20, z: 60 }); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); }
-    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), audio); interact.home = life; }
+    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), audio, (x, z, yaw) => controller.place(x, z, yaw)); interact.home = life; }
     return house;
   }
   if (worldMode) {
-    house = new WorldHouse(world); scene.add(house.group); ensureHouse();
+    house = new WorldHouse(world, { x: 20, z: 60 }); scene.add(house.group); ensureHouse();
     const bar = document.createElement('div'), eras: [string, number][] = [['Edo', 1], ['Meiji', 2], ['Modern', 0], ['2126', 3]];
     bar.id = 'worldbar'; bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:5;font:600 13px system-ui,sans-serif;color:#f4ead8;text-shadow:0 1px 3px #000;pointer-events:auto';
     const go = (e: number): void => { if (!era.active && e !== era.era) era.travelTo(e as 0 | 1 | 2 | 3, camera.position); };

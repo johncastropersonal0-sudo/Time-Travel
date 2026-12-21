@@ -17,12 +17,14 @@ export class WorldHouse {
   readonly group = new THREE.Group();
   /** the middle of the room's floor, and the spot just outside the door (feet on the ground) */
   readonly at = new THREE.Vector3(); readonly outside = new THREE.Vector3();
+  /** raised on a stone tower exactly where the ending's bedroom hangs: `landing` is the doorway up there, `outside` the foot of the tower on the ground */
+  readonly landing = new THREE.Vector3(); readonly raised: boolean;
   private room: Bedroom; private t = 0;
   private beam!: THREE.Mesh; private tag!: HTMLDivElement;
 
   /** `near`: where to look for the clearing first (the ending's valley); by default near the start of the path */
   constructor(private world: World, private near?: { x: number; z: number }) {
-    const site = this.findSite();
+    this.raised = !!near; const site = this.findSite();
     this.at.set(site.x, site.y, site.z);
     const { x, y, z } = this.at, g = this.group;
     this.room = new Bedroom({ open: true }); this.room.place(x, y, z); g.add(this.room.group);
@@ -62,10 +64,11 @@ export class WorldHouse {
     box(wood, -S - T - 0.03, S + T + 0.03, H - 0.16, H, S + T, S + T + 0.03); box(wood, -S - T - 0.03, S + T + 0.03, H - 0.16, H, -S - T - 0.03, -S - T); box(wood, -S - T - 0.03, -S - T, H - 0.16, H, -S - T, S + T); box(wood, S + T, S + T + 0.03, H - 0.16, H, -S - T, S + T);
     box(wood, -S - T, S + T, 0, 0.6, S + T, S + T + 0.03); box(wood, -S - T, S + T, 0, 0.6, -S - T - 0.03, -S - T); box(wood, -S - T - 0.03, -S - T, 0, 0.6, -S - T, S + T);
     // steps down from the doorway to the ground
-    const dx = S + PASS, gDoor = this.world.groundAt(x + dx + 0.5, z + 1.05), n = Math.max(1, Math.ceil((y - gDoor) / 0.2)), depth = 0.4;
+    const dx = S + PASS, gDoor = this.world.groundAt(x + dx + 0.5, z + 1.05), n = this.raised ? 0 : Math.max(1, Math.ceil((y - gDoor) / 0.2)), depth = 0.4;
     this.floor(0, 0, S, S, y); this.floor(S + PASS / 2, 1.05, PASS / 2 + 0.1, 0.45, y);
     for (let j = 0; j < n; j++) { const top = y - 0.2 * (j + 1), x0 = dx + j * depth; box(stone, x0, x0 + depth, Math.min(low, top) - y - 0.3, top - y, 0.5, 1.6); this.floor(x0 + depth / 2, 1.05, depth / 2, 0.55, top); }
-    this.outside.set(x + dx + n * depth + 0.3, 0, z + 1.05); this.outside.y = this.world.groundAt(this.outside.x, this.outside.z);
+    if (this.raised) { this.floor(dx + 0.3, 1.05, 0.5, 0.55, y); this.landing.set(x + dx - 0.2, y, z + 1.05); box(wood, dx + 0.78, dx + 0.84, 0, 1.0, 0.5, 1.6); }   // a little landing with a rail: the way down is the stone lift
+    this.outside.set(x + dx + (this.raised ? 1.6 : n * depth + 0.3), 0, z + 1.05); this.outside.y = this.world.groundAt(this.outside.x, this.outside.z);
     // walls stop the player (the low table too); the passage is open at its end
     const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top);
     wall(0, -S - 0.07, S + T, 0.07); wall(0, S + 0.07, S + T, 0.07); wall(-S - 0.07, 0, 0.07, S + T);
@@ -97,6 +100,7 @@ export class WorldHouse {
 
   /** a clearing near the start that is empty in every era; falls back to the ending's valley spot */
   private findSite(): { x: number; y: number; z: number } {
+    if (this.raised) { const g = this.world.groundAt(20, 60); return { x: 20, y: g + 38, z: 60 }; }                                  // exactly the ending's bedroom: same place, same window view over the trees
     const w = this.world, start = this.near ?? w.landmarks[0], free = (x: number, z: number): boolean => {
       for (let e = 0; e < 4; e++) {
         this.world.colliders.setEra(e);
