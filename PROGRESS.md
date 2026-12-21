@@ -507,3 +507,6 @@ Fireflies at dusk and night (src/world/Fireflies.ts): one Points object, 70 spec
 
 ## 19 Game upgrade step 4 (partial): movement feel
 Gamepad (src/player/Gamepad.ts): sticks walk/look (analog speed), A jump, B crouch, X use, Y settings, bumpers/triggers brisk; buttons become the same key events. Hold Z to zoom (fov 70 to 30, smoothed). Not done: touch sticks, haptics, auto-walk, head bob, crouch-peek, tour, calm mode, shrine rituals. No pad was available to test; only checked the page loads without errors.
+
+## 20 Game upgrade step 5 (partial): charm
+Hidden foxes (src/world/Foxes.ts): 3 small white fox statues per era (12), E picks one up, counter toast "Fox n / 12", kept in localStorage. Placed relative to romon, senbon and okusha; not checked against trees or by eye. Not done: fortune slips, wish board, kitsune nod, gate counter, poems, easter egg, visitors, checklist, seasons.
