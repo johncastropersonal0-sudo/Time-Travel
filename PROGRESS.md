@@ -501,3 +501,6 @@ Added to the settings panel (saved in the browser): render scale cap, frame limi
 
 ## 17 Game upgrade step 2 (partial): sound
 Era ambience in Audio.ts (cicadas by day in Edo/Meiji/Modern, crickets at night, 2126 hum, modern town hush), crossfaded as the era changes; ambience and effects volume sliders in settings. The bell on era change already existed. Not done: footstep surfaces wood/wet/grass, 3D positional sound, flute near shrine, chants, bell echo, house sounds, ducking, music, captions. Not heard by me; only checked that the page loads with no errors.
+
+## 18 Game upgrade step 3 (partial): the look
+Fireflies at dusk and night (src/world/Fireflies.ts): one Points object, 70 specks scaled by the quality tier particles, off by day and in rain, still under reduced motion. Time-of-day presets (V key) already existed. Not done: grass wind, falling petals, heat haze, mist, cloud shadows, stars, wet shading, footprints, flare. Frame cost not measured.

@@ -36,6 +36,7 @@ import { Interactor } from './ui/Interact';
 import { ImpactFX } from './world/ImpactFX';
 import { Journey } from './story/Journey';
 import { WorldHouse } from './story/WorldHouse';
+import { Fireflies } from './world/Fireflies';
 import { PhotoMode } from './ui/PhotoMode';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
@@ -147,7 +148,7 @@ async function main(): Promise<void> {
   world.torii.fx.onDust = (x, y, z, s) => fx.burst(x, y, z, s);
   // what moves by itself in each era: leaves, specks, valley smoke, trains and lights, lamp flicker (`ambience` in the packs)
   const ambience = new Ambience(world.valley, world.mats.leafTex, (scene.fog as THREE.FogExp2).color);
-  scene.add(ambience.group);
+  scene.add(ambience.group); const fireflies = new Fireflies(); scene.add(fireflies.points); fireflies.points.layers.disable(PlanarReflection.LAYER);
   // ---- weather (V), garden water + koi, planar reflection, wildlife, audio ----
   const weather = new Weather();
   scene.add(weather.streaks.mesh);
@@ -442,6 +443,7 @@ async function main(): Promise<void> {
     weather.streaks.follow(camera.position);
     const pondD = camera.position.distanceTo(garden.pondCenter), night = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.05, 0.3);
     hutNight.value = weather.id === 'rain' ? 0 : night;
+    fireflies.update(dt, weather.id === 'rain' ? 0 : night, controller.pos, world.groundAt(controller.pos.x, controller.pos.z), tier.particles, settings.state.reducedMotion);
     ambience.update(dt, era, camera.position, weather.id === 'rain' ? 0 : night, renderer.domElement.height);
     {
       wildlife.setAmounts(weather.birds, weather.flies * (1 - night));
