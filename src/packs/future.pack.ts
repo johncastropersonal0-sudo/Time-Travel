@@ -10,9 +10,9 @@ export const futurePack: EraDataPack = {
   locationLabel: 'Fushimi Inari Taisha (imagined)', elevationLabel: 'Elevation',
   enNote: 'An imagined future, not a record: the gates lean and fall, and the forest has climbed over everything people built.', jpNote: '想像上の未来。鳥居は傾き倒れ、森が人の造ったものをすべて覆っています。',
   atmosphere: {
-    sunColor: 0xf2d9a8, sunIntensity: 1.0, sunElevation: 13, hemiSky: 0x8fb59a, hemiGround: 0x34402a, hemiIntensity: 0.7,
+    sunColor: 0xf2d9a8, sunIntensity: 1.0, sunElevation: 13, hemiSky: 0x92b8a8, hemiGround: 0x30402e, hemiIntensity: 0.7,
     fogColor: 0xa5b59d, fogDensity: 0.0036, mist: 0.6, heightFog: 1, skyTurbidity: 6, skyRayleigh: 2.2, exposure: 0.68, envIntensity: 0.5,
-    windSway: 1.15, aoDefault: true, lampColor: 0x9fe0c0, lampIntensity: 1.5, glowColor: 0x8fd8b8,
+    windSway: 1.15, aoDefault: true, lampColor: 0x9fe0c0, lampIntensity: 2.2, glowColor: 0x8fd8b8,
   },
   gates: { keep: 'all', ruined: true },
   overgrowth: { weeds: 1, ferns: 1, moss: 1, vines: 1, gateVines: 0.3, targetScale: 1.25, windScale: 1.4 },

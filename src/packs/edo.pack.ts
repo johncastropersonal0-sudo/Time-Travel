@@ -7,9 +7,9 @@ export const edoPack: EraDataPack = {
   locationLabel: 'Fushimi Inari Taisha', elevationLabel: 'Elevation',
   enNote: 'A pre-industrial mountain: weathered mineral-pigment gates, wooden rails, paper lanterns. (Artistic reconstruction.)', jpNote: '産業化以前の山。色褪せた朱の鳥居、木の手すり、提灯。（想像復元）',
   atmosphere: {
-    sunColor: 0xffcc90, sunIntensity: 1.2, sunElevation: 15, hemiSky: 0xa2bc98, hemiGround: 0x4a3822, hemiIntensity: 0.6,
-    fogColor: 0xc6b898, fogDensity: 0.0036, mist: 0.1, heightFog: 0, skyTurbidity: 7, skyRayleigh: 1.7, exposure: 0.7, envIntensity: 0.55,
-    windSway: 0.7, aoDefault: true, lampColor: 0xffa855, lampIntensity: 5, glowColor: 0xffa24a,
+    sunColor: 0xffbf78, sunIntensity: 1.2, sunElevation: 15, hemiSky: 0xb4a8c4, hemiGround: 0x54362e, hemiIntensity: 0.6,
+    fogColor: 0xd0b498, fogDensity: 0.0036, mist: 0.1, heightFog: 0, skyTurbidity: 7, skyRayleigh: 1.7, exposure: 0.7, envIntensity: 0.55,
+    windSway: 0.7, aoDefault: true, lampColor: 0xffa04a, lampIntensity: 7, glowColor: 0xffa24a,
   },
   gates: { keep: 'every3rd', ruined: false },
   overgrowth: { weeds: 0, ferns: 0, moss: 0, vines: 0, gateVines: 1, targetScale: 1, windScale: 1 },
