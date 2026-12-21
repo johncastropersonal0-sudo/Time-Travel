@@ -321,6 +321,8 @@ export const PROPS = {
   laundry: (s: Shape) => { for (const x of [-1.6, 1.6]) s.beam(L.wood, DARK[1], [x, 0, 0], [x, 2, 0], 0.07); s.beam(L.wood, THATCH[0], [-1.9, 1.95, 0], [1.9, 1.95, 0], 0.05); for (let i = 0; i < 4; i++) { const c = i % 2 ? pick(s.r, CLOTH) : pick(s.r, SIDING); s.box(L.plaster, c, 0.6, 0.7 + s.r() * 0.5, 0.03, (i - 1.5) * 0.8, 0.95 - s.r() * 0.15, 0, (s.r() - 0.5) * 0.3); } },
   pole: (s: Shape) => { s.lathe(L.plaster, [0.62, 0.61, 0.58], 0, 0, 0, 7, [[0.17, 0], [0.11, 8.6]]); for (const y of [8, 7.3]) s.beam(L.metal, METAL[3], [-0.9, y, 0], [0.9, y, 0], 0.09); s.lathe(L.metal, METAL[3], 0.36, 6, 0, 8, [[0.26, 0], [0.26, 0.8], [0, 0.9]]); },
   bush: (s: Shape) => { const r = s.r, k = 0.7 + r() * 0.8, c = r() < 0.14 ? pick(r, [0xc0567a, 0xd98aa6, 0xb5483a, 0xe0dccb].map(hex)) : pick(r, LEAF); s.blob(L.leaf, c, 0, 0.1, 0, k, k * (0.75 + r() * 0.3), k * (0.8 + r() * 0.4)); if (r() < 0.5) s.blob(L.leaf, shade(c, 0.9), k * 0.9, 0.05, k * 0.3, k * 0.7, k * 0.55); },
+  /** street lantern of Edo and Meiji: a post with a paper box on top (the paper glows at night like the house windows) and a small tile cap */
+  lanternPost: (s: Shape) => { const dk = DARK[0]; s.beam(L.wood, dk, [0, 0, 0], [0, 2.3, 0], 0.07); s.box(L.wood, dk, 0.5, 0.05, 0.5, 0, 2.3, 0); s.box(L.shoji, [1, 0.92, 0.75], 0.38, 0.52, 0.38, 0, 2.35, 0); s.box(L.tile, pick(s.r, TILE), 0.58, 0.07, 0.58, 0, 2.87, 0); s.box(L.wood, dk, 0.44, 0.04, 0.44, 0, 2.31, 0); },
   stones: (s: Shape) => { for (let i = 0; i < 3; i++) { const k = 0.35 + s.r() * 0.6; s.blob(L.plaster, shade(pick(s.r, STONE), 0.72), (s.r() - 0.5) * 2, 0, (s.r() - 0.5) * 1.6, k, k * 0.75, k * 0.85); } },
 } satisfies Record<string, (s: Shape) => void>;
 export type PropName = keyof typeof PROPS;
