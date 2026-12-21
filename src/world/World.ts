@@ -26,6 +26,7 @@ import { loadLanternModel, type LanternModel } from './LanternModel';
 import { buildGrandGate, GRAND_ERAS, loadToriiModel, type ToriiModel } from './ToriiModel';
 import { RuinedCity } from './RuinedCity';
 import { buildEraProps, type EraProp } from './EraProps';
+import { Blossoms } from './Blossoms';
 import type { ValleySites } from './FarLand';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
@@ -54,6 +55,7 @@ export class World {
   lanternOff!: THREE.InstancedBufferAttribute;
   readonly lamps: THREE.Vector3[] = [];
   eraProps: EraProp[] = [];
+  blossoms!: Blossoms;
   valley!: ValleySites;
   torii!: ToriiGroup;
   /** levelled shelves: nothing is planted within `r`; the ground is level within `flat` and eases back over `blend` metres */
@@ -349,6 +351,8 @@ export class World {
       leaves.push({ x: f.x, y: this.groundAt(f.x, f.z), z: f.z });
     }
     this.group.add(buildLeafLitter(leaves, m, rand));
+    this.blossoms = new Blossoms(this); this.group.add(this.blossoms.mesh); this.disposables.push(this.blossoms);
+    this.eraProps.push({ obj: this.blossoms.mesh, mask: eraBits((p) => p.props.family === 'edo' || p.props.family === 'meiji') });
     // --- era layers (rails, lamps, signs, skyline) + wind-reactive ferns ---
     const ep = buildEraProps(this, m, rand);
     this.group.add(ep.group); this.eraProps.push(...ep.props); this.valley = ep.valley;
@@ -452,7 +456,7 @@ export class World {
         const earth = Math.max(1 - smooth(n.hw + 0.5, n.hw + 5, n.d), 1 - smooth(0.4, 3.6, this.trail.distance(x, z, 4))), v = 0.62 + 0.3 * vnoise(x * 0.07, z * 0.07);
         const id = pos.length / 3; vid[k] = id;
         pos.push(x, h, z); uv.push(x / 6, z / 6);
-        col.push(v * (0.9 + 0.35 * earth), v * (1.06 - 0.11 * earth), v * (0.78 - 0.03 * earth));
+        col.push(v * (1.02 + 0.3 * earth), v * (1.0 - 0.1 * earth), v * (0.66 - 0.03 * earth));
         if (analyticNormals) { const e = 1.5, dx = this.landAt(x + e, z) - this.landAt(x - e, z), dz = this.landAt(x, z + e) - this.landAt(x, z - e); const l = Math.hypot(dx, 2 * e, dz); nrm.push(-dx / l, 2 * e / l, -dz / l); }
         return id;
       };

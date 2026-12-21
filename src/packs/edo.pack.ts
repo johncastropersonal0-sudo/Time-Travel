@@ -21,7 +21,7 @@ export const edoPack: EraDataPack = {
     haze: { color: 0xcfd0c0, amount: 0.5 },
   },
   ambience: {
-    leaves: { amount: 1, scale: 1, colors: [0xb4532a, 0x8c6230, 0x73813f, 0xc98a3c] },
+    leaves: { amount: 1, scale: 1, colors: [0xb4532a, 0xe8b0c0, 0x73813f, 0xc98a3c] },
     motes: { kind: 'fireflies', day: 0, night: 0.9 },
     plumes: { kind: 'hearth', amount: 1, color: 0xb9bcc0 },
     train: 'none', lights: { amount: 0.35, color: 0xffa550, beacon: false },
