@@ -9,7 +9,7 @@ import type { TierName } from '../core/Quality';
  */
 export interface SettingsState {
   quality: TierName | 'auto'; dynRes: boolean; reflection: 'planar' | 'ssr' | 'env'; volume: number; muted: boolean; reducedMotion: boolean;
-  /** the most the render scale may be (0.5 to 1): the dynamic resolution only ever goes below it */ renderScale: number; ambience: number; effects: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean; captions: boolean;
+  /** the most the render scale may be (0.5 to 1): the dynamic resolution only ever goes below it */ renderScale: number; ambience: number; effects: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean; captions: boolean; batterySaver: boolean;
 }
 export interface SettingsHooks {
   onChange: (s: SettingsState, key: keyof SettingsState) => void;
@@ -46,7 +46,7 @@ export class SettingsPanel {
 
   constructor(private hooks: SettingsHooks) {
     const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const def: SettingsState = { quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, muted: false, reducedMotion: prefersReduced, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false, highContrast: false, largeText: false, captions: false };
+    const def: SettingsState = { quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, muted: false, reducedMotion: prefersReduced, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false, highContrast: false, largeText: false, captions: false, batterySaver: false };
     let saved: Partial<SettingsState> = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SettingsState>; } catch { /* ignore a corrupt value */ }
     this.state = { ...def, ...saved };
@@ -57,6 +57,7 @@ export class SettingsPanel {
     const chk = (id: string, label: string, on: boolean, hint = ''): string => `<label class="row" for="${id}"><span>${label}${hint ? `<div class="hint">${hint}</div>` : ''}</span><input type="checkbox" id="${id}"${on ? ' checked' : ''}></label>`;
     this.root.innerHTML = `<div class="card"><h2>Settings · 設定</h2>
 ${sel('s-quality', 'Graphics quality', [['auto', 'Auto (from this device)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], this.state.quality, 'Auto steps down by itself if the frame rate stays low.')}
+${chk('s-bat', 'Battery saver · 省電力', this.state.batterySaver, 'Low graphics, 30 fps, a smaller picture and fewer particles. Cooler and lighter on the battery; no guarantee of any temperature.')}
 ${chk('s-dyn', 'Dynamic resolution', this.state.dynRes, 'Lowers the render scale when frames run long, raises it again when there is headroom.')}
 ${sel('s-refl', 'Water reflections (F)', [['planar', 'Planar (real-time mirror)'], ['ssr', 'Screen-space (SSR, needs AO)'], ['env', 'Environment map (cheaper)']], this.state.reflection)}
 ${sel('s-weather', 'Weather and light (V)', WEATHER_ORDER.map((w) => [w, `${WEATHER[w].en} · ${WEATHER[w].ja}`] as [string, string]), 'golden')}
@@ -80,6 +81,7 @@ ${chk('s-cap', 'Sound captions · 音の字幕', this.state.captions, 'Shows a s
       q<HTMLInputElement & HTMLSelectElement>(id).addEventListener('change', (e) => { (this.state as unknown as Record<string, unknown>)[key] = read(e.target as HTMLInputElement & HTMLSelectElement); this.save(); this.hooks.onChange(this.state, key); });
     };
     bind('#s-quality', 'quality', (e) => e.value as SettingsState['quality']);
+    bind('#s-bat', 'batterySaver', (e) => e.checked);
     bind('#s-dyn', 'dynRes', (e) => e.checked);
     bind('#s-refl', 'reflection', (e) => e.value as SettingsState['reflection']);
     bind('#s-vol', 'volume', (e) => Number(e.value));
@@ -106,6 +108,7 @@ ${chk('s-cap', 'Sound captions · 音の字幕', this.state.captions, 'Shows a s
     (this.root.querySelector('#s-mute') as HTMLInputElement).checked = this.state.muted;
     (this.root.querySelector('#s-refl') as HTMLSelectElement).value = this.state.reflection;
     (this.root.querySelector('#s-quality') as HTMLSelectElement).value = this.state.quality;
+    for (const [id, v] of [['#s-scale', this.state.renderScale], ['#s-fps', this.state.fpsCap], ['#s-bat', this.state.batterySaver]] as const) { const el = this.root.querySelector(id) as HTMLInputElement | null; if (el) { if (typeof v === 'boolean') el.checked = v; else el.value = String(v); } }
   }
   setWeather(id: WeatherId): void { this.weatherSel.value = id; }
   open(): void { this.lastFocus = document.activeElement; document.exitPointerLock?.(); this.root.classList.add('open'); (this.root.querySelector('#s-quality') as HTMLElement).focus(); }

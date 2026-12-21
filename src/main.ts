@@ -320,6 +320,7 @@ async function main(): Promise<void> {
   const applyShading = (): void => { lights.forEach((l, i) => { l.visible = i < tier.lamps; }); setCoats(scene, tier.coats); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) setAO(!aoOn); });
 
+  let saved: { quality: SettingsState['quality']; fpsCap: SettingsState['fpsCap']; renderScale: number } | null = null;
   function onSetting(st: SettingsState, k: keyof SettingsState): void {
     if (k === 'quality') { rememberTier(null); if (st.quality === 'auto') { const d = detectTier(renderer.getContext()); applyTier(d.tier, d.why); } else applyTier(st.quality, 'chosen by you'); applyShading(); }
     else if (k === 'dynRes') adaptive.enabled = dynAllowed && st.dynRes;
@@ -329,6 +330,11 @@ async function main(): Promise<void> {
     else if (k === 'ambience') audio.setAmbience(st.ambience);
     else if (k === 'effects') audio.setEffects(st.effects);
     else if (k === 'reducedMotion') applyMotion();
+    else if (k === 'batterySaver') {                       // one switch: low graphics, 30 fps, a smaller picture; the choices made before are put back when it is turned off
+      if (st.batterySaver) { saved = { quality: st.quality, fpsCap: st.fpsCap, renderScale: st.renderScale }; settings.sync({ quality: 'low', fpsCap: '30', renderScale: Math.min(st.renderScale, 0.7) }); }
+      else if (saved) { settings.sync(saved); saved = null; }
+      onSetting(settings.state, 'quality'); onSetting(settings.state, 'fpsCap'); onSetting(settings.state, 'renderScale'); toast(st.batterySaver ? 'Battery saver on · 省電力オン' : 'Battery saver off · 省電力オフ');
+    }
     else if (k === 'renderScale') applyRes();
     else if (k === 'fpsCap') { adaptive.refreshMs = st.fpsCap === 'off' ? displayMs : 1000 / Number(st.fpsCap); adaptive.reset(); }
     else if (k === 'mouseSens' || k === 'invertY') { controller.sens = st.mouseSens; controller.invertY = st.invertY; }
@@ -561,6 +567,7 @@ async function main(): Promise<void> {
       else if (act === 'tier') { const nx = ORDER[ORDER.indexOf(tierName) + 1]; if (nx) { if (settings.state.quality === 'auto') rememberTier(nx); applyTier(nx, `lowered automatically (frame time over ${tier.budgetMs} ms)`); } }
     }
   });
+  document.addEventListener('visibilitychange', () => { audio.hidden(document.hidden); });
   document.addEventListener('visibilitychange', () => { adaptive.cool = 3; adaptive.over = adaptive.under = 0; shadowDirty = true; });   // a hidden tab pauses rAF; do not mistake the gap for slowness
   // pre-compile every shader variant (all four eras, rain, wildlife) into the composer's target format, so the first time travel or first rain does not hitch
   // the rigged monarch replaces the built-in butterfly (kept if the files are missing)

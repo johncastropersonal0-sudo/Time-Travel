@@ -87,6 +87,8 @@ export class AudioEngine {
   setAmbience(v: number): void { this.ambLevel = Math.max(0, Math.min(1.5, v)); if (this.ctx) this.amb.gain.setTargetAtTime(this.ambLevel, this.ctx.currentTime, 0.06); }
   setEffects(v: number): void { this.fxLevel = Math.max(0, Math.min(1.5, v)); if (this.ctx) this.fx.gain.setTargetAtTime(this.fxLevel, this.ctx.currentTime, 0.06); }
 
+  /** a hidden tab makes no sound and costs nothing: the context sleeps, and wakes when the tab is shown again */
+  hidden(h: boolean): void { const c = this.ctx; if (!c) return; if (h && c.state === 'running') void c.suspend(); else if (!h && c.state === 'suspended') void c.resume(); }
   setMuted(m: boolean): void {
     this.muted = m;
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.06);
