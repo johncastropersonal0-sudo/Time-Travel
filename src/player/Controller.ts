@@ -12,6 +12,7 @@ const CLEAR_TAPS = [0, 0, 0.35, 0, 0.7, 0, 0.45, 0.4, 0.45, -0.4, 0, 0.45, 0, -0
 
 /** First-person controller: pointer-lock look, WASD, Shift brisk, C crouch; eye = groundY + 1.7 / 0.9 (damped). */
 export class Controller {
+  /** analog input from a gamepad (see Gamepad.ts); null without one */ pad: { mx: number; my: number; lx: number; ly: number; active: boolean } | null = null;
   yaw = 0; pitch = 0; sens = 1; invertY = false;
   readonly pos = new THREE.Vector3();   // feet position (y = ground surface)
   eyeY = 0;
@@ -83,13 +84,15 @@ export class Controller {
       this.yaw += ((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * dt * ARROW_TURN;
       this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch + ((k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0)) * dt * ARROW_TURN * 0.8));
     }
-    const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
-    const r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const pd = this.locked && this.pad?.active ? this.pad : null;
+    if (pd) { this.yaw -= pd.lx * dt * 2.6 * this.sens; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - pd.ly * dt * 2.0 * this.sens * (this.invertY ? -1 : 1))); }
+    const f = Math.max(-1, Math.min(1, (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + (pd ? pd.my : 0)));
+    const r = Math.max(-1, Math.min(1, (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + (pd ? pd.mx : 0)));
     const speed = (this.crouch && !this.fly ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK) * this.boost;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     let wx = -sin * f + cos * r, wz = -cos * f - sin * r;
     const l = Math.hypot(wx, wz);
-    if (l > 0) { wx = (wx / l) * speed; wz = (wz / l) * speed; }
+    if (l > 0) { const m = Math.min(1, l); wx = (wx / l) * speed * m; wz = (wz / l) * speed * m; }
     const a = 1 - Math.exp(-(this.grounded ? (l > 0 ? 10 : 12) : 2.5) * dt);
     this.vel.x += (wx - this.vel.x) * a;
     this.vel.y += (wz - this.vel.y) * a;

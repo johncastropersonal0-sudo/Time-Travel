@@ -504,3 +504,6 @@ Era ambience in Audio.ts (cicadas by day in Edo/Meiji/Modern, crickets at night,
 
 ## 18 Game upgrade step 3 (partial): the look
 Fireflies at dusk and night (src/world/Fireflies.ts): one Points object, 70 specks scaled by the quality tier particles, off by day and in rain, still under reduced motion. Time-of-day presets (V key) already existed. Not done: grass wind, falling petals, heat haze, mist, cloud shadows, stars, wet shading, footprints, flare. Frame cost not measured.
+
+## 19 Game upgrade step 4 (partial): movement feel
+Gamepad (src/player/Gamepad.ts): sticks walk/look (analog speed), A jump, B crouch, X use, Y settings, bumpers/triggers brisk; buttons become the same key events. Hold Z to zoom (fov 70 to 30, smoothed). Not done: touch sticks, haptics, auto-walk, head bob, crouch-peek, tour, calm mode, shrine rituals. No pad was available to test; only checked the page loads without errors.

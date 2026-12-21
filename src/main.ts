@@ -37,6 +37,7 @@ import { ImpactFX } from './world/ImpactFX';
 import { Journey } from './story/Journey';
 import { WorldHouse } from './story/WorldHouse';
 import { Fireflies } from './world/Fireflies';
+import { GamepadInput } from './player/Gamepad';
 import { PhotoMode } from './ui/PhotoMode';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
@@ -367,10 +368,14 @@ async function main(): Promise<void> {
   const tierText = (): string => `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
   audio.setAmbience(settings.state.ambience); audio.setEffects(settings.state.effects);
   controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY;
+  const gamepad = new GamepadInput(); controller.pad = gamepad; let zoom = 0, zoomKey = false, lastZoomT = 0;
+  addEventListener('keydown', (e) => { if (e.code === 'KeyZ' && !e.metaKey && !e.ctrlKey) zoomKey = true; }); addEventListener('keyup', (e) => { if (e.code === 'KeyZ') zoomKey = false; }); addEventListener('blur', () => { zoomKey = false; });
   let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);
   renderer.setAnimationLoop(() => {
     const tFrame0 = performance.now();
     const cap = settings.state.fpsCap; if (cap !== 'off') { const iv = 1000 / Number(cap) - 2; if (tFrame0 - lastDraw < iv) return; lastDraw = tFrame0; }          // the frame limit (battery saver): skip the frame, draw nothing
+    gamepad.poll();
+    { const want = zoomKey && controller.locked ? 1 : 0; if (zoom !== want) { zoom += Math.sign(want - zoom) * Math.min(Math.abs(want - zoom), Math.min(0.05, (tFrame0 - lastZoomT) / 1000) * 5); camera.fov = 70 - 40 * zoom * zoom * (3 - 2 * zoom); camera.updateProjectionMatrix(); } lastZoomT = tFrame0; }          // hold Z to look closely at a detail
     clock.update();
     const rawDt = clock.getDelta();
     const dt = Math.min(rawDt, 0.05); // simulation step is clamped; the stats HUD gets the real frame time
