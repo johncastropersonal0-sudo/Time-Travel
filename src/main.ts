@@ -391,10 +391,18 @@ async function main(): Promise<void> {
   }
   const gamepad = new GamepadInput(); controller.pad = gamepad; let zoom = 0, zoomKey = false, lastZoomT = 0;
   addEventListener('keydown', (e) => { if (e.code === 'KeyZ' && !e.metaKey && !e.ctrlKey) zoomKey = true; }); addEventListener('keyup', (e) => { if (e.code === 'KeyZ') zoomKey = false; }); addEventListener('blur', () => { zoomKey = false; });
+  // PART 14.7: a hint, never an automatic switch. Where the browser reports a battery (Chromium only), ask once per visit when it is low and not charging.
+  { type Bat = { level: number; charging: boolean; addEventListener(t: string, f: () => void): void };
+    const gb = (navigator as unknown as { getBattery?: () => Promise<Bat> }).getBattery; let told = false;
+    gb?.call(navigator).then((b) => { const check = (): void => { if (!told && b.level <= 0.2 && !b.charging && !settings.state.batterySaver) { told = true; toast('Battery low: Battery Saver is in Settings (O)  ·  電池残量が少ないです。設定(O)で省電力にできます', 9); } }; check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); }).catch(() => { /* no battery information: nothing to suggest */ }); }
+  // PART 14.5: an idle screen costs little. With the pointer free (panel open), nothing pressed for 4 s and no time travel, draw 15 times a second, and full speed again at the first input.
+  let lastInput = performance.now(), idleDraw = 0; const idleOn = !/[?&](test|dyn=0)\b/.test(location.search);
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true });
   let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);
   renderer.setAnimationLoop(() => {
     const tFrame0 = performance.now();
     const cap = settings.state.fpsCap; if (cap !== 'off') { const iv = 1000 / Number(cap) - 2; if (tFrame0 - lastDraw < iv) return; lastDraw = tFrame0; }          // the frame limit (battery saver): skip the frame, draw nothing
+    if (idleOn && !controller.locked && !era.active && !document.hidden && tFrame0 - lastInput > 4000) { if (tFrame0 - idleDraw < 1000 / 15 - 2) return; idleDraw = tFrame0; }
     gamepad.poll(); if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active);
     { const want = zoomKey && controller.locked ? 1 : 0; if (zoom !== want) { zoom += Math.sign(want - zoom) * Math.min(Math.abs(want - zoom), Math.min(0.05, (tFrame0 - lastZoomT) / 1000) * 5); camera.fov = 70 - 40 * zoom * zoom * (3 - 2 * zoom); camera.updateProjectionMatrix(); } lastZoomT = tFrame0; }          // hold Z to look closely at a detail
     clock.update();
