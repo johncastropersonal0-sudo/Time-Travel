@@ -10,6 +10,7 @@ export const ALL_ERAS = 15;
 /** Uniforms shared by every patched material. */
 export const sharedUniforms = {
   uWetness: { value: 0 },
+  uPuddle: { value: 1 },       // 1 on the high tier: standing water on flat ground in rain; 0 elsewhere
   uTime: { value: 0 },
   uWind: { value: 0.6 },
   // --- Era timelapse: 0 = fully the `from` era, 1 = fully the `to` era (switches stagger per ~8 m cell) ---
@@ -192,7 +193,7 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl3`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uWetness: sharedUniforms.uWetness, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
+      uWetness: sharedUniforms.uWetness, uPuddle: sharedUniforms.uPuddle, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
       uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, uGateBuild: gateBuildUniform, ...u,
     });
@@ -343,7 +344,7 @@ varying vec2 vWxUv;
 #ifdef WX_PEEL
 varying vec3 vLP;
 #endif
-uniform float uWetness; uniform float uTime;
+uniform float uWetness; uniform float uPuddle; uniform float uTime;
 uniform float uCloud; uniform float uDapple; uniform sampler2D uCloudTex; uniform sampler2D uDappleTex; uniform float uFarDim;
 uniform vec3 uSunView; uniform vec3 uSunColor;
 uniform vec3 uTintA; uniform vec3 uTintB; uniform vec4 uParA; uniform vec4 uParB; uniform float uMask;
@@ -432,7 +433,16 @@ if (vEraMask < 0.999) { // bare timber until the lacquer has been brushed on
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor *= wxPar.x;
 roughnessFactor = mix(roughnessFactor, 0.92, wxMoss);
-roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0.04, 1.0);`)
+roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0.04, 1.0);
+{ // puddles: flat ground only, mirror-smooth and darker, so the sky and the sun glint in them
+  float wxPd = uPuddle * smoothstep(0.55, 0.85, uWetness);
+  if (wxPd > 0.0) {
+    float wxFlat = smoothstep(0.93, 0.985, abs(normalize(cross(dFdx(vWP), dFdy(vWP))).y));
+    float wxPm = smoothstep(0.5, 0.6, wxN(vWP.xz * 0.55) * 0.6 + wxN(vWP.xz * 1.9) * 0.4) * wxFlat * wxPd * (1.0 - wxMoss);
+    roughnessFactor = mix(roughnessFactor, 0.03, wxPm);
+    diffuseColor.rgb *= 1.0 - 0.4 * wxPm;
+  }
+}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #ifdef WX_SSS
 {

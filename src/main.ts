@@ -315,6 +315,7 @@ async function main(): Promise<void> {
     applyMotion();
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
     weather.streaks.setScale(tier.particles);
+    sharedUniforms.uPuddle.value = tierName === 'high' ? 1 : 0;
     world.blossoms.setScale(tier.particles);
   };
   /** what a tier leaves out of the shaders. They have to be built again, so this runs while loading and when the player picks a tier, not when the game steps down by itself. */
