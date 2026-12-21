@@ -519,3 +519,6 @@ Journal (src/ui/Journal.ts, key J): every guardian and mother line, once each, k
 
 ## 23 Game upgrade step 8 (partial): accessibility
 Sound captions (settings, off by default): short bilingual line for bells, cue sounds, flare, distant clappers; aria-live polite. Reduce motion, high contrast and large text were added in step 1. Final checks run: tsc, test:packs (659), verify:journey, check-dev-edition, verify:visual --gpu (trees 1900 in all four eras) all pass. Not run: verify:start, verify:world, site build. Not done: colour-blind markers, photosensitivity limiter beyond reduced motion, screen-reader pass on all menus, rebindable keys.
+
+## 24 Site upgrade step 1: credits, licences, privacy
+New claude-kit/site/credits.html (bilingual, footer link, in sitemap): libraries with confirmed licences (three MIT, postprocessing Zlib, n8ao ISC, read from node_modules), Forest Slope CC0, generated textures and sound, fan-made notice, privacy, accessibility. TO CONFIRM (owner): lantern (JLantern.fbx), torii (torii_4.fbx) and koi (Koi Fish.fbx) author and licence are unrecorded; listed on the page as unconfirmed, not replaced, hidden comment kept. Links are written as plain text because the build forbids outside addresses on the page. Not done: "what is real, what is invented" page, steps 2 to 8 of the site prompt.
