@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/noise';
 import type { World } from './World';
 
@@ -24,14 +24,15 @@ export class Blossoms {
     parts.push(paint(trunk, new THREE.Color(0x4a3426)));
     const pinks = [0xf2b4c8, 0xe99ab4, 0xf8cbd8, 0xdc88a6];
     for (let i = 0; i < 6; i++) {
-      const b = new THREE.IcosahedronGeometry(1.5 + r() * 0.9, 1), p = b.attributes.position;
-      for (let k = 0; k < p.count; k++) { const j = 1 + 0.18 * Math.sin(p.getX(k) * 3.1 + p.getY(k) * 2.3 + i) ; p.setXYZ(k, p.getX(k) * j, p.getY(k) * j * 0.8, p.getZ(k) * j); }
+      let b: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1.5 + r() * 0.9, 2); b.deleteAttribute('normal'); b.deleteAttribute('uv'); b = mergeVertices(b); const p = b.attributes.position;
+      for (let k = 0; k < p.count; k++) { const j = 1 + 0.14 * Math.sin(p.getX(k) * 3.1 + p.getY(k) * 2.3 + i) + 0.07 * Math.sin(p.getZ(k) * 7.3 + p.getX(k) * 5.1); p.setXYZ(k, p.getX(k) * j, p.getY(k) * j * 0.8, p.getZ(k) * j); }
+      p.needsUpdate = true;
       b.translate((r() - 0.5) * 2.6, 3.9 + r() * 1.6, (r() - 0.5) * 2.6);
       b.computeVertexNormals();
       parts.push(paint(b, new THREE.Color(pinks[i % 4])));
     }
     this.geo = mergeGeometries(parts)!;
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x6a2a3c, emissiveIntensity: 0.3 });
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x8a3a52, emissiveIntensity: 0.34 });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, count);
     this.mesh.name = 'blossoms'; this.mesh.castShadow = false; this.mesh.receiveShadow = true;
     const P = world.path, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);

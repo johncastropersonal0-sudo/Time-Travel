@@ -577,3 +577,6 @@ The valley already has the ruined city, trains, villages and a tower (RuinedCity
 
 ## 42 Phase 3, step E (stairs)
 Stair moss factor lowered (World.ts buildStairs aM 0.45-1.0 to 0.1-0.45) so the treads read as grey stone with moss in patches, as in the stair tiles; 2126 keeps its heavy moss through the era multiplier. Checked: tsc, verify:visual --gpu (1900 trees). Honest gap: these are still box steps with a procedural stone texture, not laid flagstones with visible joints and a worn centre; the unused stone_path_* texture set was not applied. Not done: soft blossom canopy, wet-ground reflections, walkable street.
+
+## 43 Phase 3, step F (soft blossom canopy)
+Blossoms.ts: crowns now subdivision 2 with merged vertices and smooth normals, two-octave lumpy displacement, slightly stronger warm emissive so they stay pink in shade. About 4x the triangles per crown (about 84k at 44 trees, count follows the quality tier; none in Modern/2126). Checked: tsc, verify:visual --gpu (1900 trees). NOT visually confirmed: my screenshot script landed on the wrong era/place three times in a row (teleport/era timing under machine load), so I have not seen the new crowns. Flagstones: the stair joints are already drawn by the weathering shader crack term; laying real flagstones needs a new texture set and was not done. Not done: wet-ground reflections, walkable street.
