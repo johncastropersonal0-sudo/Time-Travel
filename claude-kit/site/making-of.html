@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The making of · Fushimi Inari · Time Travel</title>
+<meta name="description" content="How the four times are built, with measured numbers: 1900 trees per era, data-driven era packs, and an honest frame-time table.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="canonical" href="%SITE_URL%/making-of.html">
+<link rel="stylesheet" href="css/site.css"><link rel="stylesheet" href="css/typo.css">
+<style>.doc{max-width:760px;margin:0 auto;padding:110px 22px 60px;line-height:1.7}.doc table{width:100%;border-collapse:collapse;font-size:15px}.doc th,.doc td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}.doc .tbc{color:#ffb86b}</style>
+</head>
+<body>
+<a class="skip" href="#main"><span lang="en">Skip to content</span><span lang="ja">本文へ移動</span></a>
+<header class="nav" id="top"><a class="brand" href="./" aria-label="Fushimi Inari · Time Travel"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M3 6q13 4 26 0v4H3zM5 13h22v3H5zM8 10h4v19H8zM20 10h4v19h-4z" fill="#d94423"/><rect x="44" y="6" width="12" height="12" fill="#d94423"/><text x="60" y="16" fill="#f3e7cf" font-size="12">avg frame ms</text><rect x="170" y="6" width="12" height="12" fill="#f0b36a"/><text x="186" y="16" fill="#f3e7cf" font-size="12">render step ms</text></svg><span>伏見稲荷</span></a>
+<div class="tools"><button class="lang" id="lang" type="button" aria-label="English / 日本語"><span lang="en">日本語</span><span lang="ja">English</span></button></div></header>
+<main class="doc" id="main">
+<h1><span lang="en">The making of</span><span lang="ja">制作の裏側</span></h1>
+<p><span lang="en">Every number below was measured with this project’s own scripts. Where the result is not good, it says so.</span><span lang="ja">以下の数字はすべて、このプロジェクト自身のスクリプトで測ったものです。結果が良くない箇所もそのまま書いています。</span></p>
+
+<h2><span lang="en">One mountain, four data packs</span><span lang="ja">ひとつの山、四つのデータパック</span></h2>
+<p><span lang="en">The land, the path and the forest are the same in every time. Each era is a plain data pack (look, light, movement, notes, skyline). A validator checks every pack and repairs or rejects what is broken; 659 automated checks run on the four era packs and the story pack. A broken pack falls back to the last good one instead of crashing the game. Time travel builds or takes down gates along the path as the years run.</span><span lang="ja">土地、道、森はどの時代も同じです。各時代は、見た目・光・動き・案内文・遠景を記した、ただのデータパックです。検証プログラムがすべてのパックを調べ、壊れた部分は直すか退けます。四つの時代と物語のパックに対し、659項目の自動チェックを行っています。壊れたパックは、ゲームを止めず直前の正常なパックに戻ります。時間旅行では、年月の流れに合わせて道沿いの鳥居が建ち、また取り払われます。</span></p>
+
+<h2><span lang="en">1900 trees, every time</span><span lang="ja">どの時代も1900本の木</span></h2>
+<p><span lang="en">An automated check loads each era and counts the trees: <b>1900 in Edo, Meiji, Modern and 2126</b>. The count is a hard rule; a change that alters it fails the check.</span><span lang="ja">自動チェックが各時代を読み込んで木を数えます。江戸、明治、現代、2126年のすべてで<b>1900本</b>。この数は厳守で、変わる変更はチェックに通りません。</span></p>
+
+<h2><span lang="en">Frame time, honestly</span><span lang="ja">フレーム時間（正直な数字）</span></h2>
+<svg viewBox="0 0 620 260" role="img" aria-labelledby="ct cd" style="width:100%;height:auto"><title id="ct">Frame time per era</title><desc id="cd">Average frame time in milliseconds at Senbon Torii, medium quality, 1920 by 1080: Edo 26.7, Meiji 27.0, Modern 28.9, 2126 28.2. Lines mark 60 fps (16.7 ms) and 180 fps (5.6 ms).</desc><line x1="40" x2="610" y1="127" y2="127" stroke="#6fc29a" stroke-dasharray="4 4"/><text x="44" y="123" fill="#6fc29a" font-size="11" text-anchor="start">60 fps · 16.7 ms</text><line x1="40" x2="610" y1="195" y2="195" stroke="#6aa0c4" stroke-dasharray="4 4"/><text x="44" y="191" fill="#6aa0c4" font-size="11" text-anchor="start">180 fps · 5.6 ms</text><rect x="60" y="64.84117647058827" width="46" height="165" fill="#d94423"/><rect x="110" y="178.11764705882354" width="30" height="52" fill="#f0b36a"/><text x="83" y="62" fill="#f3e7cf" font-size="12" text-anchor="middle">26.7</text><text x="100" y="248" fill="#f3e7cf" font-size="13" text-anchor="middle">Edo 江戸</text><rect x="195" y="63.04999999999998" width="46" height="167" fill="#d94423"/><rect x="245" y="173.1764705882353" width="30" height="57" fill="#f0b36a"/><text x="218" y="60" fill="#f3e7cf" font-size="12" text-anchor="middle">27.0</text><text x="235" y="248" fill="#f3e7cf" font-size="13" text-anchor="middle">Meiji 明治</text><rect x="330" y="51.80882352941174" width="46" height="178" fill="#d94423"/><rect x="380" y="168.85294117647058" width="30" height="61" fill="#f0b36a"/><text x="353" y="49" fill="#f3e7cf" font-size="12" text-anchor="middle">28.9</text><text x="370" y="248" fill="#f3e7cf" font-size="13" text-anchor="middle">Modern 現代</text><rect x="465" y="55.76176470588234" width="46" height="174" fill="#d94423"/><rect x="515" y="176.26470588235293" width="30" height="54" fill="#f0b36a"/><text x="488" y="53" fill="#f3e7cf" font-size="12" text-anchor="middle">28.2</text><text x="505" y="248" fill="#f3e7cf" font-size="13" text-anchor="middle">2126</text></svg>
+<p class="tbc"><span lang="en">This is far from 180 fps. The game ran at about 27–29 ms per frame (roughly 35 fps) in this test, and the machine was busy with other programs at the time (load average about 12), so a clean run on an idle machine should be better. It is a baseline, not a claim. A proper proof on a phone, an older laptop and a 180 Hz desktop is still to do.</span><span lang="ja">180fpsには遠く及びません。このテストでは1フレーム約27〜29ms（約35fps）でした。しかも測定中、このPCは他のプログラムで混み合っていた（負荷平均約12）ため、空いた状態ならもっと良いはずです。これは基準値であり、性能の主張ではありません。スマートフォン、古いノートPC、180Hzのデスクトップでの正式な検証はこれからです。</span></p>
+<table>
+<tr><th><span lang="en">Era</span><span lang="ja">時代</span></th><th><span lang="en">Avg frame</span><span lang="ja">平均</span></th><th><span lang="en">Render step</span><span lang="ja">描画処理</span></th><th><span lang="en">Geometries</span><span lang="ja">ジオメトリ数</span></th></tr>
+<tr><td>Edo 江戸</td><td>26.7 ms</td><td>8.4 ms</td><td>2196</td></tr><tr><td>Meiji 明治</td><td>27.0 ms</td><td>9.2 ms</td><td>2219</td></tr><tr><td>Modern 現代</td><td>28.9 ms</td><td>9.9 ms</td><td>2168</td></tr><tr><td>2126</td><td>28.2 ms</td><td>8.7 ms</td><td>2232</td></tr>
+</table>
+<p><small><span lang="en">How: <code>claude-kit/scripts/measure-making-of.mjs</code>, medium quality, 1920×1080, at Senbon Torii, after 6 s, on an Apple A18 Pro in Chromium driven by Playwright. Every era held 156 textures (about 379 MB of texture memory) and 158 shader programs. I did not count draw calls or triangles, so none are given.</span><span lang="ja">測定方法：<code>claude-kit/scripts/measure-making-of.mjs</code>、画質は中、1920×1080、千本鳥居、6秒後、Apple A18 Pro上のヘッドレスChromium。どの時代もテクスチャ156枚（テクスチャメモリ約379MB）、シェーダー158本でした。描画コール数と三角形数は数えていないため、記載していません。</span></small></p>
+
+<h2><span lang="en">What you download</span><span lang="ja">ダウンロードの大きさ</span></h2>
+<table>
+<tr><td><span lang="en">Whole game folder (built)</span><span lang="ja">ゲーム一式（ビルド後）</span></td><td>38 MB</td></tr>
+<tr><td><span lang="en">Game code (one file, gzipped)</span><span lang="ja">ゲームのコード（gzip後）</span></td><td>0.6 MB (1.7 MB)</td></tr>
+<tr><td><span lang="en">Sky image (HDR)</span><span lang="ja">空の画像（HDR）</span></td><td>7.6 MB</td></tr>
+<tr><td><span lang="en">Textures (generated by code, then saved)</span><span lang="ja">テクスチャ（コード生成）</span></td><td>8.7 MB</td></tr>
+</table>
+<p><small><span lang="en">Measured from the production build folder. Not every file is fetched at the start.</span><span lang="ja">本番ビルドのフォルダから測定。すべてのファイルを最初に読み込むわけではありません。</span></small></p>
+<p><a href="credits.html"><span lang="en">Credits and licences</span><span lang="ja">クレジットとライセンス</span></a> · <a href="./"><span lang="en">Back to the start</span><span lang="ja">はじめに戻る</span></a></p>
+</main>
+<footer class="foot"><span>伏見稲荷 · Time Travel</span></footer>
+<script>(function(){var r=document.documentElement,k='site.lang',l;try{l=localStorage.getItem(k)}catch(e){}l=l||((navigator.language||'').toLowerCase().indexOf('ja')===0?'ja':'en');function s(v){r.dataset.lang=v;r.lang=v}s(l);document.getElementById('lang').addEventListener('click',function(){var v=r.dataset.lang==='ja'?'en':'ja';s(v);try{localStorage.setItem(k,v)}catch(e){}})})();</script>
+</body>
+</html>
