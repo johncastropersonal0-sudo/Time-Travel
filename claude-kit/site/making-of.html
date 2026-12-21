@@ -10,7 +10,7 @@
 </head>
 <body>
 <a class="skip" href="#main"><span lang="en">Skip to content</span><span lang="ja">本文へ移動</span></a>
-<header class="nav" id="top"><a class="brand" href="./" aria-label="Fushimi Inari · Time Travel"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M3 6q13 4 26 0v4H3zM5 13h22v3H5zM8 10h4v19H8zM20 10h4v19h-4z" fill="#d94423"/><rect x="44" y="6" width="12" height="12" fill="#d94423"/><text x="60" y="16" fill="#f3e7cf" font-size="12">avg frame ms</text><rect x="170" y="6" width="12" height="12" fill="#f0b36a"/><text x="186" y="16" fill="#f3e7cf" font-size="12">render step ms</text></svg><span>伏見稲荷</span></a>
+<header class="nav" id="top"><a class="brand" href="./" aria-label="伏見稲荷 Fushimi Inari · Time Travel"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M3 6q13 4 26 0v4H3zM5 13h22v3H5zM8 10h4v19H8zM20 10h4v19h-4z" fill="#d94423"/><rect x="44" y="6" width="12" height="12" fill="#d94423"/><text x="60" y="16" fill="#f3e7cf" font-size="12">avg frame ms</text><rect x="170" y="6" width="12" height="12" fill="#f0b36a"/><text x="186" y="16" fill="#f3e7cf" font-size="12">render step ms</text></svg><span>伏見稲荷</span></a>
 <div class="tools"><button class="lang" id="lang" type="button" aria-label="English / 日本語"><span lang="en">日本語</span><span lang="ja">English</span></button></div></header>
 <main class="doc" id="main">
 <h1><span lang="en">The making of</span><span lang="ja">制作の裏側</span></h1>
@@ -31,6 +31,14 @@
 </table>
 <p><small><span lang="en">How: <code>claude-kit/scripts/measure-making-of.mjs</code>, medium quality, 1920×1080, at Senbon Torii, after 6 s, on an Apple A18 Pro in Chromium driven by Playwright. Every era held 156 textures (about 379 MB of texture memory) and 158 shader programs. I did not count draw calls or triangles, so none are given.</span><span lang="ja">測定方法：<code>claude-kit/scripts/measure-making-of.mjs</code>、画質は中、1920×1080、千本鳥居、6秒後、Apple A18 Pro上のヘッドレスChromium。どの時代もテクスチャ156枚（テクスチャメモリ約379MB）、シェーダー158本でした。描画コール数と三角形数は数えていないため、記載していません。</span></small></p>
 
+<h2><span lang="en">Frame-rate proof, so far</span><span lang="ja">フレームレートの検証（現時点）</span></h2>
+<table>
+<tr><th><span lang="en">Quality</span><span lang="ja">画質</span></th><th>Edo</th><th>Meiji</th><th>Modern</th><th>2126</th></tr>
+<tr><td>High</td><td>41 fps</td><td>41 fps</td><td>42 fps</td><td>37 fps</td></tr>
+<tr><td>Medium</td><td>44 fps</td><td>41 fps</td><td>44 fps</td><td>39 fps</td></tr>
+<tr><td>Low</td><td>65 fps</td><td>68 fps</td><td>69 fps</td><td>58 fps</td></tr>
+</table>
+<p class="tbc"><span lang="en">Uncapped (display sync off), 1920×1080, at Senbon Torii, one Apple A18 Pro in Chromium driven by Playwright, while other programs were running. So 180 fps is not reached: about 40 fps on high and medium and about 60–70 on low. 1% lows were not captured. No phone, older laptop or 180 Hz desktop has been tested yet, so this is not a claim about any real player’s device.</span><span lang="ja">表示同期をオフにして計測。1920×1080、千本鳥居、Apple A18 Pro 1台、Playwright操作のChromium、他のプログラムが動いている状態。180fpsには届いておらず、高・中画質で約40fps、低画質で約60〜70fpsです。1%ローは取得していません。スマートフォン、古いノートPC、180Hzのデスクトップでは未検証で、実際のプレイヤー環境についての主張ではありません。</span></p>
 <h2><span lang="en">What you download</span><span lang="ja">ダウンロードの大きさ</span></h2>
 <table>
 <tr><td><span lang="en">Whole game folder (built)</span><span lang="ja">ゲーム一式（ビルド後）</span></td><td>38 MB</td></tr>

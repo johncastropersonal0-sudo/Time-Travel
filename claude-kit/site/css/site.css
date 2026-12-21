@@ -1,5 +1,5 @@
 /* Fushimi Inari · Time Travel: launch page. No frameworks, no web fonts, no outside requests. */
-:root{--night:#070b1d;--ink:#0b0d10;--paper:#f3e7cf;--vermilion:#d94423;--ember:#f0b36a;--mute:rgba(243,231,207,.72);--line:rgba(243,231,207,.16);
+:root{--night:#070b1d;--ink:#0b0d10;--paper:#f3e7cf;--vermilion:#c93c1c;--ember:#f0b36a;--mute:rgba(243,231,207,.72);--line:rgba(243,231,207,.16);
   --serif:ui-serif,Georgia,'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;--mono:ui-monospace,Menlo,Consolas,monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -27,7 +27,7 @@ html[data-lang=en] [lang=ja],html[data-lang=ja] [lang=en]{display:none!important
 
 /* ---- buttons ---- */
 .btn{display:inline-block;font:600 18px/1.2 var(--serif);letter-spacing:.05em;color:#fff;background:var(--vermilion);padding:15px 30px;border-radius:999px;text-decoration:none;border:1px solid rgba(255,214,150,.35);box-shadow:0 8px 28px rgba(217,68,35,.35);transition:transform .2s,box-shadow .2s,background .2s}
-.btn:hover{transform:translateY(-2px);background:#e5502c;box-shadow:0 12px 34px rgba(217,68,35,.5)}
+.btn:hover{transform:translateY(-2px);background:#d94423;box-shadow:0 12px 34px rgba(217,68,35,.5)}
 .btn.ghost{background:rgba(255,255,255,.06);border-color:rgba(243,231,207,.45);box-shadow:none}
 .btn.ghost:hover{background:rgba(255,255,255,.14)}
 .btn.small{font-size:15px;padding:9px 20px;box-shadow:none}
