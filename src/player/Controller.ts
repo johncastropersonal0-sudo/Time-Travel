@@ -12,7 +12,7 @@ const CLEAR_TAPS = [0, 0, 0.35, 0, 0.7, 0, 0.45, 0.4, 0.45, -0.4, 0, 0.45, 0, -0
 
 /** First-person controller: pointer-lock look, WASD, Shift brisk, C crouch; eye = groundY + 1.7 / 0.9 (damped). */
 export class Controller {
-  yaw = 0; pitch = 0;
+  yaw = 0; pitch = 0; sens = 1; invertY = false;
   readonly pos = new THREE.Vector3();   // feet position (y = ground surface)
   eyeY = 0;
   crouch = false;
@@ -45,8 +45,8 @@ export class Controller {
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => {
       if (!this.locked || this.scene) return;
-      this.yaw -= e.movementX * 0.0022;
-      this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - e.movementY * 0.0022));
+      this.yaw -= e.movementX * 0.0022 * this.sens;
+      this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - e.movementY * 0.0022 * this.sens * (this.invertY ? -1 : 1)));
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.dom;

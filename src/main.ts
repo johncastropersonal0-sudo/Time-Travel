@@ -59,10 +59,10 @@ async function main(): Promise<void> {
   let tierWhy = requested === 'auto' ? detected.why : 'chosen by you';
   let pr = Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap);
   const dynAllowed = new URLSearchParams(location.search).get('dyn') !== '0';
-  const adaptive = new AdaptiveQuality(dynAllowed && settings.state.dynRes);
+  const adaptive = new AdaptiveQuality(dynAllowed && settings.state.dynRes); let displayMs = 1000 / 60;
   {                                            // the display's frame interval, for the quality controller: the third shortest of 60 (frames that loading held up are longer)
     const gaps: number[] = []; let last = 0;
-    const probe = (t: number): void => { if (last) gaps.push(t - last); last = t; if (gaps.length < 60) requestAnimationFrame(probe); else adaptive.refreshMs = Math.min(1000 / 30, Math.max(4, gaps.sort((x, y) => x - y)[2])); };
+    const probe = (t: number): void => { if (last) gaps.push(t - last); last = t; if (gaps.length < 60) requestAnimationFrame(probe); else { displayMs = Math.min(1000 / 30, Math.max(4, gaps.sort((x, y) => x - y)[2])); adaptive.refreshMs = settings.state.fpsCap === 'off' ? displayMs : 1000 / Number(settings.state.fpsCap); }; };
     requestAnimationFrame(probe);
   }
   renderer.info.autoReset = false; // count draw calls across all composer passes
@@ -281,7 +281,7 @@ async function main(): Promise<void> {
   const coverMeshes: { m: THREE.InstancedMesh; c: THREE.Vector3; r: number; end: number }[] = [];
   const CULL_LAYER = 29;                       // meshes beyond their fade-out distance move here (the camera only draws layer 0)
   const applyRes = (): void => {
-    const eff = pr * adaptive.scale;
+    const eff = pr * adaptive.scale * settings.state.renderScale;
     renderer.setPixelRatio(eff);
     renderer.setSize(innerWidth, innerHeight);
     composer.setPixelRatio(eff);
@@ -322,6 +322,9 @@ async function main(): Promise<void> {
     else if (k === 'volume') audio.setVolume(st.volume);
     else if (k === 'muted') audio.setMuted(st.muted);
     else if (k === 'reducedMotion') applyMotion();
+    else if (k === 'renderScale') applyRes();
+    else if (k === 'fpsCap') { adaptive.refreshMs = st.fpsCap === 'off' ? displayMs : 1000 / Number(st.fpsCap); adaptive.reset(); }
+    else if (k === 'mouseSens' || k === 'invertY') { controller.sens = st.mouseSens; controller.invertY = st.invertY; }
   }
   function setWeather(id: WeatherId): void { weather.set(id); rig.reapply(); toast(`${weather.label.en} · ${weather.label.ja}  (${weather.label.kelvin})`); }
   // automated checks only: never part of a production build, and absent from normal play (see src/dev/testHook.ts)
@@ -359,8 +362,11 @@ async function main(): Promise<void> {
   const offset = sunDir.clone().multiplyScalar(120);
   const near: Nearest = { d: 0, s: 0, hw: 0, py: 0, px: 0, pz: 0 };                 // where along the path the player is (reused)
   const tierText = (): string => `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
+  controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY;
+  let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);
   renderer.setAnimationLoop(() => {
     const tFrame0 = performance.now();
+    const cap = settings.state.fpsCap; if (cap !== 'off') { const iv = 1000 / Number(cap) - 2; if (tFrame0 - lastDraw < iv) return; lastDraw = tFrame0; }          // the frame limit (battery saver): skip the frame, draw nothing
     clock.update();
     const rawDt = clock.getDelta();
     const dt = Math.min(rawDt, 0.05); // simulation step is clamped; the stats HUD gets the real frame time

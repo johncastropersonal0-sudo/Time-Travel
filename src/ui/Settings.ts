@@ -9,6 +9,7 @@ import type { TierName } from '../core/Quality';
  */
 export interface SettingsState {
   quality: TierName | 'auto'; dynRes: boolean; reflection: 'planar' | 'ssr' | 'env'; volume: number; muted: boolean; reducedMotion: boolean;
+  /** the most the render scale may be (0.5 to 1): the dynamic resolution only ever goes below it */ renderScale: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean;
 }
 export interface SettingsHooks {
   onChange: (s: SettingsState, key: keyof SettingsState) => void;
@@ -31,6 +32,7 @@ const CSS = `
 #settings button:hover,#settings button:focus-visible{background:rgba(255,255,255,.2);outline:2px solid rgba(255,214,150,.8)}
 #settings select:focus-visible,#settings input:focus-visible{outline:2px solid rgba(255,214,150,.8)}
 .reduce-motion #clock .ring,.reduce-motion #clock .scan,.reduce-motion #cnum{animation:none!important}
+.hi-contrast{filter:contrast(1.18) saturate(1.1)}.hi-contrast #hud,.hi-contrast #info,.hi-contrast #settings .card{background:#000!important;color:#fff!important}.large-text #hud,.large-text #info,.large-text #settings .card,.large-text .speech{font-size:120%!important}
 .reduce-motion *{transition-duration:.01ms!important}
 @media (prefers-reduced-motion: reduce){#clock .ring,#clock .scan,#cnum{animation:none!important}*{transition-duration:.01ms!important}}
 `;
@@ -44,7 +46,7 @@ export class SettingsPanel {
 
   constructor(private hooks: SettingsHooks) {
     const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const def: SettingsState = { quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, muted: false, reducedMotion: prefersReduced };
+    const def: SettingsState = { quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, muted: false, reducedMotion: prefersReduced, renderScale: 1, fpsCap: 'off', mouseSens: 1, invertY: false, highContrast: false, largeText: false };
     let saved: Partial<SettingsState> = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SettingsState>; } catch { /* ignore a corrupt value */ }
     this.state = { ...def, ...saved };
@@ -61,6 +63,12 @@ ${sel('s-weather', 'Weather and light (V)', WEATHER_ORDER.map((w) => [w, `${WEAT
 <label class="row" for="s-vol"><span>Volume</span><input type="range" id="s-vol" min="0" max="1" step="0.05" value="${this.state.volume}"></label>
 ${chk('s-mute', 'Mute audio (M)', this.state.muted)}
 ${chk('s-motion', 'Reduce motion', this.state.reducedMotion, 'Fewer falling leaves and particles and no flashing time-travel effects.')}
+<label class="row" for="s-scale"><span>Render scale (most) · 解像度<div class="hint">Lower is lighter on weak devices. Dynamic resolution stays at or under this.</div></span><input type="range" id="s-scale" min="0.5" max="1" step="0.05" value="${this.state.renderScale}"></label>
+${sel('s-fps', 'Frame limit · フレーム上限', [['off', 'None (display speed)'], ['60', '60 fps'], ['30', '30 fps (battery saver)']], this.state.fpsCap)}
+<label class="row" for="s-sens"><span>Mouse sensitivity · 感度</span><input type="range" id="s-sens" min="0.4" max="2.5" step="0.1" value="${this.state.mouseSens}"></label>
+${chk('s-inv', 'Invert vertical look', this.state.invertY)}
+${chk('s-contrast', 'High contrast · ハイコントラスト', this.state.highContrast)}
+${chk('s-large', 'Large text · 大きな文字', this.state.largeText)}
 <button id="s-restart" type="button">Restart the journey · 旅をはじめから</button> <button id="s-close" type="button">Close (Esc)</button></div>`;
     document.body.appendChild(this.root);
     this.weatherSel = this.root.querySelector('#s-weather') as HTMLSelectElement;
@@ -75,16 +83,19 @@ ${chk('s-motion', 'Reduce motion', this.state.reducedMotion, 'Fewer falling leav
     q<HTMLInputElement>('#s-vol').addEventListener('input', (e) => { this.state.volume = Number((e.target as HTMLInputElement).value); this.hooks.onChange(this.state, 'volume'); });
     bind('#s-mute', 'muted', (e) => e.checked);
     bind('#s-motion', 'reducedMotion', (e) => e.checked);
+    bind('#s-scale', 'renderScale', (e) => Number(e.value)); bind('#s-fps', 'fpsCap', (e) => e.value as SettingsState['fpsCap']); bind('#s-sens', 'mouseSens', (e) => Number(e.value));
+    bind('#s-inv', 'invertY', (e) => e.checked); bind('#s-contrast', 'highContrast', (e) => e.checked); bind('#s-large', 'largeText', (e) => e.checked);
     this.weatherSel.addEventListener('change', () => this.hooks.onWeather(this.weatherSel.value as WeatherId));
     q('#s-restart').addEventListener('click', () => { this.hooks.onRestart(); this.close(); });
     q('#s-close').addEventListener('click', () => this.close());
     this.root.addEventListener('mousedown', (e) => { if (e.target === this.root) this.close(); });
     // keep the game's key handlers (WASD, E, M ...) from firing while a control has focus; Escape / O close the panel
     this.root.addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyO') { this.close(); } e.stopPropagation(); });
-    document.documentElement.classList.toggle('reduce-motion', this.state.reducedMotion);
+    this.classes();
   }
+  private classes(): void { const c = document.documentElement.classList; c.toggle('reduce-motion', this.state.reducedMotion); c.toggle('hi-contrast', this.state.highContrast); c.toggle('large-text', this.state.largeText); }
 
-  private save(): void { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage may be unavailable */ } document.documentElement.classList.toggle('reduce-motion', this.state.reducedMotion); }
+  private save(): void { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage may be unavailable */ } this.classes(); }
   /** push a change made elsewhere (M key, F key) into the controls and storage */
   sync(patch: Partial<SettingsState>): void {
     Object.assign(this.state, patch); this.save();
