@@ -27,6 +27,7 @@ import { buildGrandGate, GRAND_ERAS, loadToriiModel, type ToriiModel } from './T
 import { RuinedCity } from './RuinedCity';
 import { buildEraProps, type EraProp } from './EraProps';
 import { Blossoms } from './Blossoms';
+import { Roadside } from './Roadside';
 import type { ValleySites } from './FarLand';
 import { buildUndergrowth } from './Undergrowth';
 import { ERA_GROUND } from '../materials/Materials';
@@ -351,6 +352,7 @@ export class World {
       leaves.push({ x: f.x, y: this.groundAt(f.x, f.z), z: f.z });
     }
     this.group.add(buildLeafLitter(leaves, m, rand));
+    const side = new Roadside(this); this.group.add(side.group); this.eraProps.push(...side.props); this.disposables.push(side);
     this.blossoms = new Blossoms(this); this.group.add(this.blossoms.mesh); this.disposables.push(this.blossoms);
     this.eraProps.push({ obj: this.blossoms.mesh, mask: eraBits((p) => p.props.family === 'edo' || p.props.family === 'meiji') });
     // --- era layers (rails, lamps, signs, skyline) + wind-reactive ferns ---
