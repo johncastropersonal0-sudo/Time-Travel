@@ -32,18 +32,19 @@ export class Roadside {
     place(mergeGeometries(body)!, mat({ color: 0xc8c8cc, roughness: 0.4, metalness: 0.6 }), MODERN, 'vending-body');
     place(mergeGeometries(panel)!, mat({ color: 0x223040, emissive: 0xcfe4ff, emissiveIntensity: 1.6, roughness: 0.3 }), MODERN, 'vending-glow');
 
-    // paper lanterns: a pole each side and a string of red lanterns between them
-    const pole: THREE.BufferGeometry[] = [], lamp: THREE.BufferGeometry[] = [];
-    for (const ds of [14, 24]) {
-      const a = at(seg.s0 + ds, -5.2), b = at(seg.s0 + ds, 5.2);
-      for (const q of [a, b]) pole.push(put(new THREE.CylinderGeometry(0.07, 0.09, 4.2, 6).translate(0, 2.1, 0), q.f.x, q.y, q.f.z, 0));
-      for (let i = 1; i < 7; i++) {
-        const t = i / 7, x = a.f.x + (b.f.x - a.f.x) * t, z = a.f.z + (b.f.z - a.f.z) * t, y0 = a.y + (b.y - a.y) * t, sag = Math.sin(t * Math.PI) * 0.35;
-        lamp.push(put(new THREE.SphereGeometry(0.26, 10, 8).scale(1, 1.25, 1).translate(0, 3.5 - sag, 0), x, y0, z, 0));
-      }
+    // paper lanterns on posts along both edges of the plaza: a post with a short arm, a ribbed paper cylinder with dark caps
+    const pole: THREE.BufferGeometry[] = [], paper: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [];
+    for (let ds = 8; ds <= 36; ds += 7) for (const lat of [-5.4, 5.4]) {
+      const q = at(seg.s0 + ds, lat), ax = (lat < 0 ? 1 : -1) * 0.45;       // the arm reaches toward the path
+      const o = (g: THREE.BufferGeometry, dx: number, y: number): THREE.BufferGeometry => { g.translate(dx, y, 0); return put(g, q.f.x, q.y, q.f.z, q.yaw); };
+      pole.push(o(new THREE.CylinderGeometry(0.06, 0.08, 3.1, 6), 0, 1.55));
+      pole.push(o(new THREE.BoxGeometry(Math.abs(ax) * 2, 0.06, 0.06), ax, 3.05));
+      paper.push(o(new THREE.CylinderGeometry(0.2, 0.2, 0.52, 10), ax * 2, 2.62));
+      caps.push(o(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 10), ax * 2, 2.9), o(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 10), ax * 2, 2.35));
     }
     place(mergeGeometries(pole)!, mat({ color: 0x3a2a1e, roughness: 0.9 }), OLD, 'lantern-poles');
-    place(mergeGeometries(lamp)!, mat({ color: 0xb83a24, emissive: 0xe85a24, emissiveIntensity: 0.5, roughness: 0.6 }), OLD, 'paper-lanterns');
+    place(mergeGeometries(caps)!, mat({ color: 0x1a1410, roughness: 0.7 }), OLD, 'lantern-caps');
+    place(mergeGeometries(paper)!, mat({ color: 0xc8452a, emissive: 0xe8641f, emissiveIntensity: 0.9, roughness: 0.6 }), OLD, 'paper-lanterns');
   }
   dispose(): void { this.geos.forEach((g) => g.dispose()); this.mats.forEach((m) => m.dispose()); }
 }
