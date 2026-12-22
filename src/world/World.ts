@@ -443,7 +443,7 @@ export class World {
     const ground = (mask: number): THREE.MeshStandardMaterial => {
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
       applyPBRSet(m, forest, 0.55); this.disposables.push(m);
-      patchWeathering(m, { worldUV: 1 / 6, instanced: false, moss: 0.8, weather: 0.2, era: ERA_GROUND, mask });
+      patchWeathering(m, { worldUV: 1 / 6, instanced: false, moss: 0.8, weather: 0.2, era: ERA_GROUND, mask, carpet: true });
       return m;
     };
     const all = ground(15), future = ground(8);

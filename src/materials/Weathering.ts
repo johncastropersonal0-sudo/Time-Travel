@@ -10,6 +10,7 @@ export const ALL_ERAS = 15;
 /** Uniforms shared by every patched material. */
 export const sharedUniforms = {
   uWetness: { value: 0 },
+  uCarpet: { value: 1 },       // 1 on the high tier: a carpet of small leaves over the ground, as in photo 01 of the reference set
   uPuddle: { value: 1 },       // 1 on the high tier: standing water on flat ground in rain; 0 elsewhere
   uTime: { value: 0 },
   uWind: { value: 0.6 },
@@ -106,6 +107,8 @@ export function setEraBlend(a: EraId, b: EraId): void {
 
 export interface WeatheringOpts {
   worldUV: number;
+  /** ground only: a mosaic of small green, yellow and rust leaves over up-facing surfaces (high tier, within 45 m) */
+  carpet?: boolean;
   instanced: boolean;
   moss?: number;
   weather?: number;
@@ -185,15 +188,16 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   if (o.sss) defines.WX_SSS = o.sss.toFixed(3);
   if (o.crack) defines.WX_CRACK = o.crack.toFixed(3);
   if (o.topple) defines.WX_TOPPLE = 1;
+  if (o.carpet) defines.WX_CARPET = 1;
   if (o.farDim) defines.WX_FARDIM = 1;
   mat.defines = { ...(mat.defines ?? {}), ...defines };
   const u = mkU(o.mask ?? ALL_ERAS);
   eraRegistry.push({ u, params: o.era ?? [IDENT, IDENT, IDENT, IDENT] });
   mat.userData.eraU = u; mat.userData.worldUV = !o.ownUV;
-  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl3`;
+  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${!!o.carpet}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl3`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uWetness: sharedUniforms.uWetness, uPuddle: sharedUniforms.uPuddle, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
+      uWetness: sharedUniforms.uWetness, uPuddle: sharedUniforms.uPuddle, uCarpet: sharedUniforms.uCarpet, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
       uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, uGateBuild: gateBuildUniform, ...u,
     });
@@ -344,7 +348,7 @@ varying vec2 vWxUv;
 #ifdef WX_PEEL
 varying vec3 vLP;
 #endif
-uniform float uWetness; uniform float uPuddle; uniform float uTime;
+uniform float uWetness; uniform float uPuddle; uniform float uCarpet; uniform float uTime;
 uniform float uCloud; uniform float uDapple; uniform sampler2D uCloudTex; uniform sampler2D uDappleTex; uniform float uFarDim;
 uniform vec3 uSunView; uniform vec3 uSunColor;
 uniform vec3 uTintA; uniform vec3 uTintB; uniform vec4 uParA; uniform vec4 uParB; uniform float uMask;
@@ -403,6 +407,27 @@ float wxPeel = 0.0;
 diffuseColor.rgb *= 1.0 - clamp(0.3 * (vWeather + wxPar.z), 0.0, 0.6) * wxN(vWP.xz * 1.7 + vWP.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.24, 0.04) * (0.65 + 0.75 * wxNoise), wxMoss);
 diffuseColor.rgb *= mix(1.0, 0.62, uWetness);
+#ifdef WX_CARPET
+if (uCarpet > 0.0) { // leaf carpet: nearest-of-nine feature points make oval leaves of random size and colour with dark gaps between them
+  float cpD = length(vViewPosition);
+  float cpFade = smoothstep(60.0, 22.0, cpD);
+  if (cpFade > 0.0) {
+    vec2 cpP = vWP.xz * 4.6, cpI = floor(cpP), cpF = fract(cpP);
+    float cpBest = 9.0, cpId = 0.0; vec2 cpV = vec2(0.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j)), h2 = fract(sin(vec2(dot(cpI + g, vec2(127.1, 311.7)), dot(cpI + g, vec2(269.5, 183.3)))) * 43758.5453);
+      vec2 d = g + h2 - cpF; float dd = dot(d * vec2(1.0, 1.55), d * vec2(1.0, 1.55));
+      if (dd < cpBest) { cpBest = dd; cpId = fract(h2.x * 7.31 + h2.y * 3.17); cpV = d; }
+    }
+    float leaf = smoothstep(0.44, 0.24, sqrt(cpBest));
+    vec3 lc = cpId < 0.45 ? vec3(0.10, 0.27, 0.05) : cpId < 0.8 ? vec3(0.17, 0.34, 0.06) : cpId < 0.95 ? vec3(0.30, 0.38, 0.07) : vec3(0.36, 0.17, 0.06);
+    lc *= 0.75 + 0.5 * fract(cpId * 17.0 + cpV.x);
+    float cpFlat = smoothstep(0.88, 0.97, abs(normalize(cross(dFdx(vWP), dFdy(vWP))).y));
+    float cpK = cpFade * cpFlat * uCarpet;
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.45, cpK), lc, leaf * 0.85 * cpK);
+  }
+}
+#endif
 #ifdef WX_CRACK
 { // Reclaimed Future paving: patchy voronoi cracks, dark in the crack and green where plants have crept in
   float cf = mix(step(2.5, uEraA), step(2.5, uEraB), wxBlend) * smoothstep(0.55, 0.9, vWN.y) * WX_CRACK;
