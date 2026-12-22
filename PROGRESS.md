@@ -620,3 +620,6 @@ High tier only (`uCarpet`, `WX_CARPET` in Weathering.ts, on the terrain ground m
 
 ## 55. Softer blossom crowns
 12 smaller, finer puffs per cherry tree instead of 6 big blobs, with three-octave surface wobble and per-vertex colour: paler on top, deeper underneath, scattered petal flecks. Same single draw call and tier scaling; trees stay 1900. Checks: tsc and verify:visual --gpu pass.
+
+## 56. Modern skyline readable from the lookout
+The far land (city, valley, mountains' foot) was lost in the golden haze; from the Valley Lookout the modern city was an empty glow. `farMaterial` now keeps 30% of its own unhazed colour (still goes through the custom height-fog chunk). The tower is banded red and white with a glass observation deck. Era masks unchanged; trees stay 1900. Note: the tall brown column seen near the entrance is the house marker beam, not part of the skyline. Checks: tsc and verify:visual --gpu pass.

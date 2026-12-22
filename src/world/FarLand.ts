@@ -74,7 +74,10 @@ function farMaterial(mask: number): THREE.MeshBasicMaterial {
   const known = mats.get(mask); if (known) return known;
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); m.color = SKYLINE_TINT; m.customProgramCacheKey = () => 'far-land';
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
+    // the city keeps some of its own colour in the haze: pale towers stay readable instead of melting into one tone
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `vec3 farLit = gl_FragColor.rgb;
+#include <fog_fragment>
+gl_FragColor.rgb = mix(gl_FragColor.rgb, farLit, 0.3);`).replace('#include <color_fragment>', `
 float winK = vColor.a; diffuseColor.rgb *= vColor.rgb;
 if (winK > 0.01) {
   vec3 wn = cross(dFdx(vEWP), dFdy(vEWP)); vec2 t = normalize(vec2(-wn.z, wn.x) + 1e-6); vec2 q = vec2(dot(vEWP.xz, t) / 3.1, (vEWP.y + 14.0) / 3.4), f = fract(q), w = vec2(length(vec2(dFdx(vEWP.x), dFdx(vEWP.z))) + length(vec2(dFdy(vEWP.x), dFdy(vEWP.z))), fwidth(vEWP.y)) / vec2(3.1, 3.4);
@@ -152,7 +155,8 @@ function city(sites: ValleySites, river: (x: number) => number, add: (o: THREE.O
     sites.fronts.city.push(x, Y, z - d / 2, w, h);
   }
   const m = f[1], t = hex(0xf2f3f4); m.box(hex(0xb9c2c8), 190, 42, 60, 120, Y, 640, 0, 1); m.box(hex(0x8fa0ac), 60, 48, 40, 60, Y, 640, 0, 1); m.box(hex(0xc8ccd0), 48, 9, 48, 240, Y, 720, 0, 1);
-  m.shaft(t, 5.2, 3.4, 100, 10, 240, Y + 9, 720); m.shaft(hex(0xd8463a), 3.4, 8.5, 7, 12, 240, Y + 106, 720); m.shaft(t, 8.5, 7.6, 5, 12, 240, Y + 113, 720); m.shaft(t, 7.6, 1, 3, 12, 240, Y + 118, 720); m.shaft(hex(0xd8463a), 1, 0.4, 24, 6, 240, Y + 121, 720);
+  for (let b = 0; b < 5; b++) m.shaft(b % 2 ? hex(0xd8463a) : t, 5.2 - b * 0.38, 5.2 - (b + 1) * 0.38, 20, 10, 240, Y + 9 + b * 20, 720);
+  m.box(hex(0x9fb4c0), 17, 6, 17, 240, Y + 96, 720, 0.4, 1); m.shaft(hex(0xd8463a), 3.4, 8.5, 7, 12, 240, Y + 106, 720); m.shaft(t, 8.5, 7.6, 5, 12, 240, Y + 113, 720); m.shaft(t, 7.6, 1, 3, 12, 240, Y + 118, 720); m.shaft(hex(0xd8463a), 1, 0.4, 24, 6, 240, Y + 121, 720);
   for (const o of f) add(o.mesh(VAL_CITY, 'sky-modern'), VAL_CITY);
 }
 
