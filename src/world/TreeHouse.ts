@@ -28,7 +28,7 @@ export async function loadTreeHouse(maxAniso = 4): Promise<THREE.Group> {
       s.dispose(); const d = NAMES[s.name]; if (!d) return new THREE.MeshStandardMaterial({ color: 0xb0a090, roughness: 0.9 });
       const mat = new THREE.MeshStandardMaterial({ map: tex(`${d.base}_Base_color.jpg`, true), normalMap: tex(`${d.base}_Normal_OpenGL.jpg`, false), roughness: d.rough, metalness: d.metal ?? 0 });
       if (d.opacity) { mat.alphaMap = tex(d.opacity, false); mat.transparent = true; mat.depthWrite = false; mat.side = THREE.DoubleSide; }
-      if (s.name === 'Floor') mat.side = THREE.DoubleSide;                                   // the floor is one flat sheet: seen from below it must not be see-through
+      mat.side = THREE.DoubleSide;                                                           // the walls, floor and roof are single sheets: seen from inside or below they must not be see-through
       mat.name = s.name; return mat;
     });
     if (m.material.length === 1) m.material = m.material[0];
@@ -90,4 +90,24 @@ export function walkableParts(model: THREE.Object3D): { floors: FloorPiece[]; fo
     for (const [k, pts] of treads) { const y = k * 0.1 + 0.02, f = piece(pts, y, true); f.hx += 0.18; f.hz += 0.18; floors.push(f); if (!foot || y < foot.y) foot = { x: f.cx, z: f.cz, y }; }
   });
   const f = foot as { x: number; z: number } | null; return { floors, foot: f ? { x: f.x, z: f.z } : null };
+}
+
+/** removes the triangles of the model's `Floor` sheet that lie between two world heights (the balcony deck) */
+export function removeDeck(model: THREE.Object3D, y0: number, y1: number): void {
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
+    const g = m.geometry, pos = g.attributes.position; if (!g.index) g.setIndex(Array.from({ length: pos.count }, (_, i) => i)); const idx = g.index!;
+    const out: number[] = [], groups: { start: number; count: number; materialIndex: number }[] = [];
+    for (const grp of g.groups) {
+      const start = out.length, deck = m.material[grp.materialIndex ?? 0].name === 'Floor';
+      for (let i = grp.start; i < grp.start + grp.count; i += 3) {
+        const i0 = idx.getX(i), i1 = idx.getX(i + 1), i2 = idx.getX(i + 2);
+        if (deck) { a.fromBufferAttribute(pos, i0).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pos, i2).applyMatrix4(m.matrixWorld); const y = (a.y + b.y + c.y) / 3; if (y > y0 && y < y1) continue; }
+        out.push(i0, i1, i2);
+      }
+      groups.push({ start, count: out.length - start, materialIndex: grp.materialIndex ?? 0 });
+    }
+    g.setIndex(out); g.clearGroups(); for (const q of groups) g.addGroup(q.start, q.count, q.materialIndex);
+  });
 }

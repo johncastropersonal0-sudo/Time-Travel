@@ -1,5 +1,5 @@
-interface Circle { t: 0; x: number; z: number; r: number; m: number; top: number }
-interface Obb { t: 1; cx: number; cz: number; hx: number; hz: number; c: number; s: number; m: number; top: number }
+interface Circle { t: 0; x: number; z: number; r: number; m: number; top: number; base: number }
+interface Obb { t: 1; cx: number; cz: number; hx: number; hz: number; c: number; s: number; m: number; top: number; base: number }
 type Item = Circle | Obb;
 
 const CELL = 8;
@@ -24,15 +24,16 @@ export class Colliders {
   }
 
   /** `top` = absolute world height of the obstacle's top; a player whose feet are at or above it passes over (jumping). Default: blocks at any height. */
-  addCircle(x: number, z: number, r: number, m = 15, top = Infinity): void {
-    this.put({ t: 0, x, z, r, m, top }, x - r, z - r, x + r, z + r);
+  addCircle(x: number, z: number, r: number, m = 15, top = Infinity, base = -Infinity): void {
+    this.put({ t: 0, x, z, r, m, top, base }, x - r, z - r, x + r, z + r);
   }
 
   /** Oriented box: yaw rotates local (x,z) into world like Object3D.rotation.y. */
-  addObb(cx: number, cz: number, hx: number, hz: number, yaw: number, m = 15, top = Infinity): void {
+  /** `base` = absolute height of the underside (a wall of an upper floor): it only blocks a body that reaches up to it (feet + 1.7 m) */
+  addObb(cx: number, cz: number, hx: number, hz: number, yaw: number, m = 15, top = Infinity, base = -Infinity): void {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const ex = Math.abs(c) * hx + Math.abs(s) * hz, ez = Math.abs(s) * hx + Math.abs(c) * hz;
-    this.put({ t: 1, cx, cz, hx, hz, c, s, m, top }, cx - ex, cz - ez, cx + ex, cz + ez);
+    this.put({ t: 1, cx, cz, hx, hz, c, s, m, top, base }, cx - ex, cz - ez, cx + ex, cz + ez);
   }
 
   hit(x: number, z: number, pr: number, feetY = -Infinity): boolean {
@@ -42,7 +43,7 @@ export class Colliders {
       const a = this.grid.get(key(ix, iz));
       if (!a) continue;
       for (const it of a) {
-        if (!(it.m & this.bit) || feetY >= it.top) continue;
+        if (!(it.m & this.bit) || feetY >= it.top || feetY + 1.7 <= it.base) continue;
         if (it.t === 0) {
           const dx = x - it.x, dz = z - it.z, rr = it.r + pr;
           if (dx * dx + dz * dz < rr * rr) return true;

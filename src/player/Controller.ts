@@ -136,7 +136,7 @@ export class Controller {
   private clearance(): number {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), fx = -sy, fz = -cy, rx = cy, rz = -sy;
     let h = -Infinity;
-    for (let i = 0; i < CLEAR_TAPS.length; i += 2) { const a = CLEAR_TAPS[i], b = CLEAR_TAPS[i + 1], y = this.world.walkAt(this.pos.x + fx * a + rx * b, this.pos.z + fz * a + rz * b); if (y > h) h = y; }
+    for (let i = 0; i < CLEAR_TAPS.length; i += 2) { const a = CLEAR_TAPS[i], b = CLEAR_TAPS[i + 1], y = this.world.walkAt(this.pos.x + fx * a + rx * b, this.pos.z + fz * a + rz * b, this.pos.y); if (y > h) h = y; }
     return h + 0.34;
   }
 

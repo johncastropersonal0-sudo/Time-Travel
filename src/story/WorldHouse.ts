@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { World } from '../world/World';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Bedroom } from './Bedroom';
+import { HomeFloors, LEVEL3 } from './HomeFloors';
 
 /**
  * "Explore the whole world" (`?world`): the small bedroom the player woke up in at the end of the story, standing for good on the mountain in
@@ -21,13 +22,15 @@ export class WorldHouse {
   readonly at = new THREE.Vector3(); readonly outside = new THREE.Vector3();
   /** raised on a stone tower exactly where the ending's bedroom hangs: `landing` is the doorway up there, `outside` the foot of the tower on the ground */
   readonly landing = new THREE.Vector3(); readonly raised: boolean;
+  /** the middle of floor 1 (kitchen and living room, on the platform); `at` is then the middle of the user's room on floor 3 */
+  readonly kitchenAt = new THREE.Vector3(); floors: HomeFloors | null = null;
   private room: Bedroom; private t = 0;
   private beam!: THREE.Mesh; private tag!: HTMLDivElement;
 
   /** `near`: where to look for the clearing first (the ending's valley); by default near the start of the path */
-  constructor(private world: World, private near?: { x: number; z: number }) {
+  constructor(private world: World, private near?: { x: number; z: number }, private tier: 'low' | 'medium' | 'high' = 'high') {
     this.raised = !!near; const site = this.findSite();
-    this.at.set(site.x, site.y, site.z);
+    this.at.set(site.x, site.y, site.z); this.kitchenAt.copy(this.at); if (this.raised) this.at.y += LEVEL3;     // the user's room is on the top floor
     const { x, y, z } = this.at, g = this.group;
     this.room = new Bedroom({ open: true }); this.room.place(x, y, z); g.add(this.room.group);
 
@@ -72,10 +75,9 @@ export class WorldHouse {
     const dx = S + PASS, gDoor = this.world.groundAt(x + dx + 0.5, z + 1.05), n = this.raised ? 0 : Math.max(1, Math.ceil((y - gDoor) / 0.2)), depth = 0.4;
     this.floor(0, 0, S, S, y); this.floor(S + PASS / 2, 1.05, PASS / 2 + 0.1, 0.45, y);
     for (let j = 0; j < n; j++) { const top = y - 0.2 * (j + 1), x0 = dx + j * depth; box(stone, x0, x0 + depth, Math.min(low, top) - y - 0.3, top - y, 0.5, 1.6); this.floor(x0 + depth / 2, 1.05, depth / 2, 0.55, top); }
-    if (this.raised) { this.floor(dx + 0.3, 1.05, 0.5, 0.55, y); this.landing.set(x + dx - 0.2, y, z + 1.05); box(wood, dx + 0.78, dx + 0.84, 0, 1.0, 0.5, 1.6); }   // a little landing with a rail: the way down is the stone lift
     this.outside.set(x + dx + (this.raised ? 1.6 : n * depth + 0.3), 0, z + 1.05); this.outside.y = this.world.groundAt(this.outside.x, this.outside.z);
     // walls stop the player (the low table too); the passage is open at its end
-    const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top);
+    const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top, this.raised ? y - 0.1 : -Infinity);
     wall(0, -S - 0.07, S + T, 0.07); wall(0, S + 0.07, S + T, 0.07); wall(-S - 0.07, 0, 0.07, S + T);
     wall(S + 0.07, (-S - T + 0.6) / 2, 0.07, (S + T + 0.6) / 2); wall(S + 0.07, (1.5 + S + T) / 2, 0.07, (S + T - 1.5) / 2);
     wall(S + PASS / 2, 0.6 - 0.07, PASS / 2 + 0.1, 0.07); wall(S + PASS / 2, 1.5 + 0.07, PASS / 2 + 0.1, 0.07);
@@ -88,12 +90,13 @@ export class WorldHouse {
 
   /** the supplied tree house stands on the ground at the middle of the room, its main floor at the height of the room's floor; the walls inside the room's volume are cut away so the room is its inner chamber */
   private async treeHouse(): Promise<void> {
-    const { loadTreeHouse, carveRoom, walkableParts } = await import('../world/TreeHouse');
-    const model = await loadTreeHouse(), { x, y, z } = this.at, w = this.world;
-    let g = Infinity; for (let a = 0; a < 8; a++) g = Math.min(g, w.terrainAt(x + Math.cos(a * 0.785) * 5, z + Math.sin(a * 0.785) * 5)); g = Math.min(g, y - PLATFORM);
-    model.position.set(x, g - 0.25, z); model.updateMatrixWorld(true);
+    const { loadTreeHouse, carveRoom, removeDeck, walkableParts } = await import('../world/TreeHouse');
+    const model = await loadTreeHouse(), { x, y, z } = this.at, w = this.world, k = this.kitchenAt;
+    model.position.set(x, k.y - 5.81, z); model.updateMatrixWorld(true);
     carveRoom(model, new THREE.Box3(new THREE.Vector3(x - S - 0.5, y + 0.12, z - S - 0.5), new THREE.Vector3(x + S + PASS + 1.0, y + H + 1.2, z + S + 0.5)));
+    removeDeck(model, y - 0.15, y + 0.15);                                                         // the model's balcony floor: HomeFloors builds its own, with a stairwell
     this.group.add(model); model.traverse((o) => o.layers.disable(1));
+    this.floors = new HomeFloors(w, x, z, k.y, this.tier); this.group.add(this.floors.group);
     const parts = walkableParts(model);
     for (const f of parts.floors) w.addFloor(f.cx, f.cz, f.hx, f.hz, f.yaw, f.y);
     w.colliders.addObb(x, z, 1.5, 1.5, 0, 15, Infinity);                                          // the trunk
@@ -167,5 +170,7 @@ export class WorldHouse {
 
   update(dt: number): void { this.t += dt; this.room.update(this.t); }
   /** a wall of the house furniture that blocks the player (offsets from the middle of the room, height `top`) */
-  walls(cx: number, cz: number, hx: number, hz: number, top: number): void { this.world.colliders.addObb(this.at.x + cx, this.at.z + cz, hx, hz, 0, 15, top); }
+  walls(cx: number, cz: number, hx: number, hz: number, top: number): void { this.world.colliders.addObb(this.at.x + cx, this.at.z + cz, hx, hz, 0, 15, this.at.y + top - 0.0, this.raised ? this.at.y - 0.1 : -Infinity); }
+  /** a piece of furniture on floor 1 that stops the player (world x, z; `top` metres above the platform) */
+  kitchenWall(x: number, z: number, hx: number, hz: number, top: number, yaw = 0): void { this.world.colliders.addObb(x, z, hx, hz, yaw, 15, this.kitchenAt.y + top); }
 }

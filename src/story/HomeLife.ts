@@ -30,14 +30,23 @@ const PLACE: Record<string, [number, number, number, number | undefined]> = {
   'dining': [-1.2, 0.75, 1.25, undefined],
 };
 
+/** the kitchen corner is built in its own frame (counter along the +z wall, facing -z) and then stood against the west wall of floor 1, turned to face east */
+const KITCHEN = new Set(['kitchen', 'cooker', 'stove', 'mom', 'sink', 'shelf', 'dining']), KIT = { x: -1.8, z: -1.3, yaw: -Math.PI / 2 };
+
 export class HomeLife implements Aimable {
   readonly busy = false;
   private mom = new Mother(); private mats: THREE.Material[] = []; private geos: THREE.BufferGeometry[] = [];
   private pos = new THREE.Vector3(); private to = new THREE.Vector3(); private look = new THREE.Vector3(); private near: Spot | null = null; private list: Spot[] = [];
 
   constructor(private house: WorldHouse, private read: (title: Text, sub: string, text: Text) => void, spots: HomePack['spots'], private fill: <T extends Text>(l: T) => T, private audio?: { cue(k: 'read'): void }, private go?: (x: number, z: number, yaw: number) => void) {
-    this.list = spots.filter((o) => PLACE[o.id]).map((o) => { const [px, py, pz, r] = PLACE[o.id]!; return { x: px, y: py, z: pz, r, title: o.title, text: o.text }; });
-    const { x, y, z } = house.at, g = house.group;
+    const k = house.kitchenAt, at = house.at;
+    // a spot's offset from the middle of the user's room: for the kitchen, the turned frame of the kitchen mapped into the world
+    this.list = spots.filter((o) => PLACE[o.id]).map((o) => {
+      const [px, py, pz, r] = PLACE[o.id]!; if (!house.raised || !KITCHEN.has(o.id)) return { x: px, y: py, z: pz, r, title: o.title, text: o.text };
+      return { x: k.x + KIT.x - pz - at.x, y: k.y + py - at.y, z: k.z + KIT.z + px - at.z, r, title: o.title, text: o.text };
+    });
+    const g = house.group, x = 0, y = 0, z = 0, kit = new THREE.Group();
+    if (house.raised) { kit.position.set(k.x + KIT.x, k.y, k.z + KIT.z); kit.rotation.y = KIT.yaw; g.add(kit); }
     const m = (c: number, rough = 0.8, metal = 0): THREE.MeshStandardMaterial => { const k = new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }); this.mats.push(k); return k; };
     const wood = m(0x6a4a30), dark = m(0x23201d, 0.5, 0.4), steel = m(0xb9bdc2, 0.35, 0.7), white = m(0xeeeae0, 0.6), bowl = m(0x3d5f8a, 0.5), warm = m(0xe8b25a, 0.5, 0.3);
     const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -51,10 +60,11 @@ export class HomeLife implements Aimable {
     box(wood, 0.4, 1.5, 1.62, 1.5, 0.04, 0.2); for (const bx of [0.0, 0.3, 0.6, 0.9]) cyl(bowl, bx, 1.55, 1.62, 0.07, 0.07);
     box(wood, -1.2, 0.55, 1.25, 0.7, 0.06, 0.7); for (const [sx, sz] of [[-1.45, 1.0], [-0.95, 1.0], [-1.45, 1.5], [-0.95, 1.5]]) cyl(wood, sx, 0.22, sz, 0.12, 0.44);   // the kitchen table and four stools
     box(wood, -1.2, 1.5, 1.7, 0.7, 0.04, 0.18); for (const bx of [-1.4, -1.2, -1.0]) cyl(bowl, bx, 1.55, 1.7, 0.06, 0.07);   // a second shelf
-    for (const [mat, list] of parts) { const mesh = new THREE.Mesh(list.length > 1 ? mergeAll(list) : list[0], mat); g.add(mesh); }
-    house.walls(0.4, 1.5, 0.87, 0.22, 0.9);                                                // the counter blocks the way
+    for (const [mat, list] of parts) { const mesh = new THREE.Mesh(list.length > 1 ? mergeAll(list) : list[0], mat); if (house.raised) kit.add(mesh); else { mesh.position.set(house.at.x, house.at.y, house.at.z); g.add(mesh); } }
+    if (house.raised) { house.kitchenWall(k.x + KIT.x - 1.5, k.z + KIT.z + 0.4, 0.22, 0.87, 0.9); house.kitchenWall(k.x + KIT.x - 1.25 + 0.0, k.z + KIT.z - 1.2, 0.5, 0.4, 0.6); }          // the counter and the dining table block the way
+    else house.walls(0.4, 1.5, 0.87, 0.22, 0.9);
     // the mother, at the stove, facing it
-    this.mom.root.position.set(x + 0.55, y, z + 1.05); this.mom.root.rotation.y = 0; g.add(this.mom.root);
+    this.mom.root.position.set(0.55, 0, 1.05); this.mom.root.rotation.y = 0; if (house.raised) kit.add(this.mom.root); else { this.mom.root.position.set(house.at.x + 0.55, house.at.y, house.at.z + 1.05); g.add(this.mom.root); }
   }
 
   /** every frame: her head follows the player, and she moves a little */
@@ -62,7 +72,7 @@ export class HomeLife implements Aimable {
 
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
     this.near = null; const { x, y, z } = this.house.at;
-    if (Math.abs(cam.x - x) > 4 || Math.abs(cam.z - z) > 4 || Math.abs(cam.y - y) > 3) return null;
+    if (this.house.raised ? Math.abs(cam.x - x) > 6 || Math.abs(cam.z - z) > 5 || cam.y < this.house.kitchenAt.y - 0.5 || cam.y > y + 3 : Math.abs(cam.x - x) > 4 || Math.abs(cam.z - z) > 4 || Math.abs(cam.y - y) > 3) return null;
     let best = 0.9;
     for (const s of this.list) {
       this.pos.set(x + s.x, y + s.y, z + s.z); this.to.subVectors(this.pos, cam); const d = this.to.length(); if (d > (s.r ?? 1.9)) continue;

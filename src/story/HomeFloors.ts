@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+import type { World } from '../world/World';
+import * as Art from './HomeArt';
+import { homeMat, Mesher } from './HomeMat';
+
+/**
+ * The three floors of the tree house, inside its shell (TreeHouse.ts): floor 1 kitchen and living room, floor 2 the mother's room, floor 3 the user's room
+ * on the balcony level. This file builds what the shell does not have: the floors of floor 2 and 3 (with stairwells), the two flights between the floors,
+ * the colliders of the walls, and the furniture of floors 1 and 2. All of it is merged by material (a handful of draw calls) and lit by the cheap light of
+ * HomeMat.ts; on the medium and high tiers each floor also gets one warm point light so the model's own plaster and timber glow. Coordinates are offsets from
+ * the middle of the tree house, heights from the top of the platform (`y1`).
+ */
+export const LEVEL2 = 2.95, LEVEL3 = 5.88, RISE = 0.366, TREAD = 0.3;
+const IX = 3.7, IZ = 3.1;                                                                // half the inside of the shell (7.4 x 6.2 m)
+
+/** the stairwell of each flight: [x0, x1, z0, z1] */
+export const WELL_A: [number, number, number, number] = [2.4, 3.6, -1.74, 0.5];          // floor 1 -> 2, on the east wall, climbing north
+export const WELL_B: [number, number, number, number] = [-3.6, -2.4, -1.8, 0.3];         // floor 2 -> 3, on the west wall, climbing south
+
+export class HomeFloors {
+  readonly group = new THREE.Group(); readonly lights: THREE.PointLight[] = [];
+  private owned: { dispose(): void }[] = [];
+  constructor(private world: World, private cx: number, private cz: number, private y1: number, tier: 'low' | 'medium' | 'high') {
+    const tx = <T extends THREE.Texture>(t: T): T => { this.owned.push(t); return t; }, mat = <T extends THREE.Material>(m: T): T => { this.owned.push(m); return m; };
+    const vc = { vertexColors: true }, woodT = tx(Art.wood(30, 44, 13)), woodD = tx(Art.wood(22, 27, 31)), floorT = tx(Art.wood(36, 50, 7));
+    const M = {
+      floor: mat(homeMat(floorT, { ...vc, tint: 0xf0e0c6 })), wood: mat(homeMat(woodT, vc)), woodD: mat(homeMat(woodD, vc)), plaster: mat(homeMat(tx(Art.plaster()), vc)),
+      rug: mat(homeMat(tx(Art.linen()), { ...vc, tint: 0x9a4a3a, wrap: 0.8, side: THREE.DoubleSide })), cloth: mat(homeMat(null, { ...vc, tint: 0xb8392b, wrap: 0.7 })), cloth2: mat(homeMat(null, { ...vc, tint: 0x3f6a7a, wrap: 0.7 })),
+      cloth3: mat(homeMat(null, { ...vc, tint: 0xd9b45a, wrap: 0.7 })), green: mat(homeMat(null, { ...vc, tint: 0x4f7a45, wrap: 0.6 })), dark: mat(homeMat(null, { ...vc, tint: 0x2a2420 })),
+      white: mat(homeMat(null, { ...vc, tint: 0xece8de })), paper: mat(homeMat(tx(Art.lampGlow()), { ...vc, emit: 1.1 })), glow: mat(homeMat(null, { ...vc, tint: 0xffd890, emit: 1.3 })),
+      books1: mat(homeMat(null, { ...vc, tint: 0x6a2f2a })), books2: mat(homeMat(null, { ...vc, tint: 0x2f4a5c })), books3: mat(homeMat(null, { ...vc, tint: 0x8a7a3a })),
+    };
+    const R = new Mesher(), x0 = cx, z0 = cz, Y = y1;
+    // box with its foot at height `y` (above the platform) and its middle at (x, z) from the middle of the house
+    const bx = (key: keyof typeof M, x: number, y: number, z: number, w: number, h: number, d: number, tex: number | [number, number] = 0.6, k = 1): void => { R.box(key, x0 + x, Y + y + h / 2, z0 + z, w, h, d, tex, k); };
+    const col = (x: number, z: number, hx: number, hz: number, top: number, base = -Infinity): void => world.colliders.addObb(x0 + x, z0 + z, hx, hz, 0, 15, Y + top, base === -Infinity ? base : Y + base);
+    const cyl = (key: keyof typeof M, x: number, y: number, z: number, r: number, h: number): void => { R.geo(key, new THREE.CylinderGeometry(r, r, h, 14), [x0 + x, Y + y + h / 2, z0 + z]); };
+    const ball = (key: keyof typeof M, x: number, y: number, z: number, r: number, sy = 1): void => { R.geo(key, new THREE.SphereGeometry(r, 14, 10), [x0 + x, Y + y, z0 + z], [1, sy, 1]); };
+
+    // ---- floor 1: planks over the platform, then the living room ----
+    R.quad('floor', [x0 - IX, Y + 0.02, z0 + IZ], [2 * IX, 0, 0], [0, 0, -2 * IZ], 8, 7, 1.4);
+    // the walls of the model end below the underside of the floor above: a plaster frieze closes the gap all round (the doorway in the south wall stays open below 2.4 m)
+    const fr = (o: [number, number, number], u: [number, number, number]): void => { R.quad('plaster', [x0 + o[0], Y + o[1], z0 + o[2]], u, [0, LEVEL2 - o[1], 0], 6, 1, 1.2); };
+    fr([-IX + 0.02, 2.0, -IZ + 0.02], [2 * IX - 0.04, 0, 0]); fr([IX - 0.02, 2.0, IZ - 0.02], [-(2 * IX - 0.04), 0, 0]); fr([-IX + 0.02, 2.0, IZ - 0.02], [0, 0, -(2 * IZ - 0.04)]); fr([IX - 0.02, 2.0, -IZ + 0.02], [0, 0, 2 * IZ - 0.04]);
+    R.quad('rug', [x0 - 1.8, Y + 0.035, z0 + 2.0], [3.2, 0, 0], [0, 0, -2.2], 4, 3, 1.1);                              // the rug
+    bx('woodD', -0.2, 0, 0.9, 1.1, 0.34, 0.7, 0.6); bx('wood', -0.2, 0.34, 0.9, 1.16, 0.04, 0.76, 0.6);                    // the low table
+    for (const [px, pz, k] of [[-1.15, 0.9, 'cloth'], [0.75, 0.9, 'cloth2'], [-0.2, 1.75, 'cloth3'], [-0.2, 0.05, 'cloth']] as const) bx(k, px, 0.035, pz, 0.58, 0.1, 0.58, 0.5);   // cushions
+    cyl('white', -0.35, 0.38, 0.85, 0.07, 0.1); cyl('dark', 0.0, 0.38, 0.95, 0.05, 0.07);                                       // a teapot and a cup on the table
+    for (let i = 0; i < 5; i++) bx('wood', -2.4, 0.05 + i * 0.4, 2.93, 2.0, 0.04, 0.3, 0.5);                                        // bookshelf on the south wall, west of the door
+    bx('woodD', -3.4, 0, 2.93, 0.05, 1.95, 0.3, 0.5); bx('woodD', -1.4, 0, 2.93, 0.05, 1.95, 0.3, 0.5); bx('woodD', -2.4, 1.95, 2.93, 2.1, 0.05, 0.32, 0.5);
+    ['books1', 'books2', 'books3', 'books1', 'books2'].forEach((k, i) => { for (let j = 0; j < 7; j++) bx(k as keyof typeof M, -3.25 + j * 0.27 + (i % 2) * 0.05, 0.09 + (i % 4) * 0.4, 2.93, 0.14, 0.26 + (j % 3) * 0.03, 0.2, 0.3); });
+    bx('woodD', 1.85, 0, 2.9, 1.0, 0.95, 0.42, 0.6); bx('wood', 1.85, 0.95, 2.9, 1.06, 0.05, 0.46, 0.6); cyl('cloth2', 1.7, 1.0, 2.9, 0.09, 0.25); ball('green', 1.7, 1.35, 2.9, 0.16);   // a cabinet with a vase
+    cyl('woodD', -2.3, 0, 1.9, 0.03, 1.1); bx('paper', -2.3, 1.1, 1.9, 0.32, 0.4, 0.32, 0.4);                                    // a paper floor lamp
+    cyl('dark', 3.3, 0, 2.7, 0.2, 0.34); ball('green', 3.3, 0.7, 2.7, 0.38, 1.2);                                                // a plant by the stairs
+    ball('paper', 0.0, 2.3, 0.9, 0.3, 1.1); bx('woodD', 0.0, 2.55, 0.9, 0.02, 0.4, 0.02, 0.3);                                  // the hanging lamp
+    bx('wood', 3.55, 1.5, 1.6, 0.05, 0.4, 1.3, 0.5); bx('cloth2', 3.52, 1.55, 1.6, 0.02, 0.3, 0.9, 0.5);                           // a hanging scroll on the east wall
+    col(-0.2, 0.9, 0.58, 0.38, 0.4); col(-2.4, 2.93, 1.05, 0.17, 2.0); col(1.85, 2.9, 0.5, 0.22, 1.0);
+
+    // ---- the floors above (with their stairwells) and the two flights ----
+    this.slab(R, LEVEL2, [-IX - 0.05, IX + 0.05], [-IZ - 0.05, IZ + 0.05], WELL_A);
+    // the deck of floor 3 / the balcony: replaces the model's own (cut away in TreeHouse.ts) so that it can have a stairwell
+    this.slab(R, LEVEL3, [-5.4, 5.4], [-2.7, 2.7], WELL_B, [[-IX - 0.05, IX + 0.05, -IZ - 0.05, IZ + 0.05]]);
+    this.flight(R, WELL_A, 3.0, 'z-', 0.5, LEVEL2);
+    this.flight(R, WELL_B, -3.0, 'z+', -1.8, LEVEL3 - LEVEL2, LEVEL2);
+    // the walls of the shell stop the player; the door is a gap in the south wall (the curtained doorway of the model)
+    const wall = (x: number, z: number, hx: number, hz: number, base = -0.3): void => col(x, z, hx, hz, Infinity, base);
+    wall(0, -3.3, 3.95, 0.16); wall(-3.9, 0, 0.16, 3.4); wall(3.9, 0, 0.16, 3.4); wall(-2.45, 3.3, 1.6, 0.16); wall(2.45, 3.3, 1.6, 0.16);
+    wall(0, -2.0, 3.95, 0.16, LEVEL3 - 0.1); wall(0, 2.0, 3.95, 0.16, LEVEL3 - 0.1);                                  // the attic walls of floor 3 (the door to the balcony comes with the room)
+    for (const [x, z, hx, hz] of [[0, -2.75, 5.45, 0.06], [0, 2.75, 5.45, 0.06], [-5.45, 0, 0.06, 2.8], [5.45, 0, 0.06, 2.8]]) wall(x, z, hx, hz, LEVEL3 - 0.1);   // the balcony rail
+
+    this.group.add(R.build(M)); this.group.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.layers.disable(1); });
+    // one warm light per floor (not on the low tier: its rooms keep the baked light only)
+    if (tier !== 'low') for (const [y, i] of [[1.5, 3.2], [LEVEL2 + 1.6, 2.4], [LEVEL3 + 1.5, 2.6]] as const) {
+      const l = new THREE.PointLight(0xffb36a, i * 4, 8, 1.5); l.position.set(x0, Y + y, z0); this.group.add(l); this.lights.push(l);
+    }
+  }
+
+  /** a floor at `level` over the rectangle `xs` x `zs` with a hole where the stairs come up; `extra`: more rectangles [x0, x1, z0, z1]. Drawn as planks 0.16 m thick, walkable */
+  private slab(R: Mesher, level: number, xs: [number, number], zs: [number, number], well: [number, number, number, number], extra: [number, number, number, number][] = []): void {
+    const rects: [number, number, number, number][] = [[xs[0], xs[1], zs[0], zs[1]], ...extra];
+    const X = [...new Set([...rects.flatMap((r) => [r[0], r[1]]), well[0], well[1]])].sort((a, b) => a - b), Z = [...new Set([...rects.flatMap((r) => [r[2], r[3]]), well[2], well[3]])].sort((a, b) => a - b);
+    const { cx, cz, y1 } = this;
+    for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Z.length; j++) {
+      const mx = (X[i] + X[i + 1]) / 2, mz = (Z[j] + Z[j + 1]) / 2;
+      if (!rects.some((r) => mx > r[0] && mx < r[1] && mz > r[2] && mz < r[3]) || (mx > well[0] && mx < well[1] && mz > well[2] && mz < well[3])) continue;
+      const w = X[i + 1] - X[i], d = Z[j + 1] - Z[j];
+      R.box('floor', cx + mx, y1 + level - 0.08, cz + mz, w, 0.16, d, 1.4); this.world.addFloor(cx + mx, cz + mz, w / 2, d / 2, 0, y1 + level);
+    }
+  }
+
+  /** eight solid steps in the stairwell, climbing towards -z ('z-') or +z ('z+') from `z0`; each tread is its own walkable box. `rise`: the height of the flight; `from`: the level it starts at */
+  private flight(R: Mesher, well: [number, number, number, number], x: number, dir: 'z-' | 'z+', z0: number, rise: number, from = 0): void {
+    const n = 8, r = rise / n, { cx, cz, y1 } = this, w = well[1] - well[0], s = dir === 'z-' ? -1 : 1, t = dir === 'z-' ? 0.32 : TREAD;
+    for (let i = 1; i <= n; i++) {
+      const top = from + i * r, z = z0 + s * (i - 0.5) * t, h = i * r, base = from;
+      R.box('woodD', cx + x, y1 + base + h / 2, cz + z, w - 0.1, h, t, 0.5); R.box('wood', cx + x, y1 + top - 0.025, cz + z, w, 0.05, t + 0.04, 0.5);
+      this.world.addFloor(cx + x, cz + z, (w - 0.1) / 2, t / 2 + 0.02, 0, y1 + top);
+    }
+    // a handrail on the open side: a post and a short rail on every step
+    const side = x > 0 ? well[0] - 0.04 : well[1] + 0.04;
+    for (let i = 1; i <= n; i++) { const top = from + i * r, z = z0 + s * (i - 0.5) * t; R.box('woodD', cx + side, y1 + top + 0.45, cz + z, 0.05, 0.9, 0.05, 0.4); R.box('woodD', cx + side, y1 + top + 0.9, cz + z, 0.05, 0.05, t + 0.02, 0.4); }
+  }
+
+  dispose(): void { this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); }); for (const o of this.owned) o.dispose(); for (const l of this.lights) l.dispose(); this.group.removeFromParent(); }
+}
