@@ -44,6 +44,7 @@ import { Journal } from './ui/Journal';
 import { PhotoMode } from './ui/PhotoMode';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
+import { HouseBlossoms } from './world/HouseBlossoms';
 import { StageHUD } from './ui/StageHUD';
 
 declare global { interface Window { __READY__?: boolean } }
@@ -210,10 +211,11 @@ async function main(): Promise<void> {
   // ?world: the whole mountain with no story, in any era, and the bedroom of the ending standing on it for good
   const worldMode = new URLSearchParams(location.search).has('world');
   journey = JOURNEY && !worldMode ? new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text))) : null;
-  let house: WorldHouse | null = null, life: HomeLife | null = null;
+  let house: WorldHouse | null = null, life: HomeLife | null = null, houseTrees: HouseBlossoms | null = null;
   /** the playable house (and its kitchen and mother): built once; for the story's ending it stands near the valley of the ending's window view */
   function ensureHouse(): WorldHouse {
     if (!house) { house = new WorldHouse(world, { x: 20, z: 60 }, tierName); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); }
+    if (!houseTrees && house.raised) { houseTrees = new HouseBlossoms(world, house.kitchenAt.x, house.kitchenAt.z, house.at.y + 1.7, house.outside, tierName); house.group.add(houseTrees.mesh); }
     if (JOURNEY) PlayerName.configure(JOURNEY.name);
     if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), JOURNEY?.home.spots ?? [], (l) => PlayerName.fill(l), audio, (x, z, yaw) => controller.place(x, z, yaw), { audio, ctl: controller, tier: tierName, bi: bilingual }); interact.home = life; }
     return house;
@@ -317,7 +319,7 @@ async function main(): Promise<void> {
     weather.streaks.setScale(tier.particles);
     sharedUniforms.uPuddle.value = tierName === 'high' ? 1 : 0;
     sharedUniforms.uCarpet.value = tierName === 'high' ? 1 : 0;
-    world.blossoms.setScale(tier.particles);
+    world.blossoms.setScale(tier.particles); houseTrees?.setTier(name);
   };
   /** what a tier leaves out of the shaders. They have to be built again, so this runs while loading and when the player picks a tier, not when the game steps down by itself. */
   const applyShading = (): void => { lights.forEach((l, i) => { l.visible = i < tier.lamps; }); setCoats(scene, tier.coats); };
@@ -559,6 +561,7 @@ async function main(): Promise<void> {
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
     camera.getWorldDirection(viewDir);
     journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
+    houseTrees?.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
     world.blossoms.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
     house?.update(dt); house?.point(camera, era.active); life?.update(dt, camera.position);
     interact.update(dt, camera.position, viewDir, era.era);
