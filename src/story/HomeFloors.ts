@@ -28,6 +28,8 @@ export class HomeFloors {
       rug: mat(homeMat(tx(Art.linen()), { ...vc, tint: 0x9a4a3a, wrap: 0.8, side: THREE.DoubleSide })), cloth: mat(homeMat(null, { ...vc, tint: 0xb8392b, wrap: 0.7 })), cloth2: mat(homeMat(null, { ...vc, tint: 0x3f6a7a, wrap: 0.7 })),
       cloth3: mat(homeMat(null, { ...vc, tint: 0xd9b45a, wrap: 0.7 })), green: mat(homeMat(null, { ...vc, tint: 0x4f7a45, wrap: 0.6 })), dark: mat(homeMat(null, { ...vc, tint: 0x2a2420 })),
       white: mat(homeMat(null, { ...vc, tint: 0xece8de })), paper: mat(homeMat(tx(Art.lampGlow()), { ...vc, emit: 1.1 })), glow: mat(homeMat(null, { ...vc, tint: 0xffd890, emit: 1.3 })),
+      shoji: mat(homeMat(tx(Art.shoji()), { ...vc, emit: 0.35 })), tatami: mat(homeMat(tx(Art.tatami()), vc)), fusuma: mat(homeMat(tx(Art.fusuma()), vc)), futon: mat(homeMat(tx(Art.futon()), { ...vc, wrap: 0.7 })), cotton: mat(homeMat(tx(Art.cotton()), { ...vc, wrap: 0.7 })),
+      pink: mat(homeMat(null, { ...vc, tint: 0xd88aa0, wrap: 0.7 })), mirror: mat(homeMat(null, { ...vc, tint: 0xb9c7cc, emit: 0.25 })),
       books1: mat(homeMat(null, { ...vc, tint: 0x6a2f2a })), books2: mat(homeMat(null, { ...vc, tint: 0x2f4a5c })), books3: mat(homeMat(null, { ...vc, tint: 0x8a7a3a })),
     };
     const R = new Mesher(), x0 = cx, z0 = cz, Y = y1;
@@ -56,6 +58,46 @@ export class HomeFloors {
     bx('wood', 3.55, 1.5, 1.6, 0.05, 0.4, 1.3, 0.5); bx('cloth2', 3.52, 1.55, 1.6, 0.02, 0.3, 0.9, 0.5);                           // a hanging scroll on the east wall
     col(-0.2, 0.9, 0.58, 0.38, 0.4); col(-2.4, 2.93, 1.05, 0.17, 2.0); col(1.85, 2.9, 0.5, 0.22, 1.0);
 
+    // ---- floor 2: the mother's floor. A hall with the two stairs (north) and her room behind a paper partition (south) ----
+    const F2 = LEVEL2;
+    const fr2 = (o: [number, number, number], u: [number, number, number]): void => { R.quad('plaster', [x0 + o[0], Y + o[1], z0 + o[2]], u, [0, LEVEL3 - 0.16 - o[1], 0], 6, 1, 1.2); };
+    fr2([-IX + 0.02, F2 + 2.2, -IZ + 0.02], [2 * IX - 0.04, 0, 0]); fr2([IX - 0.02, F2 + 2.2, IZ - 0.02], [-(2 * IX - 0.04), 0, 0]); fr2([-IX + 0.02, F2 + 2.2, IZ - 0.02], [0, 0, -(2 * IZ - 0.04)]); fr2([IX - 0.02, F2 + 2.2, -IZ + 0.02], [0, 0, 2 * IZ - 0.04]);
+    // the south wall of floor 2 is plain inside: a full plaster wall with a paper-screen window, so nothing of the porch roof outside shows through
+    R.quad('plaster', [x0 + IX - 0.02, Y + F2, z0 + IZ - 0.03], [-(2 * IX - 0.04), 0, 0], [0, LEVEL3 - 0.16 - F2, 0], 10, 4, 1.2);
+    R.quad('shoji', [x0 + 1.3, Y + F2 + 0.8, z0 + IZ - 0.05], [-2.6, 0, 0], [0, 1.3, 0], 4, 2, 1.0); for (const [qx, qy, qw, qh] of [[0, F2 + 0.78, 2.7, 0.06], [0, F2 + 2.1, 2.7, 0.06], [-1.33, F2 + 0.8, 0.06, 1.3], [1.33, F2 + 0.8, 0.06, 1.3], [0, F2 + 1.45, 0.04, 1.3]]) bx('woodD', qx, qy, 3.05, qw, qh, 0.08, 0.4);
+    // timber wainscot round the walls of floor 2 (also hides where the model's eave roofs touch the walls)
+    for (const [wx, wz, w, d] of [[-(IX - 0.03), 0, 0.06, 2 * IZ], [IX - 0.03, 0, 0.06, 2 * IZ], [0, -(IZ - 0.03), 2 * IX, 0.06], [0, IZ - 0.1, 2 * IX, 0.06]]) { bx('woodD', wx, F2, wz, w, 0.8, d, 0.6); bx('wood', wx, F2 + 0.8, wz, w + 0.04, 0.04, d + 0.04, 0.6); }
+    // the partition (z = 0.7): paper panels either side of a doorway at x -0.55 .. 0.55, with a lintel and posts
+    const PZ = 0.7, panel = (x0p: number, x1p: number): void => { for (const [zz, dir] of [[PZ - 0.04, -1], [PZ + 0.04, 1]] as const) R.quad('fusuma', [x0 + (dir > 0 ? x0p : x1p), Y + F2, z0 + zz], [(dir > 0 ? 1 : -1) * (x1p - x0p), 0, 0], [0, LEVEL3 - 0.16 - F2, 0], Math.max(2, Math.round((x1p - x0p) * 2)), 4, 1.1); bx('woodD', (x0p + x1p) / 2, F2, PZ, x1p - x0p, LEVEL3 - 0.16 - F2, 0.06, 0.5); };
+    panel(-IX + 0.02, -0.55); panel(0.55, IX - 0.02);
+    bx('woodD', 0, F2 + 2.0, PZ, 1.1, 0.12, 0.12, 0.5); bx('woodD', -0.58, F2, PZ, 0.08, 2.1, 0.12, 0.5); bx('woodD', 0.58, F2, PZ, 0.08, 2.1, 0.12, 0.5);
+    for (const [px, w] of [[-0.55 - (IX - 0.55) / 2, IX - 0.55], [0.55 + (IX - 0.55) / 2, IX - 0.55]] as const) col(px, PZ, w / 2, 0.05, LEVEL3 - 0.05, F2 - 0.1);
+    // her room: tatami, a futon bed along the west wall with a lamp, a chest of drawers and flowers on the east wall, a mirror and stool, a round tea table, her sewing and photographs
+    const rb = F2 + 0.02;
+    R.quad('tatami', [x0 - 3.6, Y + rb, z0 + 3.05], [7.2, 0, 0], [0, 0, -2.3], 12, 4, [3.6, 3.6]);
+    bx('woodD', -3.0, rb, 2.0, 1.08, 0.16, 2.0, 0.6); bx('futon', -3.0, rb + 0.16, 2.0, 0.98, 0.12, 1.9, 1.0); bx('cloth2', -3.0, rb + 0.27, 1.65, 0.96, 0.06, 1.1, 0.8); bx('cotton', -3.0, rb + 0.27, 2.75, 0.5, 0.12, 0.3, 0.5);
+    cyl('woodD', -2.2, rb, 2.85, 0.025, 0.7); bx('paper', -2.2, rb + 0.7, 2.85, 0.3, 0.34, 0.3, 0.4); bx('wood', -2.2, rb, 2.4, 0.4, 0.4, 0.4, 0.5);            // the bedside lamp and a little stand
+    bx('woodD', 3.42, rb, 1.9, 0.5, 1.15, 1.5, 0.6); for (let i = 0; i < 4; i++) { bx('wood', 3.16, rb + 0.1 + i * 0.27, 1.9, 0.02, 0.22, 1.4, 0.5); bx('dark', 3.14, rb + 0.2 + i * 0.27, 1.9, 0.02, 0.03, 0.2, 0.3); }
+    bx('cloth2', 3.42, rb + 1.15, 1.5, 0.4, 0.07, 0.5, 0.5); bx('cloth', 3.42, rb + 1.22, 1.5, 0.34, 0.07, 0.44, 0.5); cyl('cloth2', 3.4, rb + 1.15, 2.4, 0.07, 0.2); ball('green', 3.4, rb + 1.5, 2.4, 0.15); ball('pink', 3.35, rb + 1.52, 2.35, 0.07); ball('pink', 3.45, rb + 1.5, 2.45, 0.07);
+    bx('cloth3', 3.62, rb + 1.5, 1.2, 0.03, 0.5, 0.7, 0.5);                                                                                      // a hanging picture
+    bx('wood', 0.9, rb, 2.95, 0.8, 0.12, 0.3, 0.5); bx('woodD', 0.9, rb + 0.12, 2.98, 0.76, 0.9, 0.06, 0.5); bx('mirror', 0.9, rb + 0.22, 2.94, 0.62, 0.7, 0.02, 0.5); cyl('cloth', 0.9, rb, 2.4, 0.18, 0.3);            // mirror stand and stool
+    cyl('wood', 0.0, rb, 1.95, 0.5, 0.3); cyl('woodD', 0.0, rb + 0.3, 1.95, 0.52, 0.03); cyl('white', -0.15, rb + 0.33, 1.9, 0.07, 0.1); cyl('dark', 0.15, rb + 0.33, 2.0, 0.045, 0.06); cyl('dark', 0.05, rb + 0.33, 1.75, 0.045, 0.06);     // the tea table
+    bx('cloth3', -0.85, rb, 1.95, 0.55, 0.08, 0.55, 0.5); bx('cloth', 0.85, rb, 1.5, 0.55, 0.08, 0.55, 0.5);
+    cyl('wood', -1.5, rb, 2.7, 0.22, 0.2); ball('cloth3', -1.55, rb + 0.25, 2.7, 0.09); ball('cloth2', -1.42, rb + 0.24, 2.76, 0.08); ball('cloth', -1.5, rb + 0.22, 2.62, 0.08);   // the sewing basket with yarn
+    bx('wood', -1.0, rb + 0.55, 2.98, 1.2, 0.04, 0.2, 0.5); for (const px of [-1.4, -1.1, -0.8]) { bx('woodD', px, rb + 0.59, 2.98, 0.16, 0.2, 0.03, 0.3); bx('white', px, rb + 0.63, 2.965, 0.12, 0.14, 0.01, 0.3); }   // photographs on a shelf
+    bx('cloth', 0.3, rb, 1.1, 0.12, 0.05, 0.28, 0.3); bx('cloth', 0.45, rb, 1.1, 0.12, 0.05, 0.28, 0.3);                                         // slippers by the doorway
+    ball('paper', 0.0, rb + 2.2, 1.9, 0.27, 1.1); bx('woodD', 0.0, rb + 2.4, 1.9, 0.02, 0.4, 0.02, 0.3);
+    col(-3.0, 2.0, 0.55, 1.0, F2 + 0.4, F2 - 0.1); col(3.42, 1.9, 0.27, 0.77, F2 + 1.2, F2 - 0.1); col(0.0, 1.95, 0.52, 0.52, F2 + 0.35, F2 - 0.1); col(0.9, 2.95, 0.4, 0.15, F2 + 1.0, F2 - 0.1);
+    // the hall: a runner, a bench with cushions, a bookcase against the partition, a plant, a lantern and a hanging lamp
+    R.quad('rug', [x0 - 0.9, Y + rb + 0.01, z0 + 0.3], [1.8, 0, 0], [0, 0, -3.1], 4, 8, 1.1);
+    bx('woodD', 0.0, rb, -2.85, 2.4, 0.42, 0.42, 0.6); bx('wood', 0.0, rb + 0.42, -2.85, 2.46, 0.04, 0.46, 0.6); bx('cloth', -0.7, rb + 0.46, -2.85, 0.5, 0.1, 0.4, 0.5); bx('cloth3', 0.1, rb + 0.46, -2.85, 0.5, 0.1, 0.4, 0.5); bx('cloth2', 0.8, rb + 0.46, -2.85, 0.5, 0.1, 0.4, 0.5);
+    bx('cloth3', 0.0, rb + 1.2, -3.06, 1.4, 0.8, 0.03, 0.5); bx('woodD', 0.0, rb + 2.0, -3.06, 1.5, 0.04, 0.05, 0.4);                              // a hanging above the bench
+    for (let i = 0; i < 5; i++) bx('wood', -1.5, rb + 0.05 + i * 0.4, 0.5, 1.8, 0.04, 0.26, 0.5); bx('woodD', -2.4, rb, 0.5, 0.05, 1.95, 0.26, 0.5); bx('woodD', -0.6, rb, 0.5, 0.05, 1.95, 0.26, 0.5);
+    ['books2', 'books3', 'books1', 'books2', 'books3'].forEach((k, i) => { for (let j = 0; j < 6; j++) bx(k as keyof typeof M, -2.3 + j * 0.27 + (i % 2) * 0.04, rb + 0.09 + (i % 4) * 0.4, 0.5, 0.14, 0.26 + (j % 3) * 0.03, 0.18, 0.3); });
+    cyl('dark', 1.9, rb, -2.7, 0.2, 0.34); ball('green', 1.9, rb + 0.7, -2.7, 0.38, 1.2); cyl('woodD', -1.9, rb, -1.0, 0.03, 1.0); bx('paper', -1.9, rb + 1.0, -1.0, 0.3, 0.38, 0.3, 0.4);
+    ball('paper', 0.0, rb + 2.3, -1.2, 0.3, 1.1); bx('woodD', 0.0, rb + 2.55, -1.2, 0.02, 0.4, 0.02, 0.3);
+    col(0.0, -2.85, 1.25, 0.23, F2 + 0.5, F2 - 0.1); col(-1.5, 0.5, 0.95, 0.15, F2 + 2.0, F2 - 0.1);
+
     // ---- the floors above (with their stairwells) and the two flights ----
     this.slab(R, LEVEL2, [-IX - 0.05, IX + 0.05], [-IZ - 0.05, IZ + 0.05], WELL_A);
     // the deck of floor 3 / the balcony: replaces the model's own (cut away in TreeHouse.ts) so that it can have a stairwell
@@ -65,6 +107,7 @@ export class HomeFloors {
     // the walls of the shell stop the player; the door is a gap in the south wall (the curtained doorway of the model)
     const wall = (x: number, z: number, hx: number, hz: number, base = -0.3): void => col(x, z, hx, hz, Infinity, base);
     wall(0, -3.3, 3.95, 0.16); wall(-3.9, 0, 0.16, 3.4); wall(3.9, 0, 0.16, 3.4); wall(-2.45, 3.3, 1.6, 0.16); wall(2.45, 3.3, 1.6, 0.16);
+    wall(0, 3.3, 3.95, 0.16, LEVEL2 - 0.1);                                                                        // floor 2 and up: the south wall has no door
     wall(0, -2.0, 3.95, 0.16, LEVEL3 - 0.1); wall(0, 2.0, 3.95, 0.16, LEVEL3 - 0.1);                                  // the attic walls of floor 3 (the door to the balcony comes with the room)
     for (const [x, z, hx, hz] of [[0, -2.75, 5.45, 0.06], [0, 2.75, 5.45, 0.06], [-5.45, 0, 0.06, 2.8], [5.45, 0, 0.06, 2.8]]) wall(x, z, hx, hz, LEVEL3 - 0.1);   // the balcony rail
 

@@ -94,12 +94,13 @@ export class WorldHouse {
     const model = await loadTreeHouse(), { x, y, z } = this.at, w = this.world, k = this.kitchenAt;
     model.position.set(x, k.y - 5.81, z); model.updateMatrixWorld(true);
     carveRoom(model, new THREE.Box3(new THREE.Vector3(x - S - 0.5, y + 0.12, z - S - 0.5), new THREE.Vector3(x + S + PASS + 1.0, y + H + 1.2, z + S + 0.5)));
+    carveRoom(model, new THREE.Box3(new THREE.Vector3(x - 3.86, k.y + 0.12, z - 3.26), new THREE.Vector3(x + 3.86, k.y + LEVEL3 - 0.2, z + 3.26)), false);   // the model's eave roofs run in through the walls: not inside the rooms
     removeDeck(model, y - 0.15, y + 0.15);                                                         // the model's balcony floor: HomeFloors builds its own, with a stairwell
     this.group.add(model); model.traverse((o) => o.layers.disable(1));
     this.floors = new HomeFloors(w, x, z, k.y, this.tier); this.group.add(this.floors.group);
     const parts = walkableParts(model);
     for (const f of parts.floors) w.addFloor(f.cx, f.cz, f.hx, f.hz, f.yaw, f.y);
-    w.colliders.addObb(x, z, 1.5, 1.5, 0, 15, Infinity);                                          // the trunk
+    w.colliders.addObb(x, z, 1.5, 1.5, 0, 15, k.y - 0.1);                                        // the trunk (it ends under the floor of the house)
     if (parts.foot) { this.outside.set(parts.foot.x, 0, parts.foot.z); this.outside.y = w.groundAt(parts.foot.x, parts.foot.z); }
   }
 

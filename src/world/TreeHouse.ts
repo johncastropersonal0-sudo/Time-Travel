@@ -39,8 +39,8 @@ export async function loadTreeHouse(maxAniso = 4): Promise<THREE.Group> {
 }
 
 /** removes the triangles of the walls, glass and furniture that lie inside `box` (world space; the model must already be placed). Roof, floor, stairs and tree are kept. */
-export function carveRoom(model: THREE.Object3D, box: THREE.Box3): void {
-  const keep = new Set(['Blu roof no bricks', 'Floor', 'Tree', 'Stairs']), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3();
+export function carveRoom(model: THREE.Object3D, box: THREE.Box3, keepRoof = true): void {
+  const keep = new Set([...(keepRoof ? ['Blu roof no bricks'] : []), 'Floor', 'Tree', 'Stairs']), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3();
   model.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
     const g = m.geometry, pos = g.attributes.position; if (!g.index) g.setIndex(Array.from({ length: pos.count }, (_, i) => i)); const idx = g.index!;
