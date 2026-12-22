@@ -726,3 +726,8 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - New text (EN / JA): draw the curtain / カーテンを閉める; open the curtain / カーテンを開ける; close the paper screen / 障子を閉める; open the paper screen / 障子を開ける.
 - Screenshots (claude-kit/site-check): window-cu-open.png, window-cu-closed.png, window-ps-open.png, window-ps-closed.png.
 - Licence of the tree-house model: still unconfirmed.
+
+## 73. Era title card removed
+- The big serif era label at the top centre (`#year`, "2026 · Modern" and so on) is gone: its element and CSS in `index.html`, and its handling in `src/ui/YearTicker.ts`. The timelapse in the middle of the screen (`#clock`: the year ticking, rings, scan band, era name) is unchanged, so travelling still reads as travelling. The era buttons (1 Edo, 2 Meiji, 3 Modern, 4 2126) and the place line are unchanged.
+- Still to decide (user has not chosen): place and elevation text, loading splash, stage card.
+- Screenshot: claude-kit/site-check/era-card-removed.png.

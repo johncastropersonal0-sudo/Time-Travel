@@ -16,7 +16,6 @@ canvas{display:block}
 #info .tth{font-size:13px;font-weight:600;margin-bottom:4px}
 #loc{position:fixed;bottom:14px;left:14px;font-size:12px;opacity:.75;pointer-events:none;white-space:pre}
 #cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,255,255,.6);pointer-events:none}
-#year{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:30;font:600 clamp(26px,3.4vw,40px)/1.15 ui-serif,Georgia,serif;letter-spacing:.07em;color:rgba(250,236,208,.9);text-shadow:0 1px 14px rgba(0,0,0,.5);opacity:.6;pointer-events:none;user-select:none;white-space:nowrap;font-variant-numeric:tabular-nums;padding:2px 14px;border-radius:12px}
 #prompt{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);font-size:13px;padding:6px 12px;border-radius:14px;background:rgba(0,0,0,.42);opacity:0;transition:opacity .2s;pointer-events:none}
 #note{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);width:min(520px,86vw);font-size:13px;line-height:1.55;padding:12px 16px;border-radius:10px;background:rgba(12,10,8,.62);backdrop-filter:blur(3px);opacity:0;transition:opacity .35s;pointer-events:none}
 #loading{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#2a1710,#0b0d10 70%);transition:opacity .5s;font-family:ui-serif,Georgia,serif;color:#f1e3c8}
@@ -48,7 +47,7 @@ canvas{display:block}
 @keyframes numPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 </style></head><body>
 <div id="loading" role="status" aria-live="polite"><h1>伏見稲荷大社</h1><div class="sub">Fushimi Inari Taisha · Time Travel</div><div class="bar"><div id="loadbar"></div></div><div class="sub" id="loadmsg">Loading…</div></div>
-<div id="clock"><div class="vig"></div><div class="ring"></div><div class="ring r2"></div><div class="scan"></div><div class="dig"><div id="cnum"></div><div id="csub"></div></div></div><div id="year"></div><div id="prompt"></div><div id="note"></div><div id="hud"></div><div id="cross"></div><div id="loc"></div>
+<div id="clock"><div class="vig"></div><div class="ring"></div><div class="ring r2"></div><div class="scan"></div><div class="dig"><div id="cnum"></div><div id="csub"></div></div></div><div id="prompt"></div><div id="note"></div><div id="hud"></div><div id="cross"></div><div id="loc"></div>
 <div id="info"><div class="go">Click to enter</div>
 <div class="keys">
 <div><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> move</div>
