@@ -40,7 +40,7 @@ export class HomeLife implements Aimable {
   private pos = new THREE.Vector3(); private to = new THREE.Vector3(); private look = new THREE.Vector3(); private near: Spot | null = null; private list: Spot[] = []; private acts: HomeActs | null; private onAct = false;
 
   constructor(private house: WorldHouse, private read: (title: Text, sub: string, text: Text) => void, spots: HomePack['spots'], private fill: <T extends Text>(l: T) => T, private audio?: { cue(k: 'read'): void }, private go?: (x: number, z: number, yaw: number) => void, hooks?: ActHooks) {
-    this.acts = house.raised ? new HomeActs(house, { ...hooks, go }) : null;
+    this.acts = house.raised ? new HomeActs(house, { ...hooks, go, read }) : null;
     const k = house.kitchenAt, at = house.at;
     // a spot's offset from the middle of the user's room: for the kitchen, the turned frame of the kitchen mapped into the world
     this.list = spots.filter((o) => PLACE[o.id]).map((o) => {

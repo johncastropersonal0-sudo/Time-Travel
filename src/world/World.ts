@@ -355,7 +355,7 @@ export class World {
     this.group.add(buildLeafLitter(leaves, m, rand));
     const side = new Roadside(this); this.group.add(side.group); this.eraProps.push(...side.props); this.disposables.push(side);
     this.blossoms = new Blossoms(this); this.group.add(this.blossoms.mesh); this.disposables.push(this.blossoms);
-    this.eraProps.push({ obj: this.blossoms.mesh, mask: eraBits((p) => p.props.family === 'edo' || p.props.family === 'meiji') });
+    this.eraProps.push({ obj: this.blossoms.mesh, mask: eraBits(() => true) });
     // --- era layers (rails, lamps, signs, skyline) + wind-reactive ferns ---
     const ep = buildEraProps(this, m, rand);
     this.group.add(ep.group); this.eraProps.push(...ep.props); this.valley = ep.valley;
