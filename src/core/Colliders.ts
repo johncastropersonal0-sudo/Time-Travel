@@ -1,6 +1,8 @@
 interface Circle { t: 0; x: number; z: number; r: number; m: number; top: number; base: number }
 interface Obb { t: 1; cx: number; cz: number; hx: number; hz: number; c: number; s: number; m: number; top: number; base: number }
 type Item = Circle | Obb;
+/** a collider that can be switched off and on (a sliding door) */
+export type Gate = Item & { m0: number };
 
 const CELL = 8;
 const key = (ix: number, iz: number) => (ix + 4096) * 8192 + (iz + 4096);
@@ -30,11 +32,12 @@ export class Colliders {
 
   /** Oriented box: yaw rotates local (x,z) into world like Object3D.rotation.y. */
   /** `base` = absolute height of the underside (a wall of an upper floor): it only blocks a body that reaches up to it (feet + 1.7 m) */
-  addObb(cx: number, cz: number, hx: number, hz: number, yaw: number, m = 15, top = Infinity, base = -Infinity): void {
+  addObb(cx: number, cz: number, hx: number, hz: number, yaw: number, m = 15, top = Infinity, base = -Infinity): Gate {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const ex = Math.abs(c) * hx + Math.abs(s) * hz, ez = Math.abs(s) * hx + Math.abs(c) * hz;
-    this.put({ t: 1, cx, cz, hx, hz, c, s, m, top, base }, cx - ex, cz - ez, cx + ex, cz + ez);
+    const it: Gate = { t: 1, cx, cz, hx, hz, c, s, m, m0: m, top, base }; this.put(it, cx - ex, cz - ez, cx + ex, cz + ez); return it;
   }
+  setOn(it: Gate, on: boolean): void { it.m = on ? it.m0 : 0; }
 
   hit(x: number, z: number, pr: number, feetY = -Infinity): boolean {
     const i0 = Math.floor((x - pr) / CELL), i1 = Math.floor((x + pr) / CELL);

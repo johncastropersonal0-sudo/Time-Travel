@@ -35,7 +35,7 @@ export class HomeFloors {
     const R = new Mesher(), x0 = cx, z0 = cz, Y = y1;
     // box with its foot at height `y` (above the platform) and its middle at (x, z) from the middle of the house
     const bx = (key: keyof typeof M, x: number, y: number, z: number, w: number, h: number, d: number, tex: number | [number, number] = 0.6, k = 1): void => { R.box(key, x0 + x, Y + y + h / 2, z0 + z, w, h, d, tex, k); };
-    const col = (x: number, z: number, hx: number, hz: number, top: number, base = -0.1): void => world.colliders.addObb(x0 + x, z0 + z, hx, hz, 0, 15, Y + top, base === -Infinity ? base : Y + base);
+    const col = (x: number, z: number, hx: number, hz: number, top: number, base = -0.1): void => { world.colliders.addObb(x0 + x, z0 + z, hx, hz, 0, 15, Y + top, base === -Infinity ? base : Y + base); };
     const cyl = (key: keyof typeof M, x: number, y: number, z: number, r: number, h: number): void => { R.geo(key, new THREE.CylinderGeometry(r, r, h, 14), [x0 + x, Y + y + h / 2, z0 + z]); };
     const ball = (key: keyof typeof M, x: number, y: number, z: number, r: number, sy = 1): void => { R.geo(key, new THREE.SphereGeometry(r, 14, 10), [x0 + x, Y + y, z0 + z], [1, sy, 1]); };
 

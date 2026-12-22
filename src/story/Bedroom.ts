@@ -89,7 +89,7 @@ export class Bedroom {
   readonly group = new THREE.Group();
   readonly mist = new Mist();
   private door = new THREE.Group(); private owned: THREE.Material[] = []; private textures: THREE.Texture[] = [];
-  private flick = 0;
+  private flick = 0; private lamp = 1; private lampK = 1; private paperMat: THREE.MeshBasicMaterial | null = null;
 
   constructor(opts: { open?: boolean; short?: boolean } = {}) {   // `short`: no passage beyond the east wall (the tree house's nook is there)   // `open`: the house in the world, whose passage leads outside
     const tx = <T extends THREE.Texture>(t: T): T => { this.textures.push(t); return t; }, mat = (m: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial => { this.owned.push(m); return m; };
@@ -101,6 +101,7 @@ export class Bedroom {
       green: mat(homeMat(null, { ...vc, tint: 0x4f7a45, wrap: 0.6 })), glow: mat(homeMat(null, { ...vc, tint: 0xffd890, emit: 1.3 })), paper: mat(homeMat(tx(Art.lampGlow()), { ...vc, emit: 1.1 })),
       photo: mat(homeMat(tx(Art.photo()), { ...vc, emit: 0.15 })),
     };
+    this.paperMat = M.paper;
     const R = new Mesher();
     // floor and ceiling, then the walls (each one faces into the room)
     R.quad('floor', [-S, 0, S], [2 * S, 0, 0], [0, 0, -2 * S], 18, 18, 3.6, floorAO).quad('ceil', [-S, H, -S], [2 * S, 0, 0], [0, 0, 2 * S], 9, 9, 0.9, ceilAO);
@@ -169,7 +170,13 @@ export class Bedroom {
     homeLight.uLamp.value.set(x + SPOT.lamp[0] + 0.1, y + 0.4, z + SPOT.lamp[2] + 0.1); homeLight.uWinPos.value.set(x + 0.2, y + 1.45, z - S);
   }
   /** the lamp's glow breathes a little */
-  update(t: number): void { this.flick = 1 + 0.035 * Math.sin(t * 5.1) + 0.02 * Math.sin(t * 13.7); homeLight.uLampCol.value.setRGB(1.0 * this.flick, 0.62 * this.flick, 0.3 * this.flick); }
+  /** the paper lamp on or off (its glow and its light ease to it) */
+  setLamp(on: boolean): void { this.lamp = on ? 1 : 0; }
+  lampOn(): boolean { return this.lamp > 0.5; }
+  update(t: number): void {
+    this.lampK += (this.lamp - this.lampK) * 0.12; this.paperMat?.color.setScalar(0.2 + 0.8 * this.lampK);
+    this.flick = (1 + 0.035 * Math.sin(t * 5.1) + 0.02 * Math.sin(t * 13.7)) * this.lampK; homeLight.uLampCol.value.setRGB(1.0 * this.flick, 0.62 * this.flick, 0.3 * this.flick);
+  }
   dispose(): void {
     this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
     this.mist.dispose(); for (const m of this.owned) m.dispose(); for (const t of this.textures) t.dispose(); this.group.removeFromParent();

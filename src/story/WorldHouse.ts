@@ -78,7 +78,7 @@ export class WorldHouse {
     for (let j = 0; j < n; j++) { const top = y - 0.2 * (j + 1), x0 = dx + j * depth; box(stone, x0, x0 + depth, Math.min(low, top) - y - 0.3, top - y, 0.5, 1.6); this.floor(x0 + depth / 2, 1.05, depth / 2, 0.55, top); }
     this.outside.set(x + dx + (this.raised ? 1.6 : n * depth + 0.3), 0, z + 1.05); this.outside.y = this.world.groundAt(this.outside.x, this.outside.z);
     // walls stop the player (the low table too); the passage is open at its end
-    const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top, this.raised ? y - 0.1 : -Infinity);
+    const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => { this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top, this.raised ? y - 0.1 : -Infinity); };
     wall(0, -S - 0.07, S + T, 0.07); wall(0, S + 0.07, S + T, 0.07); wall(-S - 0.07, 0, 0.07, S + T);
     wall(S + 0.07, (-S - T + 0.6) / 2, 0.07, (S + T + 0.6) / 2); wall(S + 0.07, (1.5 + S + T) / 2, 0.07, (S + T - 1.5) / 2);
     if (!this.raised) { wall(S + PASS / 2, 0.6 - 0.07, PASS / 2 + 0.1, 0.07); wall(S + PASS / 2, 1.5 + 0.07, PASS / 2 + 0.1, 0.07); }   // the passage walls (the tree house has the nook there)
@@ -117,8 +117,14 @@ export class WorldHouse {
     if (parts.foot) { this.outside.set(parts.foot.x, 0, parts.foot.z); this.outside.y = w.groundAt(parts.foot.x, parts.foot.z); }
   }
 
+  /** the user's room is shown (false during the ending, which plays in its own copy) */
+  get roomShown(): boolean { return this.room.group.visible; }
+  setRoomLamp(on: boolean): void { this.room.setLamp(on); }
+  roomLamp(): boolean { return this.room.lampOn(); }
+  /** a switchable wall (a sliding door that is shut): blocks bodies between `base` and `top` while on */
+  gate(cx: number, cz: number, hx: number, hz: number, top: number, base: number): { on(v: boolean): void } { const c = this.world.colliders, it = c.addObb(cx, cz, hx, hz, 0, 15, top, base); return { on: (v: boolean) => c.setOn(it, v) }; }
   /** the ending plays in this very room: its own copy takes over while the house's is hidden */
-  hideRoom(on: boolean): void { this.room.group.visible = !on; if (!on) this.room.place(this.at.x, this.at.y, this.at.z); }
+  hideRoom(on: boolean): void { this.room.group.visible = !on; if (on) this.room.setLamp(true); if (!on) this.room.place(this.at.x, this.at.y, this.at.z); }
 
   private floor(cx: number, cz: number, hx: number, hz: number, y: number): void { this.world.addFloor(this.at.x + cx, this.at.z + cz, hx, hz, 0, y); }
 
