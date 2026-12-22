@@ -35,12 +35,17 @@ export class HomeFloors {
     const R = new Mesher(), x0 = cx, z0 = cz, Y = y1;
     // box with its foot at height `y` (above the platform) and its middle at (x, z) from the middle of the house
     const bx = (key: keyof typeof M, x: number, y: number, z: number, w: number, h: number, d: number, tex: number | [number, number] = 0.6, k = 1): void => { R.box(key, x0 + x, Y + y + h / 2, z0 + z, w, h, d, tex, k); };
-    const col = (x: number, z: number, hx: number, hz: number, top: number, base = -Infinity): void => world.colliders.addObb(x0 + x, z0 + z, hx, hz, 0, 15, Y + top, base === -Infinity ? base : Y + base);
+    const col = (x: number, z: number, hx: number, hz: number, top: number, base = -0.1): void => world.colliders.addObb(x0 + x, z0 + z, hx, hz, 0, 15, Y + top, base === -Infinity ? base : Y + base);
     const cyl = (key: keyof typeof M, x: number, y: number, z: number, r: number, h: number): void => { R.geo(key, new THREE.CylinderGeometry(r, r, h, 14), [x0 + x, Y + y + h / 2, z0 + z]); };
     const ball = (key: keyof typeof M, x: number, y: number, z: number, r: number, sy = 1): void => { R.geo(key, new THREE.SphereGeometry(r, 14, 10), [x0 + x, Y + y, z0 + z], [1, sy, 1]); };
 
     // ---- floor 1: planks over the platform, then the living room ----
-    R.quad('floor', [x0 - IX, Y + 0.02, z0 + IZ], [2 * IX, 0, 0], [0, 0, -2 * IZ], 8, 7, 1.4);
+    {   // the planks, with a stairwell where the spiral stair of the model comes up through the platform (x -1.6 .. 1.6 along the north wall): the stair is walked through it, so no floor over it
+      const px = 8 / (2 * IX), pz = 7 / (2 * IZ), HX0 = -0.6, HX1 = 2.5, HZ = -2.05;
+      R.quad('floor', [x0 - IX, Y + 0.02, z0 + IZ], [2 * IX, 0, 0], [0, 0, HZ - IZ], px * 2 * IX, pz * (IZ - HZ), 1.4);
+      for (const [a, b] of [[-IX, HX0], [HX1, IX]]) R.quad('floor', [x0 + a, Y + 0.02, z0 + HZ], [b - a, 0, 0], [0, 0, -IZ - HZ], px * (b - a), pz * (HZ + IZ), 1.4);
+      bx('woodD', 0.95, -0.05, HZ - 0.02, 3.1, 0.1, 0.06, 0.4);                                                      // a timber edge round the stairwell
+    }
     // the walls of the model end below the underside of the floor above: a plaster frieze closes the gap all round (the doorway in the south wall stays open below 2.4 m)
     const fr = (o: [number, number, number], u: [number, number, number]): void => { R.quad('plaster', [x0 + o[0], Y + o[1], z0 + o[2]], u, [0, LEVEL2 - o[1], 0], 6, 1, 1.2); };
     fr([-IX + 0.02, 2.0, -IZ + 0.02], [2 * IX - 0.04, 0, 0]); fr([IX - 0.02, 2.0, IZ - 0.02], [-(2 * IX - 0.04), 0, 0]); fr([-IX + 0.02, 2.0, IZ - 0.02], [0, 0, -(2 * IZ - 0.04)]); fr([IX - 0.02, 2.0, -IZ + 0.02], [0, 0, 2 * IZ - 0.04]);

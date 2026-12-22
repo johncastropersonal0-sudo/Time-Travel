@@ -64,6 +64,20 @@ export class Journey implements Aimable {
   /** the memory scenes the guardian's stories play: by stage */
   /** the player chose "Walk the mountain" (the house opens) */
   onWalk: (() => void) | null = null;
+  /** a few seconds of waking up in the house after "Walk the mountain": eyelids and blur, ended early by any key or click (nothing is said, no text) */
+  private waking = -1;
+  wake(): void {
+    if (this.waking >= 0) return; this.waking = 0; document.body.classList.add('opening'); this.opening.look(0, 16);
+    const skip = (): void => { if (this.waking > 0.25) this.waking = 99; }; addEventListener('keydown', skip); addEventListener('pointerdown', skip);
+    this.wakeOff = (): void => { removeEventListener('keydown', skip); removeEventListener('pointerdown', skip); };
+  }
+  private wakeOff: (() => void) | null = null;
+  private wakeStep(dt: number): void {
+    if (this.waking < 0) return; this.waking += dt; const t = this.waking, K = [[0, 0, 16], [0.7, 0.3, 11], [1.1, 0.08, 11], [1.9, 0.8, 5], [2.5, 1, 1.5], [3.1, 1, 0]];
+    if (t >= 3.1) { this.waking = -1; document.body.classList.remove('opening'); this.opening.look(1, 0); this.wakeOff?.(); this.wakeOff = null; return; }
+    let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+    this.opening.look(a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+  }
   /** the story has been finished (now or in an earlier visit) */
   get over(): boolean { return this.finished; }
   readonly flash: Flashback; private pend: { kind: FlashKind; left: number } | null = null;
@@ -335,7 +349,7 @@ export class Journey implements Aimable {
     }
     this.flames(px); this.lead(dt);
     const talk = this.speech.update(dt, bilingual, this.hud.hold && !this.serving && this.phase !== 'ending');
-    this.ending.update(dt, bilingual, talk, cam); this.flash.update(dt, this.speech.busy);
+    this.ending.update(dt, bilingual, talk, cam); this.flash.update(dt, this.speech.busy); this.wakeStep(dt);
     const opening = this.opening.active; this.opening.bilingual = bilingual;
     if (this.titled && !this.speech.busy && !opening) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
     if (this.phase === 'idle' && !opening && !this.serving && !this.finished) this.watch(dt);

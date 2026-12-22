@@ -23,7 +23,8 @@ export class WorldHouse {
   /** raised on a stone tower exactly where the ending's bedroom hangs: `landing` is the doorway up there, `outside` the foot of the tower on the ground */
   readonly landing = new THREE.Vector3(); readonly raised: boolean;
   /** the middle of floor 1 (kitchen and living room, on the platform); `at` is then the middle of the user's room on floor 3 */
-  readonly kitchenAt = new THREE.Vector3(); floors: HomeFloors | null = null;
+  /** resolves when the tree house model is in and its floors stand */
+  ready: Promise<void> = Promise.resolve(); readonly kitchenAt = new THREE.Vector3(); floors: HomeFloors | null = null;
   private room: Bedroom; private t = 0;
   private beam!: THREE.Mesh; private tag!: HTMLDivElement;
 
@@ -32,7 +33,7 @@ export class WorldHouse {
     this.raised = !!near; const site = this.findSite();
     this.at.set(site.x, site.y, site.z); this.kitchenAt.copy(this.at); if (this.raised) this.at.y += LEVEL3;     // the user's room is on the top floor
     const { x, y, z } = this.at, g = this.group;
-    this.room = new Bedroom({ open: true }); this.room.place(x, y, z); g.add(this.room.group);
+    this.room = new Bedroom({ open: true, short: this.raised }); this.room.place(x, y, z); g.add(this.room.group);
 
     const plasterBoth = new THREE.MeshStandardMaterial({ color: 0xdacdb0, roughness: 0.95, side: THREE.DoubleSide });
     const plaster = new THREE.MeshStandardMaterial({ color: 0xdacdb0, roughness: 0.95 }), wood = new THREE.MeshStandardMaterial({ color: 0x3a2a1f, roughness: 0.75 });
@@ -80,11 +81,11 @@ export class WorldHouse {
     const wall = (cx: number, cz: number, hx: number, hz: number, top = Infinity): void => this.world.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, top, this.raised ? y - 0.1 : -Infinity);
     wall(0, -S - 0.07, S + T, 0.07); wall(0, S + 0.07, S + T, 0.07); wall(-S - 0.07, 0, 0.07, S + T);
     wall(S + 0.07, (-S - T + 0.6) / 2, 0.07, (S + T + 0.6) / 2); wall(S + 0.07, (1.5 + S + T) / 2, 0.07, (S + T - 1.5) / 2);
-    wall(S + PASS / 2, 0.6 - 0.07, PASS / 2 + 0.1, 0.07); wall(S + PASS / 2, 1.5 + 0.07, PASS / 2 + 0.1, 0.07);
+    if (!this.raised) { wall(S + PASS / 2, 0.6 - 0.07, PASS / 2 + 0.1, 0.07); wall(S + PASS / 2, 1.5 + 0.07, PASS / 2 + 0.1, 0.07); }   // the passage walls (the tree house has the nook there)
     wall(0.2, 0.55, 0.5, 0.35, y + 0.32);
     this.path(stone);
     this.markers();
-    if (this.raised) void this.treeHouse();
+    if (this.raised) this.ready = this.treeHouse();
     for (const [m, list] of parts) { const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); list.forEach((b) => b.dispose()); }
   }
 
@@ -101,7 +102,16 @@ export class WorldHouse {
     this.group.add(model); model.traverse((o) => o.layers.disable(1));
     this.floors = new HomeFloors(w, x, z, k.y, this.tier); this.group.add(this.floors.group);
     const parts = walkableParts(model);
-    for (const f of parts.floors) w.addFloor(f.cx, f.cz, f.hx, f.hz, f.yaw, f.y);
+    // the stairwell of the spiral stair: its top treads rise through the platform, so the platform has no floor there (else nobody could walk down: the highest floor within a step always won)
+    const hole = { x0: x - 0.6, x1: x + 2.5, z0: z - 3.3, z1: z - 2.05 };
+    for (const f of parts.floors) {
+      if (f.hx < 2 || Math.abs(f.yaw) > 1e-3) { w.addFloor(f.cx, f.cz, f.hx, f.hz, f.yaw, f.y); continue; }
+      const ax0 = f.cx - f.hx, ax1 = f.cx + f.hx, az0 = f.cz - f.hz, az1 = f.cz + f.hz;
+      if (ax1 <= hole.x0 || ax0 >= hole.x1 || az1 <= hole.z0 || az0 >= hole.z1) { w.addFloor(f.cx, f.cz, f.hx, f.hz, f.yaw, f.y); continue; }
+      const put = (x0: number, x1: number, z0: number, z1: number): void => { if (x1 - x0 > 0.05 && z1 - z0 > 0.05) w.addFloor((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, f.y); };
+      put(ax0, hole.x0, az0, az1); put(hole.x1, ax1, az0, az1);                                          // west and east of the hole
+      put(Math.max(ax0, hole.x0), Math.min(ax1, hole.x1), az0, hole.z0); put(Math.max(ax0, hole.x0), Math.min(ax1, hole.x1), hole.z1, az1);   // north and south of it
+    }
     w.colliders.addObb(x, z, 1.5, 1.5, 0, 15, k.y - 0.1);                                        // the trunk (it ends under the floor of the house)
     for (const [cx, cz, hx, hz] of [[0, -5.4, 5.25, 0.1], [0, 5.45, 5.25, 0.1], [-5.1, 0, 0.1, 5.5], [5.1, 0, 0.1, 5.5]]) w.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, Infinity, k.y - 0.1);   // the rail round the platform (the model's fence): nobody walks off the edge
     if (parts.foot) { this.outside.set(parts.foot.x, 0, parts.foot.z); this.outside.y = w.groundAt(parts.foot.x, parts.foot.z); }

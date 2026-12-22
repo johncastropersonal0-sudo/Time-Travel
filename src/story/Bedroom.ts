@@ -91,7 +91,7 @@ export class Bedroom {
   private door = new THREE.Group(); private owned: THREE.Material[] = []; private textures: THREE.Texture[] = [];
   private flick = 0;
 
-  constructor(opts: { open?: boolean } = {}) {   // `open`: the house in the world, whose passage leads outside
+  constructor(opts: { open?: boolean; short?: boolean } = {}) {   // `short`: no passage beyond the east wall (the tree house's nook is there)   // `open`: the house in the world, whose passage leads outside
     const tx = <T extends THREE.Texture>(t: T): T => { this.textures.push(t); return t; }, mat = (m: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial => { this.owned.push(m); return m; };
     const vc = { vertexColors: true }, woodT = tx(Art.wood(30, 44, 13)), woodDark = tx(Art.wood(22, 27, 31)), shojiT = tx(Art.shoji());
     const M = {
@@ -116,9 +116,11 @@ export class Bedroom {
     // the door: the fixed shoji panel (z -0.3..0.6), the one that slides (0.6..1.5, made below), and the dark passage behind it with a lit window at its end
     R.quad('shoji', [S - 0.02, 0.02, -0.3], [0, 0, 0.9], [0, 1.98, 0], 1, 1, [0.9, 1.98], (_x, y) => 0.92 - 0.1 * Math.exp(-y / 0.2));
     const dim = (): number => opts.open ? 0.84 : 0.5;
+    if (!opts.short) {
     R.quad('woodD', [S, 0, 1.5], [1.4, 0, 0], [0, 0, -0.9], 4, 3, 0.5, dim).quad('plaster', [S, 0, 0.6], [1.4, 0, 0], [0, 2.0, 0], 4, 6, 1.2, dim)
       .quad('plaster', [S + 1.4, 0, 1.5], [-1.4, 0, 0], [0, 2.0, 0], 4, 6, 1.2, dim).quad('plaster', [S, 2.0, 0.6], [1.4, 0, 0], [0, 0, 0.9], 3, 3, 1.2, dim);
     if (!opts.open) R.quad('plaster', [S + 1.4, 0, 0.6], [0, 0, 0.9], [0, 2.0, 0], 3, 6, 1.2, dim).quad('glow', [S + 1.39, 0.6, 0.75], [0, 0, 0.6], [0, 1.2, 0]);   // in the world the passage is the way in: no end wall
+    }
     R.box('wood', S - 0.02, 2.04, 0.6, 0.06, 0.1, 1.9, 0.5); R.box('wood', S - 0.03, 0.04, 0.6, 0.07, 0.07, 1.9, 0.5);                    // the lintel and the sill rail
     // cupboard doors in the south wall
     for (let i = 0; i < 2; i++) R.quad('fusuma', [0.6 + i * 1.0, 0.06, S - 0.03 - i * 0.012], [-1.0, 0, 0], [0, 1.9, 0], 1, 1, [1.0, 1.9], (_x, y) => 0.95 - 0.12 * Math.exp(-y / 0.25));

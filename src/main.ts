@@ -228,14 +228,14 @@ async function main(): Promise<void> {
     document.body.append(bar);
     // the controls panel talks about the story: here it tells about the world instead
     for (const d of document.querySelectorAll<HTMLElement>('#info .k')) { const row = d.parentElement!; if (d.textContent === 'H') row.remove(); else if (d.textContent === 'R') row.lastChild!.textContent = ' back to the start'; }
-    const tt = document.querySelector<HTMLElement>('#info .tt'); if (tt) tt.innerHTML = '<div class="tth">🗻 The whole world · 世界をめぐる</div>No story here: walk the whole mountain as you like. Press <b>1 2 3 4</b> (or the buttons below) to travel to Edo, Meiji, today or 2126 and watch the gates being built or taken down. <b>B</b> takes you to the little house, the room you woke up in, which stands on the mountain in every era.';
+    let tt = document.querySelector<HTMLElement>('#info .tt'); if (!tt) { tt = document.createElement('div'); tt.className = 'tt'; document.getElementById('info')?.append(tt); } if (tt) tt.innerHTML = '<div class="tth">🗻 The whole world · 世界をめぐる</div>No story here: walk the whole mountain as you like. Press <b>1 2 3 4</b> (or the buttons below) to travel to Edo, Meiji, today or 2126 and watch the gates being built or taken down. <b>B</b> takes you to the little house, the room you woke up in, which stands on the mountain in every era.';
     addEventListener('keydown', (ev) => {
       if (ev.repeat || ev.metaKey || ev.ctrlKey || !house) return;
       const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(ev.code); if (i >= 0) go(eras[i][1]);
       if (ev.code === 'KeyB') controller.place(house.outside.x, house.outside.z, Math.PI / 2);
     });
   }
-  if (journey) { const j = journey; if (j.over || localStorage.getItem('fushimi.home') === '1') ensureHouse(); j.onWalk = () => { try { localStorage.setItem('fushimi.home', '1'); } catch { /* storage may be unavailable */ } ensureHouse(); }; scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
+  if (journey) { const j = journey; if (j.over || localStorage.getItem('fushimi.home') === '1') ensureHouse(); j.onWalk = () => { try { localStorage.setItem('fushimi.home', '1'); } catch { /* storage may be unavailable */ } const h = ensureHouse(); j.wake(); /* "Walk the mountain": wake up in the user's room on the top floor, facing the window */ void h.ready.then(() => controller.place(h.at.x - 0.2, h.at.z - 0.5, 0)); };  scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
