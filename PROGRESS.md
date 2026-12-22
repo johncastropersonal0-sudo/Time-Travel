@@ -674,3 +674,10 @@ Still open: floor 3 (the user's room), the ending camera, platform rails.
   - the passage walls (x 1.8..3.2) of the old room closed the nook and the nook's south door could not be reached: the room has a `short` mode (no passage) in the tree house;
   - the landing of flight B had no way to the room: it is now via the south door and the veranda;
   - the spiral stair could be climbed but not walked down: the platform floor lay over its top treads (the highest floor within a step always won), the floor-1 planks covered it, and floor-1 furniture colliders had no base so they blocked the treads below the floor. The platform now has a stairwell (x -0.6..2.5, z -3.3..-2.05 from the middle), floor 1 has a matching opening with a timber edge, and floor-1 colliders only block bodies above the floor (default base -0.1).
+
+## 66. Part 2, step 1: things to do on floor 1
+- New `src/story/HomeActs.ts` (same E prompt, bilingual labels, a visible/audible result each): lamp on/off (the paper shade and the floor's light ease; floors 1 and 2 have their own `paper`/`paper2` materials, `HomeFloors.setLamp/fade`), make tea (kettle sound, steam, then a cup on the table; again = drink it), open/close the cupboard (swinging door, two bowls), sit at the table / stand up (`Controller.hold` keeps the player still; W/A/S/D or E stands up).
+- Steam is tiered: 24 puffs high, 8 medium, none on low (the cup still appears). New sounds: `AudioEngine.home(kind)`.
+- The mother stands at the sink end (x 0.95) so the cupboard is free.
+- New text (UI labels, EN / JA): switch the lamp off / 明かりを消す; switch the lamp on / 明かりをつける; make tea / お茶をいれる; drink the tea / お茶を飲む; open the cupboard / 戸棚を開ける; close the cupboard / 戸棚を閉める; sit at the table / 食卓に座る; stand up / 立ち上がる. Toasts: "The lamp glows again." / 明かりがともった。 "The room goes dim." / 部屋が薄暗くなった。 "A cup of tea is on the table." / 食卓にお茶が一杯。 "Warm, and a little sweet." / あたたかくて、少し甘い。 "You sit down. The table smells of rice and wood." / 腰を下ろす。食卓は米と木のにおい。
+- Screenshots: claude-kit/site-check/house-act1-*.png.

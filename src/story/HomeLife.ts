@@ -3,6 +3,7 @@ import type { HomePack, Text } from '../packs/schema';
 import type { Aimable } from '../ui/Interact';
 import type { WorldHouse } from './WorldHouse';
 import { Mother } from './Mother';
+import { HomeActs, type ActHooks } from './HomeActs';
 
 /**
  * Life in the playable house: a kitchen counter along the south wall (sink, stove with a pot and a kettle, a rice cooker, bowls on a shelf), the mother
@@ -24,7 +25,7 @@ const PLACE: Record<string, [number, number, number, number | undefined]> = {
   'kitchen': [0.4, 0.95, 1.5, undefined],
   'cooker': [1.0, 1.0, 1.5, undefined],
   'stove': [-0.1, 1.0, 1.5, undefined],
-  'mom': [0.55, 1.0, 1.05, 1.6],
+  'mom': [0.95, 1.0, 1.05, 1.6],
   'sink': [1.0, 0.95, 1.5, undefined],
   'shelf': [0.4, 1.55, 1.62, undefined],
   'dining': [-1.2, 0.75, 1.25, undefined],
@@ -36,9 +37,10 @@ const KITCHEN = new Set(['kitchen', 'cooker', 'stove', 'mom', 'sink', 'shelf', '
 export class HomeLife implements Aimable {
   readonly busy = false;
   private mom = new Mother(); private mats: THREE.Material[] = []; private geos: THREE.BufferGeometry[] = [];
-  private pos = new THREE.Vector3(); private to = new THREE.Vector3(); private look = new THREE.Vector3(); private near: Spot | null = null; private list: Spot[] = [];
+  private pos = new THREE.Vector3(); private to = new THREE.Vector3(); private look = new THREE.Vector3(); private near: Spot | null = null; private list: Spot[] = []; private acts: HomeActs | null; private onAct = false;
 
-  constructor(private house: WorldHouse, private read: (title: Text, sub: string, text: Text) => void, spots: HomePack['spots'], private fill: <T extends Text>(l: T) => T, private audio?: { cue(k: 'read'): void }, private go?: (x: number, z: number, yaw: number) => void) {
+  constructor(private house: WorldHouse, private read: (title: Text, sub: string, text: Text) => void, spots: HomePack['spots'], private fill: <T extends Text>(l: T) => T, private audio?: { cue(k: 'read'): void }, private go?: (x: number, z: number, yaw: number) => void, hooks?: ActHooks) {
+    this.acts = house.raised ? new HomeActs(house, { ...hooks, go }) : null;
     const k = house.kitchenAt, at = house.at;
     // a spot's offset from the middle of the user's room: for the kitchen, the turned frame of the kitchen mapped into the world
     this.list = spots.filter((o) => PLACE[o.id]).map((o) => {
@@ -64,14 +66,15 @@ export class HomeLife implements Aimable {
     if (house.raised) { house.kitchenWall(k.x + KIT.x - 1.5, k.z + KIT.z + 0.4, 0.22, 0.87, 0.9); house.kitchenWall(k.x + KIT.x - 1.25 + 0.0, k.z + KIT.z - 1.2, 0.5, 0.4, 0.6); }          // the counter and the dining table block the way
     else house.walls(0.4, 1.5, 0.87, 0.22, 0.9);
     // the mother, at the stove, facing it
-    this.mom.root.position.set(0.55, 0, 1.05); this.mom.root.rotation.y = 0; if (house.raised) kit.add(this.mom.root); else { this.mom.root.position.set(house.at.x + 0.55, house.at.y, house.at.z + 1.05); g.add(this.mom.root); }
+    this.mom.root.position.set(0.95, 0, 1.05); this.mom.root.rotation.y = 0; if (house.raised) kit.add(this.mom.root); else { this.mom.root.position.set(house.at.x + 0.95, house.at.y, house.at.z + 1.05); g.add(this.mom.root); }
   }
 
   /** every frame: her head follows the player, and she moves a little */
-  update(dt: number, cam: THREE.Vector3): void { this.look.set(cam.x, cam.y - 0.1, cam.z); this.mom.update(dt, { walk: 0, look: this.look, talk: 0, tray: 0, fold: 1, bend: 0 }); }
+  update(dt: number, cam: THREE.Vector3): void { this.acts?.update(dt); this.look.set(cam.x, cam.y - 0.1, cam.z); this.mom.update(dt, { walk: 0, look: this.look, talk: 0, tray: 0, fold: 1, bend: 0 }); }
 
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
-    this.near = null; const { x, y, z } = this.house.at;
+    this.near = null; this.onAct = false; const { x, y, z } = this.house.at;
+    const act = this.acts?.aim(cam, fwd); if (act) { this.onAct = true; return act; }
     if (this.house.raised ? Math.abs(cam.x - x) > 6 || Math.abs(cam.z - z) > 5 || cam.y < this.house.kitchenAt.y - 0.5 || cam.y > y + 3 : Math.abs(cam.x - x) > 4 || Math.abs(cam.z - z) > 4 || Math.abs(cam.y - y) > 3) return null;
     let best = 0.9;
     for (const s of this.list) {
@@ -80,8 +83,8 @@ export class HomeLife implements Aimable {
     }
     return this.near ? T('look', '見る') : null;
   }
-  use(): void { if (this.near?.lift) { this.audio?.cue('read'); const d = this.near.lift === 'up' ? this.house.landing : this.house.outside; this.go?.(d.x, d.z, Math.PI / 2); return; } if (this.near) { this.audio?.cue('read'); this.read(this.near.title, '', this.fill(this.near.text)); } }
-  dispose(): void { this.mom.dispose(); this.mom.root.removeFromParent(); for (const m of this.mats) m.dispose(); for (const g of this.geos) g.dispose(); }
+  use(): void { if (this.onAct) { this.acts?.use(); return; } if (this.near?.lift) { this.audio?.cue('read'); const d = this.near.lift === 'up' ? this.house.landing : this.house.outside; this.go?.(d.x, d.z, Math.PI / 2); return; } if (this.near) { this.audio?.cue('read'); this.read(this.near.title, '', this.fill(this.near.text)); } }
+  dispose(): void { this.acts?.dispose(); this.mom.dispose(); this.mom.root.removeFromParent(); for (const m of this.mats) m.dispose(); for (const g of this.geos) g.dispose(); }
 }
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

@@ -17,6 +17,8 @@ export class Controller {
   readonly pos = new THREE.Vector3();   // feet position (y = ground surface)
   eyeY = 0;
   crouch = false;
+  /** true while the house holds the player still (a fade, sitting down): no walking */
+  hold = false;
   grounded = true;
   vy = 0;                                // vertical speed (the developer lift and taxi reset it)
   locked = false;
@@ -91,6 +93,7 @@ export class Controller {
     const speed = (this.crouch && !this.fly ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK) * this.boost;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     let wx = -sin * f + cos * r, wz = -cos * f - sin * r;
+    if (this.hold) { wx = 0; wz = 0; }
     const l = Math.hypot(wx, wz);
     if (l > 0) { const m = Math.min(1, l); wx = (wx / l) * speed * m; wz = (wz / l) * speed * m; }
     const a = 1 - Math.exp(-(this.grounded ? (l > 0 ? 10 : 12) : 2.5) * dt);

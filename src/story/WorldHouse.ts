@@ -185,7 +185,7 @@ export class WorldHouse {
     this.tag.style.transform = `translate(${((nx + 1) / 2) * innerWidth}px,${((1 - ny) / 2) * innerHeight}px) translate(-50%,-50%)`;
   }
 
-  update(dt: number): void { this.t += dt; this.room.update(this.t); }
+  update(dt: number): void { this.t += dt; this.room.update(this.t); this.floors?.fade(); }
   /** a wall of the house furniture that blocks the player (offsets from the middle of the room, height `top`) */
   walls(cx: number, cz: number, hx: number, hz: number, top: number): void { this.world.colliders.addObb(this.at.x + cx, this.at.z + cz, hx, hz, 0, 15, this.at.y + top - 0.0, this.raised ? this.at.y - 0.1 : -Infinity); }
   /** a piece of furniture on floor 1 that stops the player (world x, z; `top` metres above the platform) */

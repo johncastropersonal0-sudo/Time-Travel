@@ -215,7 +215,7 @@ async function main(): Promise<void> {
   function ensureHouse(): WorldHouse {
     if (!house) { house = new WorldHouse(world, { x: 20, z: 60 }, tierName); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); }
     if (JOURNEY) PlayerName.configure(JOURNEY.name);
-    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), JOURNEY?.home.spots ?? [], (l) => PlayerName.fill(l), audio, (x, z, yaw) => controller.place(x, z, yaw)); interact.home = life; }
+    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), JOURNEY?.home.spots ?? [], (l) => PlayerName.fill(l), audio, (x, z, yaw) => controller.place(x, z, yaw), { audio, ctl: controller, tier: tierName, bi: bilingual }); interact.home = life; }
     return house;
   }
   if (worldMode) {

@@ -196,6 +196,21 @@ export class AudioEngine {
     else [523, 659, 784, 1047].forEach((f, i) => bell(t + i * 0.13, f, 0.08, 2.8));
   }
 
+  /** the house: a switch, a door, a drawer, pouring, a flush, running water, sitting down, a kettle, cloth, a cupboard */
+  home(kind: 'click' | 'door' | 'drawer' | 'pour' | 'flush' | 'water' | 'sit' | 'kettle' | 'cloth' | 'cupboard'): void {
+    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.01;
+    if (kind === 'click') { this.burst(t, 2400, 4, 'bandpass', 0.2, 0.02); this.burst(t + 0.05, 1400, 4, 'bandpass', 0.14, 0.03); }
+    else if (kind === 'door') { this.burst(t, 260, 1.2, 'lowpass', 0.3, 0.18); this.burst(t + 0.2, 900, 2, 'bandpass', 0.12, 0.05); this.tone(t, 110, 0.08, 0.2); }
+    else if (kind === 'drawer') { this.burst(t, 700, 0.9, 'bandpass', 0.2, 0.3); this.burst(t + 0.28, 300, 1.5, 'lowpass', 0.2, 0.08); }
+    else if (kind === 'cupboard') { this.burst(t, 520, 2, 'bandpass', 0.18, 0.06); this.burst(t + 0.12, 380, 1.5, 'lowpass', 0.18, 0.1); this.tone(t + 0.12, 150, 0.06, 0.12); }
+    else if (kind === 'pour') { for (let i = 0; i < 9; i++) this.burst(t + i * 0.1, 1800 + (i % 3) * 400, 1.2, 'bandpass', 0.07, 0.12); this.tone(t + 1.0, 880, 0.04, 0.5); }
+    else if (kind === 'flush') { for (let i = 0; i < 12; i++) this.burst(t + i * 0.12, 600 + i * 90, 0.7, 'bandpass', 0.13, 0.2); this.burst(t + 1.5, 300, 1, 'lowpass', 0.2, 0.3); }
+    else if (kind === 'water') { for (let i = 0; i < 14; i++) this.burst(t + i * 0.1, 3200 + (i % 4) * 600, 0.8, 'highpass', 0.05, 0.14); }
+    else if (kind === 'sit') { this.burst(t, 200, 1, 'lowpass', 0.3, 0.14); this.burst(t + 0.08, 140, 1, 'lowpass', 0.2, 0.2); }
+    else if (kind === 'kettle') { for (let i = 0; i < 16; i++) this.burst(t + i * 0.1, 5200 + i * 80, 3, 'bandpass', 0.03 + i * 0.004, 0.12); this.tone(t + 1.2, 1320, 0.05, 0.6); }
+    else { this.burst(t, 1100, 0.6, 'bandpass', 0.1, 0.25); this.burst(t + 0.15, 800, 0.6, 'bandpass', 0.08, 0.3); }
+  }
+
   /** a telegraph sounder: a dry click and a tone, short or long */
   tap(long: boolean): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.005; this.burst(t, 2600, 3, 'bandpass', 0.2, 0.03); this.tone(t, 640, 0.07, long ? 0.5 : 0.16); this.tone(t, 1280, 0.02, long ? 0.4 : 0.1); }
 
