@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * The tree house (a supplied model, FBX, centimetres) as the house of `?world`. Loaded on demand so the main bundle stays light.
@@ -41,8 +42,8 @@ export async function loadTreeHouse(maxAniso = 4): Promise<THREE.Group> {
 }
 
 /** removes the triangles of the walls, glass and furniture that lie inside `box` (world space; the model must already be placed). Roof, floor, stairs and tree are kept. */
-export function carveRoom(model: THREE.Object3D, box: THREE.Box3, keepRoof = true): void {
-  const keep = new Set([...(keepRoof ? ['Blu roof no bricks'] : []), 'Floor', 'Tree', 'Stairs']), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3();
+export function carveRoom(model: THREE.Object3D, box: THREE.Box3, keepRoof = true, also: string[] = []): void {
+  const keep = new Set([...(keepRoof ? ['Blu roof no bricks'] : []), ...also, 'Floor', 'Tree', 'Stairs']), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3();
   model.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
     const g = m.geometry, pos = g.attributes.position; if (!g.index) g.setIndex(Array.from({ length: pos.count }, (_, i) => i)); const idx = g.index!;
@@ -111,5 +112,83 @@ export function removeDeck(model: THREE.Object3D, y0: number, y1: number): void 
       groups.push({ start, count: out.length - start, materialIndex: grp.materialIndex ?? 0 });
     }
     g.setIndex(out); g.clearGroups(); for (const q of groups) g.addGroup(q.start, q.count, q.materialIndex);
+  });
+}
+
+/** the top floor's cabin, built over the deck at world height `y` round the middle (x, z): the model's own top storey was a tent too low for the user's room, so its walls and roof are replaced by
+ *  a plain plaster cabin with a gabled tile roof (the model's tile material), a window in the north wall for the ending, and doors to the balcony. All in a handful of merged meshes */
+export function cabinShell(model: THREE.Object3D, x: number, y: number, z: number): THREE.Group {
+  let tile: THREE.MeshStandardMaterial | null = null; model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && Array.isArray(m.material)) for (const q of m.material) if (q.name === 'Blu roof no bricks') tile = q as THREE.MeshStandardMaterial; });
+  const roofTop = (tile ? (tile as THREE.MeshStandardMaterial).clone() : new THREE.MeshStandardMaterial({ color: 0x3b5870, roughness: 0.6 })) as THREE.MeshStandardMaterial; roofTop.side = THREE.DoubleSide;
+  if (roofTop.map) { roofTop.map = roofTop.map.clone(); roofTop.map.wrapS = roofTop.map.wrapT = THREE.RepeatWrapping; roofTop.map.repeat.set(5, 2); roofTop.map.needsUpdate = true; }
+  const plaster = new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x5a4630 }), wood = new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: 0.75, side: THREE.DoubleSide, emissive: 0x2a1a10 });
+  const ceil = new THREE.MeshStandardMaterial({ color: 0x9a6a44, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x5a3a20 });   // the flat timber ceiling of the landing and the nook
+  const under = new THREE.MeshBasicMaterial({ color: 0x9a6c46 });                                          // the underside of the roof, seen from the nook: a warm timber, not lit by the sun
+  const g = new THREE.Group(), parts = new Map<THREE.Material, THREE.BufferGeometry[]>(), put = (m: THREE.Material, geo: THREE.BufferGeometry): void => { geo.clearGroups(); const a = parts.get(m); if (a) a.push(geo); else parts.set(m, [geo]); };
+  const box = (m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => { if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return; const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); b.translate(x + (x0 + x1) / 2, y + (y0 + y1) / 2, z + (z0 + z1) / 2); put(m, b); };
+  const A = 3.97, H = 2.5, IN = 1.92, OUT = 2.02;
+  // north (z < 0): the window of the room at x -0.6..1.0 (y 0.8..2.1) and the balcony door at 2.2..3.2 (to 2.1)
+  for (const [x0, x1] of [[-A, -0.6], [1.0, 2.1], [3.3, A]]) box(plaster, x0, x1, 0, H, -OUT, -IN);
+  box(plaster, -0.6, 1.0, 0, 0.8, -OUT, -IN); box(plaster, -0.6, 1.0, 2.1, H, -OUT, -IN); box(plaster, 2.1, 3.3, 2.1, H, -OUT, -IN);
+  // south: a door at the landing of the stairs (x -3.2..-2.2) and one at the nook (2.2..3.2)
+  for (const [x0, x1] of [[-A, -3.5], [-2.1, 2.1], [3.3, A]]) box(plaster, x0, x1, 0, H, IN, OUT);
+  box(plaster, -3.5, -2.1, 2.1, H, IN, OUT); box(plaster, 2.1, 3.3, 2.1, H, IN, OUT);
+  box(plaster, -A, -A + 0.1, 0, H, -OUT, OUT); box(plaster, A - 0.1, A, 0, H, -OUT, OUT);                           // west and east ends
+  box(wood, -A, A, 0, 0.12, -OUT - 0.03, OUT + 0.03); box(ceil, -A, A, H - 0.1, H, -OUT - 0.03, OUT + 0.03);       // skirting and the beam under the eaves
+  // the faces of the room's own walls that look into the landing and the nook (the room's walls are one-sided, so they were see-through from outside)
+  box(plaster, -1.92, -1.82, 0, H, -IN, IN); box(plaster, 1.82, 1.92, 0, H, -IN, 0.6); box(plaster, 1.82, 1.92, 0, H, 1.5, IN); box(plaster, 1.82, 1.92, 2.1, H, 0.6, 1.5);
+  // the roof: two slopes with the ridge along x, eaves over the balcony, gable ends and a ridge cap
+  const half = 2.9, rise = 2.2, a = Math.atan2(rise, half), len = Math.hypot(half, rise), run = 2 * A + 0.35;
+  const slabs: THREE.BufferGeometry[] = [];
+  for (const side of [1, -1]) {
+    const sl = new THREE.BoxGeometry(run, 0.14, len); sl.rotateX(side * a); sl.translate(x, y + H + rise / 2 + 0.07, z + side * half / 2);
+    sl.clearGroups(); const n = sl.index!.count / 6; for (let f = 0; f < 6; f++) sl.addGroup(f * n, n, f === 2 ? 0 : 1);
+    slabs.push(sl);
+  }
+  const tri = new THREE.Shape(); tri.moveTo(-half, 0); tri.lineTo(half, 0); tri.lineTo(0, rise); tri.closePath();
+  for (const side of [1, -1]) { const gb = new THREE.ShapeGeometry(tri); gb.rotateY(Math.PI / 2); gb.translate(x + side * (A + 0.05), y + H, z); put(plaster, gb); }
+  box(wood, -run / 2 - 0.1, run / 2 + 0.1, H + rise, H + rise + 0.2, -0.16, 0.16);
+  for (const [m, list] of parts) {
+    const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); list.forEach((q) => q.dispose());
+  }
+  for (const q of slabs) { const mesh = new THREE.Mesh(q, [roofTop, under]); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); }
+  g.traverse((o) => o.layers.disable(1));
+  return g;
+}
+
+/** like carveRoom, but triangles that cross the box are cut at its faces and only the part outside stays (the model's eave roofs run in through the walls: their outer parts remain, the parts inside the rooms go).
+ *  The mesh is non-indexed after this; position, normal and uv are interpolated; material groups are kept */
+export function clipOutside(model: THREE.Object3D, box: THREE.Box3, keepNames: string[] = []): void {
+  const keep = new Set(['Floor', 'Tree', 'Stairs', ...keepNames]);
+  model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
+    const g = m.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv; if (!g.index) g.setIndex(Array.from({ length: pos.count }, (_, i) => i)); const idx = g.index!;
+    const lo = [box.min.x, box.min.y, box.min.z], hi = [box.max.x, box.max.y, box.max.z], w = new THREE.Vector3();
+    type V = number[]; const get = (i: number): V => { w.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); return [w.x, w.y, w.z, nor ? nor.getX(i) : 0, nor ? nor.getY(i) : 1, nor ? nor.getZ(i) : 0, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, pos.getX(i), pos.getY(i), pos.getZ(i)]; };   // [world xyz, normal, uv, local xyz]
+    const lerp = (a: V, b: V, t: number): V => a.map((v, k) => v + (b[k] - v) * t);
+    const clip = (poly: V[], axis: number, at: number, keepAbove: boolean): V[] => {
+      const out: V[] = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], da = keepAbove ? a[axis] - at : at - a[axis], db = keepAbove ? b[axis] - at : at - b[axis];
+        if (da >= 0) out.push(a); if ((da >= 0) !== (db >= 0)) out.push(lerp(a, b, da / (da - db))); } return out; };
+    const P: number[] = [], N: number[] = [], U: number[] = [], groups: { start: number; count: number; materialIndex: number }[] = [];
+    const emit = (poly: V[]): void => { for (let i = 1; i + 1 < poly.length; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) { P.push(v[8], v[9], v[10]); N.push(v[3], v[4], v[5]); U.push(v[6], v[7]); } };
+    for (const grp of g.groups) {
+      const start = P.length / 3, cut = !keep.has(m.material[grp.materialIndex ?? 0].name);
+      for (let i = grp.start; i < grp.start + grp.count; i += 3) {
+        let poly: V[] = [get(idx.getX(i)), get(idx.getX(i + 1)), get(idx.getX(i + 2))];
+        if (cut) {
+          const mn = [Math.min(...poly.map((v) => v[0])), Math.min(...poly.map((v) => v[1])), Math.min(...poly.map((v) => v[2]))], mx = [Math.max(...poly.map((v) => v[0])), Math.max(...poly.map((v) => v[1])), Math.max(...poly.map((v) => v[2]))];
+          if (mn.every((v, k) => v >= hi[k] || mx[k] <= lo[k] || false) || [0, 1, 2].some((k) => mn[k] >= hi[k] || mx[k] <= lo[k])) { emit(poly); continue; }       // wholly outside the box
+          for (let k = 0; k < 3 && poly.length >= 3; k++) {                                                                                                         // keep what lies beyond each face, then go on with the slab inside it
+            const below = clip(poly, k, lo[k], false); if (below.length >= 3) emit(below); poly = clip(poly, k, lo[k], true);
+            if (poly.length < 3) break; const above = clip(poly, k, hi[k], true); if (above.length >= 3) emit(above); poly = clip(poly, k, hi[k], false);
+          }
+          continue;                                                                                                                                                 // what is left is inside the box: gone
+        }
+        emit(poly);
+      }
+      groups.push({ start, count: P.length / 3 - start, materialIndex: grp.materialIndex ?? 0 });
+    }
+    const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    for (const q of groups) ng.addGroup(q.start, q.count, q.materialIndex); m.geometry = ng; g.dispose();
   });
 }

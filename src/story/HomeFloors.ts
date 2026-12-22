@@ -108,13 +108,13 @@ export class HomeFloors {
     const wall = (x: number, z: number, hx: number, hz: number, base = -0.3): void => col(x, z, hx, hz, Infinity, base);
     wall(0, -3.3, 3.95, 0.16); wall(-3.9, 0, 0.16, 3.4); wall(3.9, 0, 0.16, 3.4); wall(-2.45, 3.3, 1.6, 0.16); wall(2.45, 3.3, 1.6, 0.16);
     wall(0, 3.3, 3.95, 0.16, LEVEL2 - 0.1);                                                                        // floor 2 and up: the south wall has no door
-    wall(-0.9, -2.0, 3.05, 0.16, LEVEL3 - 0.1); wall(3.575, -2.0, 0.375, 0.16, LEVEL3 - 0.1); wall(0, 2.0, 3.95, 0.16, LEVEL3 - 0.1);   // the attic walls of floor 3: the north one has the door to the balcony at x 2.2 .. 3.2
+    wall(-0.925, -1.97, 3.025, 0.07, LEVEL3 - 0.1); wall(3.625, -1.97, 0.325, 0.07, LEVEL3 - 0.1); wall(-3.725, 1.97, 0.225, 0.07, LEVEL3 - 0.1); wall(0, 1.97, 2.1, 0.07, LEVEL3 - 0.1); wall(3.625, 1.97, 0.325, 0.07, LEVEL3 - 0.1);   // doors: north x 2.1..3.3, south x -3.5..-2.1 and 2.1..3.3
     for (const [x, z, hx, hz] of [[0, -2.75, 5.45, 0.06], [0, 2.75, 5.45, 0.06], [-5.45, 0, 0.06, 2.8], [5.45, 0, 0.06, 2.8]]) wall(x, z, hx, hz, LEVEL3 - 0.1);   // the balcony rail
 
     // ---- floor 3: the user's room is the Bedroom; here the rug, the balcony door, the reading nook beside it and the balcony itself ----
     const T3 = LEVEL3;
     R.quad('rug', [x0 - 0.2, Y + T3 + 0.014, z0 + 1.4], [1.8, 0, 0], [0, 0, -1.7], 3, 3, 1.1);                           // under the low table
-    for (const px of [2.2, 3.2]) bx('woodD', px, T3, -2.0, 0.09, 2.1, 0.12, 0.4); bx('woodD', 2.7, T3 + 2.1, -2.0, 1.1, 0.1, 0.12, 0.4);   // the door: posts and lintel
+    for (const [pz, xs] of [[-2.0, [2.1, 3.3]], [2.0, [-3.5, -2.1, 2.1, 3.3]]] as const) { for (const px of xs) bx('woodD', px, T3, pz, 0.09, 2.1, 0.14, 0.4); for (let i = 0; i < xs.length; i += 2) bx('woodD', (xs[i] + xs[i + 1]) / 2, T3 + 2.1, pz, xs[i + 1] - xs[i] + 0.1, 0.1, 0.14, 0.4); }   // the doors: posts and lintels
     bx('woodD', 3.45, T3, -0.95, 0.4, 1.7, 1.3, 0.5); for (const [yy, kk] of [[0.3, 'books1'], [0.75, 'books2'], [1.2, 'books3']] as const) bx(kk, 3.42, T3 + yy, -0.95, 0.3, 0.26, 1.1, 0.4);   // the bookshelf in the nook
     col(3.45, -0.95, 0.2, 0.65, T3 + 1.7, T3 - 0.1);
     for (const [px, pz, k] of [[2.7, -0.7, 'cloth2'], [2.9, -1.3, 'cloth3'], [2.4, -1.0, 'cloth']] as const) bx(k, px, T3, pz, 0.55, 0.1, 0.55, 0.5);   // cushions to read on
