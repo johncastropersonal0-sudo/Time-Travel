@@ -110,7 +110,7 @@ export class HomeFloors {
     // ---- the floors above (with their stairwells) and the two flights ----
     this.slab(R, LEVEL2, [-IX - 0.05, IX + 0.05], [-IZ - 0.05, IZ + 0.05], WELL_A);
     // the deck of floor 3 / the balcony: replaces the model's own (cut away in TreeHouse.ts) so that it can have a stairwell
-    this.slab(R, LEVEL3, [-5.4, 5.4], [-2.7, 2.7], WELL_B, [[-IX - 0.05, IX + 0.05, -IZ - 0.05, IZ + 0.05]]);
+    this.slab(R, LEVEL3, [-5.4, 5.4], [-2.7, 2.7], WELL_B, [[-3.98, 3.98, -3.3, 3.3]]);   // the room's footprint out to the plane of the outer wall face (it stopped 13 cm short and left a slit along the front edge of the deck)
     this.flight(R, WELL_A, 3.0, 'z-', 0.5, LEVEL2);
     this.flight(R, WELL_B, -3.0, 'z+', -1.8, LEVEL3 - LEVEL2, LEVEL2);
     // the walls of the shell stop the player; the door is a gap in the south wall (the curtained doorway of the model)

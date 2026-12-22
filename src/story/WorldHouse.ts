@@ -100,6 +100,8 @@ export class WorldHouse {
     this.group.add(cabinShell(model, x, y, z));
     carveRoom(model, new THREE.Box3(new THREE.Vector3(x - 3.86, k.y + 0.12, z - 3.26), new THREE.Vector3(x + 3.86, k.y + LEVEL3 - 0.02, z + 3.26)), false);
     clipOutside(model, new THREE.Box3(new THREE.Vector3(x - 3.86, k.y + 0.12, z - 3.26), new THREE.Vector3(x + 3.86, k.y + LEVEL3 - 0.02, z + 3.26)));   // what carveRoom could not take: triangles that cross the wall are cut and only the outside part stays   // the model's eave roofs run in through the walls: not inside the rooms
+    // the cut ends of the model's top-storey eaves and the lower roof's tile tips stood up through the planks of the deck as blue wedges: clipped flush with the deck (only the part above it goes; the rest of the roof is as it was)
+    clipOutside(model, new THREE.Box3(new THREE.Vector3(x - 5.45, y - 0.03, z - 3.3), new THREE.Vector3(x + 5.45, y + 5.0, z + 3.3)), [], ['Blu roof no bricks', 'Blu bricks']);
     removeDeck(model, y - 0.15, y + 0.15);                                                         // the model's balcony floor: HomeFloors builds its own, with a stairwell
     this.windows = findWindows(model, x, z, k.y + 0.3, k.y + LEVEL3 - 0.4);
     this.group.add(model); model.traverse((o) => o.layers.disable(1));

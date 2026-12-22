@@ -160,10 +160,12 @@ export function cabinShell(model: THREE.Object3D, x: number, y: number, z: numbe
 
 /** like carveRoom, but triangles that cross the box are cut at its faces and only the part outside stays (the model's eave roofs run in through the walls: their outer parts remain, the parts inside the rooms go).
  *  The mesh is non-indexed after this; position, normal and uv are interpolated; material groups are kept */
-export function clipOutside(model: THREE.Object3D, box: THREE.Box3, keepNames: string[] = []): void {
+export function clipOutside(model: THREE.Object3D, box: THREE.Box3, keepNames: string[] = [], only?: string[]): void {
   const keep = new Set(['Floor', 'Tree', 'Stairs', ...keepNames]);
+  /** with `only`, just the materials of those names are cut, and meshes of one material too (the others skip them) */
   model.traverse((o) => {
-    const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
+    const m = o as THREE.Mesh; if (!m.isMesh || (!only && !Array.isArray(m.material))) return;
+    const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.Material[];
     const g = m.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv; if (!g.index) g.setIndex(Array.from({ length: pos.count }, (_, i) => i)); const idx = g.index!;
     const lo = [box.min.x, box.min.y, box.min.z], hi = [box.max.x, box.max.y, box.max.z], w = new THREE.Vector3();
     type V = number[]; const get = (i: number): V => { w.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); return [w.x, w.y, w.z, nor ? nor.getX(i) : 0, nor ? nor.getY(i) : 1, nor ? nor.getZ(i) : 0, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, pos.getX(i), pos.getY(i), pos.getZ(i)]; };   // [world xyz, normal, uv, local xyz]
@@ -173,8 +175,8 @@ export function clipOutside(model: THREE.Object3D, box: THREE.Box3, keepNames: s
         if (da >= 0) out.push(a); if ((da >= 0) !== (db >= 0)) out.push(lerp(a, b, da / (da - db))); } return out; };
     const P: number[] = [], N: number[] = [], U: number[] = [], groups: { start: number; count: number; materialIndex: number }[] = [];
     const emit = (poly: V[]): void => { for (let i = 1; i + 1 < poly.length; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) { P.push(v[8], v[9], v[10]); N.push(v[3], v[4], v[5]); U.push(v[6], v[7]); } };
-    for (const grp of g.groups) {
-      const start = P.length / 3, cut = !keep.has(m.material[grp.materialIndex ?? 0].name);
+    for (const grp of (g.groups.length ? g.groups : [{ start: 0, count: idx.count, materialIndex: 0 }])) {
+      const nm = mats[grp.materialIndex ?? 0]!.name, start = P.length / 3, cut = only ? only.includes(nm) : !keep.has(nm);
       for (let i = grp.start; i < grp.start + grp.count; i += 3) {
         let poly: V[] = [get(idx.getX(i)), get(idx.getX(i + 1)), get(idx.getX(i + 2))];
         if (cut) {

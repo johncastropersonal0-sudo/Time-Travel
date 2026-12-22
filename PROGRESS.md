@@ -731,3 +731,12 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - The big serif era label at the top centre (`#year`, "2026 · Modern" and so on) is gone: its element and CSS in `index.html`, and its handling in `src/ui/YearTicker.ts`. The timelapse in the middle of the screen (`#clock`: the year ticking, rings, scan band, era name) is unchanged, so travelling still reads as travelling. The era buttons (1 Edo, 2 Meiji, 3 Modern, 4 2126) and the place line are unchanged.
 - Still to decide (user has not chosen): place and elevation text, loading splash, stage card.
 - Screenshot: claude-kit/site-check/era-card-removed.png.
+
+## 74. Seams and holes on the third-floor balcony (nothing of the model replaced; only what stood through the deck is cut)
+- Found by walking round and over the house in fly mode, from every side, close up. Two real defects, both on the floor-3 balcony deck:
+  1. Blue wedges (the cut ends of the model's old top-storey eaves and the lower roof's tile tips) stood up through the planks along both long sides (up to 0.4 m). They are in meshes of a single material, which `carveRoom` and `clipOutside` skip. Fix: `clipOutside` got an optional `only` list of material names (and then also cuts single-material meshes); `WorldHouse.treeHouse` cuts the roof tiles flush with the deck inside the deck footprint (x +-5.45, z +-3.3 from the middle, from 3 cm under the planks up). Everything else of the roof is as it was: the corner wings, the ridge and the eaves beyond the rail are untouched.
+  2. A 13 cm slit along the front edge of the deck (north and south) between the planks and the plaster band under it, through which the rooms below showed. Fix: the floor-3 deck slab now covers the room's footprint out to the plane of the outer wall (`HomeFloors.ts`, +-3.98 x +-3.3, was +-3.75 x +-3.15).
+- Left as they are (looked at, not holes): the stair well on floor 1 (an open spiral stair, open between the treads), the thin join between the cabin's gable and its wall.
+- The model files and the model's look are unchanged; the third-floor cabin is as it was.
+- Screenshots (claude-kit/site-check): seams-deck-before.png, seams-deck-after.png, seams-deck-after-wide.png.
+- Licence of the tree-house model: still unconfirmed.
