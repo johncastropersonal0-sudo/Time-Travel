@@ -57,6 +57,7 @@ export class World {
   readonly lamps: THREE.Vector3[] = [];
   eraProps: EraProp[] = [];
   blossoms!: Blossoms;
+  private mossEdge = new THREE.MeshStandardMaterial({ color: 0x5d7a22, roughness: 1 });
   valley!: ValleySites;
   torii!: ToriiGroup;
   /** levelled shelves: nothing is planted within `r`; the ground is level within `flat` and eases back over `blend` metres */
@@ -542,10 +543,20 @@ export class World {
       mesh.name = `steps:${seg.name}`;
       this.group.add(mesh);
       this.disposables.push(geo);
+      // photo 04 of the reference set: a strip of yellow-green moss along both edges of the steps (Edo and the Reclaimed Future only)
+      const sh = Math.max(0.06, seg.riser + 0.05), edge = new THREE.BoxGeometry(0.22, sh, seg.tread + 0.03), strips = new THREE.InstancedMesh(edge, this.mossEdge, seg.n * 2);
+      for (let k = 0; k < seg.n; k++) {
+        const sk = seg.s0 + (k + 0.5) * seg.tread; P.pointAt(sk, p); P.tangentAt(sk, t);
+        const top = seg.grade === 0 ? seg.e0 : seg.e0 + (k + 1) * seg.riser; q.setFromEuler(e.set(0, Math.atan2(t.x, t.z), 0, 'YXZ'));
+        for (const side of [-1, 1]) { const off = side * (seg.width / 2 - 0.16); strips.setMatrixAt(k * 2 + (side > 0 ? 1 : 0), m4.compose(ps.set(p.x - t.z * off, top + 0.02 - sh / 2, p.z + t.x * off), q, sc.set(0.7 + rng() * 0.6, 1, 1))); }
+      }
+      strips.instanceMatrix.needsUpdate = true; strips.receiveShadow = true; strips.frustumCulled = false; strips.name = `step-moss:${seg.name}`;
+      this.group.add(strips); this.eraProps.push({ obj: strips, mask: 0b1010 }); this.disposables.push(edge);
     }
   }
 
   dispose(): void {
+    this.mossEdge.dispose();
     this.disposables.forEach((d) => d.dispose());
     this.disposables.length = 0;
   }
