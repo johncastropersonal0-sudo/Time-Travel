@@ -194,3 +194,44 @@ export function clipOutside(model: THREE.Object3D, box: THREE.Box3, keepNames: s
     for (const q of groups) ng.addGroup(q.start, q.count, q.materialIndex); m.geometry = ng; g.dispose();
   });
 }
+
+/** a lattice window of the model's own storeys, found from its geometry: the middle and size of the opening, and which way the room lies (the unit vector pointing into the house) */
+export interface WindowSpot { cx: number; cy: number; cz: number; w: number; h: number; nx: number; nz: number }
+/** looks at the triangles of the model's "Windows" material that sit in the outer walls between heights y0 and y1 (house centre x, z) and groups them into one box per window */
+export function findWindows(model: THREE.Object3D, hx: number, hz: number, y0: number, y1: number): WindowSpot[] {
+  type Box = { axis: 'x' | 'z'; side: number; t0: number; t1: number; y0: number; y1: number; p: number; n: number };
+  const boxes: Box[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nrm = new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
+    const g = m.geometry, pos = g.attributes.position, idx = g.index;
+    for (const grp of g.groups) {
+      if (m.material[grp.materialIndex ?? 0].name !== 'Windows') continue;
+      for (let i = grp.start; i < grp.start + grp.count; i += 3) {
+        const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+        a.fromBufferAttribute(pos, ia).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pos, ib).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pos, ic).applyMatrix4(m.matrixWorld);
+        nrm.subVectors(b, a).cross(c.clone().sub(a)); if (nrm.lengthSq() < 1e-10) continue; nrm.normalize();
+        const ax = Math.abs(nrm.x), az = Math.abs(nrm.z); if (Math.max(ax, az) < Math.abs(nrm.y) || Math.max(ax, az) < 0.7) continue;
+        const cy = (a.y + b.y + c.y) / 3; if (cy < y0 || cy > y1) continue;
+        const axis: 'x' | 'z' = ax > az ? 'x' : 'z', p = axis === 'x' ? (a.x + b.x + c.x) / 3 - hx : (a.z + b.z + c.z) / 3 - hz, t = axis === 'x' ? [a.z, b.z, c.z] : [a.x, b.x, c.x];
+        const along = (axis === 'x' ? (a.z + b.z + c.z) / 3 - hz : (a.x + b.x + c.x) / 3 - hx);
+        if (axis === 'x' ? Math.abs(p) < 3.4 || Math.abs(p) > 4.4 || Math.abs(along) > 3.4 : Math.abs(p) < 2.9 || Math.abs(p) > 3.8 || Math.abs(along) > 4.2) continue;
+        boxes.push({ axis, side: Math.sign(p), t0: Math.min(...t) - (axis === 'x' ? hz : hx), t1: Math.max(...t) - (axis === 'x' ? hz : hx), y0: Math.min(a.y, b.y, c.y), y1: Math.max(a.y, b.y, c.y), p, n: 1 });
+      }
+    }
+  });
+  // union by overlap (within 8 cm) on the same wall
+  const parent = boxes.map((_, i) => i), find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const A = boxes[i]!, B = boxes[j]!; if (A.axis !== B.axis || A.side !== B.side || Math.abs(A.p - B.p) > 0.4) continue;
+    if (A.t0 <= B.t1 + 0.08 && B.t0 <= A.t1 + 0.08 && A.y0 <= B.y1 + 0.08 && B.y0 <= A.y1 + 0.08) parent[find(j)] = find(i);
+  }
+  const groups = new Map<number, Box[]>(); boxes.forEach((bx, i) => { const r = find(i); const l = groups.get(r); if (l) l.push(bx); else groups.set(r, [bx]); });
+  const out: WindowSpot[] = [];
+  for (const l of groups.values()) {
+    const t0 = Math.min(...l.map((q) => q.t0)), t1 = Math.max(...l.map((q) => q.t1)), yy0 = Math.min(...l.map((q) => q.y0)), yy1 = Math.max(...l.map((q) => q.y1)), q = l[0]!, p = l.reduce((s2, r) => s2 + r.p, 0) / l.length;
+    if (t1 - t0 < 0.3 || yy1 - yy0 < 0.3) continue;
+    out.push(q.axis === 'x' ? { cx: hx + p, cy: (yy0 + yy1) / 2, cz: hz + (t0 + t1) / 2, w: t1 - t0, h: yy1 - yy0, nx: -q.side, nz: 0 } : { cx: hx + (t0 + t1) / 2, cy: (yy0 + yy1) / 2, cz: hz + p, w: t1 - t0, h: yy1 - yy0, nx: 0, nz: -q.side });
+  }
+  return out;
+}

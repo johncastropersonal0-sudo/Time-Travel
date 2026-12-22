@@ -9,6 +9,7 @@ import { SPOT } from './Bedroom';
  * (a sound, a moving part, a changed object). Steam is the costly part: 24 puffs on high, 8 on medium, none on low (the cup still appears).
  * Floor 1: the lamp, tea at the stove, the cupboard, a seat at the table.
  * The bathroom (floor 1, south-east corner, door on its west wall): the toilet, the sink and mirror, a shower. The door slides shut, the screen fades, there are sounds, and the result is shown (a flush, a damp towel, steam and a fogged mirror). No body is ever shown.
+ * Windows (floors 1 and 2): the model's lattice windows cannot change, so each gets a curtain (floor 1: two linen panels that gather to the sides) or a paper screen (floor 2: a roll-up screen) just inside it, opened and closed with E (cloth or sliding sound).
  * Floor 3 (her room, the balcony): the paper lamp, sleep (a fade with a heartbeat), the window (a sash slides, petals blow in), the balcony door (slides, and blocks while shut), the bench and the rail (a slow look over the valley).
  * Floor 2: the bedside lamp, the bed, the chest of drawers (a drawer slides out), the photographs (one is lifted), a seat at the tea table, and tidying (yarn, a slipper and a book go back where they belong).
  */
@@ -43,6 +44,7 @@ export class HomeActs {
   private stream: THREE.Mesh | null = null; private waterT = 0; private towel: THREE.MeshStandardMaterial | null = null; private dampK = 0; private fog: THREE.MeshBasicMaterial | null = null; private fogK = 0; private fogTo = -1;
   private bpuffs: { s: THREE.Sprite; t: number; x: number; z: number }[] = []; private bsteam = 0; private steamTex: THREE.Texture | null = null;
   private script: [number, () => void][] = []; private scriptT = 0; private camP = new THREE.Vector3();
+  private wins: { o: number; to: number; apply: (o: number, t: number) => void }[] = [];
   private seated = false; private seatT = 0; private onKey = (e: KeyboardEvent): void => { if (this.seated && this.seatT > 0.4 && /^Key[WASD]$|^Arrow/.test(e.code)) this.stand(); };
 
   constructor(private house: WorldHouse, private hk: ActHooks = {}) {
@@ -147,6 +149,7 @@ export class HomeActs {
       for (let i = 0; i < np; i++) { const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }); this.owned.push(m); const sp = new THREE.Sprite(m); sp.scale.setScalar(0.07); sp.visible = false; g3.add(sp); this.petals.push({ s: sp, t: 1, x: 0, y: 0, ph: Math.random() * 6 }); }
     }
 
+    house.ready.then(() => this.addWindows());
     // ---- the acts ----
     const stove = K(-0.1, 1.15, 1.45), cupboard = K(0.4, 0.5, 1.2), table = K(-1.2, 0.8, 1.1);
     this.acts.push(
@@ -217,6 +220,41 @@ export class HomeActs {
     this.hk.audio?.home('kettle'); this.steamAt.copy(from); this.steamT = 3.2;
     setTimeout(() => { this.hk.audio?.home('pour'); this.cupOn = true; this.cup.visible = true; this.say(T('A cup of tea is on the table.', '食卓にお茶が一杯。')); }, 1600);
   }
+  /** a curtain (floor 1) or a roll-up paper screen (floor 2) in front of each lattice window of the model, once the model is in */
+  private addWindows(): void {
+    const k = this.house.kitchenAt, g = this.house.group, hk = this.hk;
+    const mat = (c: number, side: THREE.Side = THREE.DoubleSide): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side, emissive: c, emissiveIntensity: 0.3 }); this.owned.push(m); return m; };
+    const colours = [0xd8c7a0, 0xb9c4ad, 0xd9b8a2], wood = mat(0x4a301c), paper = mat(0xf3ecdc), bar = mat(0x7a4f2e);
+    this.house.windows.forEach((w, n) => {
+      const floor = w.cy < k.y + LEVEL2 - 0.2 ? 0 : 1, grp = new THREE.Group(), IX = 3.58, IZ = 2.98;
+      const px = w.nx ? k.x - w.nx * IX : w.cx, pz = w.nz ? k.z - w.nz * IZ : w.cz;                    // 12 cm inside the room's wall
+      grp.position.set(px, w.cy, pz); grp.rotation.y = Math.atan2(w.nx, w.nz); g.add(grp);
+      const top = w.h / 2 + 0.16, drop = w.h + 0.4, wide = w.w + 0.5;
+      const rod = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.1, 0.035, 0.035), wood); this.owned.push(rod.geometry); rod.position.set(0, top, 0.02); grp.add(rod);
+      let apply: (o: number, t: number) => void;
+      if (floor === 0) {                                                                                  // two pleated linen panels that gather to the sides
+        const pw = wide / 2, cloth = mat(colours[n % 3]!), panels: THREE.Mesh[] = [];
+        for (const sgn of [-1, 1]) {
+          const geo = new THREE.PlaneGeometry(pw, drop, 16, 1), pos = geo.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.035 * Math.sin((pos.getX(i) / pw + 0.5) * Math.PI * 2 * 5 + (sgn > 0 ? 1 : 0)));
+          geo.computeVertexNormals(); this.owned.push(geo); const m = new THREE.Mesh(geo, cloth); m.position.y = top - drop / 2; grp.add(m); panels.push(m);
+        }
+        apply = (o, t) => { panels.forEach((m, i) => { const sgn = i ? 1 : -1, sc = 1 - 0.78 * o, half = pw * sc / 2; m.scale.x = sc; m.position.x = sgn * (wide / 2 - half) * o + sgn * (pw / 2) * (1 - o); m.rotation.z = o > 0.01 && o < 0.99 ? Math.sin(t * 9 + i) * 0.015 : 0; }); };
+      } else {                                                                                            // a roll-up paper screen with a lattice of thin bars
+        const sc = new THREE.Group(); sc.position.y = top; grp.add(sc); const wp = w.w + 0.3, hp = drop - 0.05;
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(wp, hp), paper); this.owned.push(sheet.geometry); sheet.position.y = -hp / 2; sc.add(sheet);
+        const add = (bw: number, bh: number, x: number, y: number): void => { const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.012), bar); this.owned.push(b.geometry); b.position.set(x, y, 0.008); sc.add(b); };
+        for (let i = 0; i <= 4; i++) add(0.02, hp, -wp / 2 + (wp * i) / 4, -hp / 2); for (let i = 0; i <= 5; i++) add(wp, 0.02, 0, -(hp * i) / 5);
+        const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, wp, 10), paper); this.owned.push(roll.geometry); roll.rotation.z = Math.PI / 2; roll.position.y = -0.03; sc.add(roll);
+        apply = (o) => { sc.scale.y = 1 - 0.9 * o; };
+      }
+      const rec = { o: 1, to: 1, apply }; apply(1, 0); this.wins.push(rec);                                      // they start open: the view and the lattice are as they were
+      const lab = (open: boolean): Text => floor === 0 ? (open ? T('draw the curtain', 'カーテンを閉める') : T('open the curtain', 'カーテンを開ける')) : (open ? T('close the paper screen', '障子を閉める') : T('open the paper screen', '障子を開ける'));
+      const fy = k.y + (floor ? LEVEL2 : 0);
+      this.acts.push({ at: new THREE.Vector3(w.cx, w.cy, w.cz), r: 2.6, show: () => !this.script.length && Math.abs(this.camP.x - k.x) < 3.7 && Math.abs(this.camP.z - k.z) < 3.1 && this.camP.y > fy + 0.6 && this.camP.y < fy + 2.7, label: () => lab(rec.to > 0.5), run: () => { rec.to = rec.to > 0.5 ? 0 : 1; hk.audio?.home(floor === 0 ? 'cloth' : 'slide'); } });
+    });
+  }
+
   private lampOn(f: number): boolean { return this.house.floors?.lampOn(f) ?? true; }
   private lampAt(f: number): void { const fl = this.house.floors; if (!fl) return; const on = !fl.lampOn(f); fl.setLamp(f, on); this.hk.audio?.home('click'); this.say(on ? T('The lamp glows again.', '明かりがともった。') : T('The room goes dim.', '部屋が薄暗くなった。')); }
   private sitAt(dx: number, dz: number, yaw: number, msg: Text): void {
@@ -247,6 +285,7 @@ export class HomeActs {
     if (this.photoT > 0) { this.photoT -= dt; const u = Math.min(1, Math.min(6 - this.photoT, this.photoT) * 2.2); this.photo.position.set(this.house.kitchenAt.x - 1.1, this.house.kitchenAt.y + LEVEL2 + 0.71 + u * 0.3, this.house.kitchenAt.z + 2.95 - u * 0.55); this.photo.rotation.x = -u * 0.5; }
     if (this.tidyT >= 0 && !this.tidied) { this.tidyT += dt; let all = true; this.mess.forEach((o, i) => { const u = Math.min(1, Math.max(0, (this.tidyT - i * 0.5) / 1.1)), e = u * u * (3 - 2 * u); if (u < 1) all = false; o.m.position.lerpVectors(o.from, o.to, e); o.m.position.y += Math.sin(Math.PI * e) * o.lift; o.m.rotation.y = o.yaw0 + (o.yaw1 - o.yaw0) * e; }); if (all) { this.tidied = true; this.hk.audio?.home('click'); this.say(T('Everything has its place again.', 'すべてが、あるべき場所に戻った。')); } }
     this.clock += dt;
+    for (const w of this.wins) if (Math.abs(w.to - w.o) > 0.002) { w.o += (w.to - w.o) * (1 - Math.exp(-4 * dt)); w.apply(w.o, this.clock); } else if (w.o !== w.to) { w.o = w.to; w.apply(w.o, this.clock); }
     // the bathroom: script, door, lid, water, steam, fog, towel
     if (this.script.length) { this.scriptT += dt; while (this.script.length && this.script[0]![0] <= this.scriptT) this.script.shift()![1](); }
     const k0 = this.house.kitchenAt; this.bdoorO += (this.bdoorTo - this.bdoorO) * (1 - Math.exp(-6 * dt)); this.bdoor.position.z = k0.z + 1.95 - this.bdoorO * -0 - (1 - this.bdoorO) * 0.8;

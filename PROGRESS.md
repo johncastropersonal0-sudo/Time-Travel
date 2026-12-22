@@ -717,3 +717,12 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - Looked at and left: the opening of the stair well in the floor-1 planks (it is the way down to the spiral stair, with a timber edge, no rail so that the top tread stays reachable); the thin dark seam where the model's wall top meets my plaster; the lattice windows (unchanged, as asked); the underside of the platform and the trunk (closed from every side).
 - Re-walked: down stair A onto floor 1, west across the room, into the bathroom; the floor-3 balcony door still lets you through open and blocks shut. No stair, collider or floor was changed, so no step is over 0.45 m.
 - Screenshots (claude-kit/site-check): fit2-before-slit.png / fit2-after-slit.png (floor 2 hall, north wall), fit2-after-wall-top.png, fit2-after-outside-f2-north.png, fit2-scroll.png.
+
+## 72. Change 3 of 3: curtains and paper screens on the windows (the lattice windows and all model files are untouched)
+- `src/world/TreeHouse.ts` `findWindows`: reads the model's 'Windows' triangles (world space), keeps those in the outer walls of floors 1 and 2, merges the pieces of one window; `WorldHouse.windows` holds the result. Found 10: floor 1 six (west 2, south 2, east 2; two of them in the bathroom), floor 2 four (west 2, east 2). Floor 3 has its own window sash (act from step 3) and the cabin has none of this kind.
+- `HomeActs.addWindows` (runs when the model is in): a rod and a curtain or screen 12 cm inside each window. Floor 1: two pleated linen panels (three colours) that gather to the sides. Floor 2: a paper screen with a lattice of thin bars that rolls up to the top. All start open, so the look of the house is unchanged until the player acts. Easing about 0.5 s, a small sway on the cloth.
+- Sound: `home('cloth')` for curtains, `home('slide')` for the paper screens. Cost: about 10 small meshes, no per-frame work except while one moves; same on every tier.
+- Acts only show when the player stands inside the room on that floor (not from the outside or the other floor), and not during a bathroom script.
+- New text (EN / JA): draw the curtain / カーテンを閉める; open the curtain / カーテンを開ける; close the paper screen / 障子を閉める; open the paper screen / 障子を開ける.
+- Screenshots (claude-kit/site-check): window-cu-open.png, window-cu-closed.png, window-ps-open.png, window-ps-closed.png.
+- Licence of the tree-house model: still unconfirmed.
