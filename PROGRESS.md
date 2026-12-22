@@ -648,3 +648,8 @@ Still open: floor 3 (the user's room), the ending camera, platform rails.
 - The FBX loader's two "map not supported" warnings (shininess, reflection) are muted while the model parses, since the story now loads the house at the ending.
 - Not done / rough: the camera's pitch and the summit view were not re-tuned from the lower height (the summit follow is data-driven); a few roof slivers remain; lights untuned; no rails on the platform's outer edge; model licence still unconfirmed.
 - Checks: tsc, test:packs (659), verify:visual --gpu (1900 trees in every era), verify:journey: all pass.
+
+## 62. Ending playthrough
+- Jumped through view, star, fly and rest in story mode: the camera stays in the top-floor room, looks out of the window over the balcony; the guardian waves outside the glass and the ridge of the mountain is in view in every part. No camera change was needed. After the ending the player stands on the top-floor deck.
+- Removed the two balcony lanterns nearest the window (x ±1.4) so they do not cross the guardian. Screenshot: claude-kit/site-check/ending-window.png.
+- Checks: tsc, test:packs, verify:visual --gpu, verify:journey pass.

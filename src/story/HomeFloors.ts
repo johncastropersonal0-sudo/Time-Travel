@@ -120,7 +120,7 @@ export class HomeFloors {
     for (const [px, pz, k] of [[2.7, -0.7, 'cloth2'], [2.9, -1.3, 'cloth3'], [2.4, -1.0, 'cloth']] as const) bx(k, px, T3, pz, 0.55, 0.1, 0.55, 0.5);   // cushions to read on
     bx('woodD', 4.3, T3, -2.4, 1.2, 0.42, 0.4, 0.5); bx('cloth', 4.3, T3 + 0.42, -2.4, 1.1, 0.08, 0.34, 0.5); col(4.3, -2.4, 0.6, 0.2, T3 + 0.5, T3 - 0.1);   // a bench on the balcony
     cyl('dark', -4.6, T3, -2.35, 0.2, 0.34); ball('green', -4.6, T3 + 0.62, -2.35, 0.3, 1.1); cyl('dark', 4.9, T3, 2.3, 0.2, 0.34); ball('green', 4.9, T3 + 0.62, 2.3, 0.3, 1.1);   // pots with plants
-    for (const px of [-4.6, -3.0, -1.4, 1.4, 3.0, 4.6]) { bx('woodD', px, T3, -2.72, 0.04, 1.62, 0.04, 0.3); bx('glow', px, T3 + 1.3, -2.72, 0.14, 0.2, 0.14, 0.3); }   // small paper lanterns along the balcony rail
+    for (const px of [-4.6, -3.4, 3.4, 4.6]) { bx('woodD', px, T3, -2.72, 0.04, 1.62, 0.04, 0.3); bx('glow', px, T3 + 1.3, -2.72, 0.14, 0.2, 0.14, 0.3); }   // small paper lanterns along the balcony rail
     this.group.add(R.build(M)); this.group.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.layers.disable(1); });
     // one warm light per floor (not on the low tier: its rooms keep the baked light only)
     if (tier !== 'low') for (const [y, i] of [[1.5, 3.2], [LEVEL2 + 1.6, 2.4], [LEVEL3 + 1.5, 2.6]] as const) {
