@@ -101,6 +101,7 @@ export class WorldHouse {
     const parts = walkableParts(model);
     for (const f of parts.floors) w.addFloor(f.cx, f.cz, f.hx, f.hz, f.yaw, f.y);
     w.colliders.addObb(x, z, 1.5, 1.5, 0, 15, k.y - 0.1);                                        // the trunk (it ends under the floor of the house)
+    for (const [cx, cz, hx, hz] of [[0, -5.4, 5.25, 0.1], [0, 5.45, 5.25, 0.1], [-5.1, 0, 0.1, 5.5], [5.1, 0, 0.1, 5.5]]) w.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, Infinity, k.y - 0.1);   // the rail round the platform (the model's fence): nobody walks off the edge
     if (parts.foot) { this.outside.set(parts.foot.x, 0, parts.foot.z); this.outside.y = w.groundAt(parts.foot.x, parts.foot.z); }
   }
 

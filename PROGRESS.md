@@ -653,3 +653,8 @@ Still open: floor 3 (the user's room), the ending camera, platform rails.
 - Jumped through view, star, fly and rest in story mode: the camera stays in the top-floor room, looks out of the window over the balcony; the guardian waves outside the glass and the ridge of the mountain is in view in every part. No camera change was needed. After the ending the player stands on the top-floor deck.
 - Removed the two balcony lanterns nearest the window (x ±1.4) so they do not cross the guardian. Screenshot: claude-kit/site-check/ending-window.png.
 - Checks: tsc, test:packs, verify:visual --gpu, verify:journey pass.
+
+## 63. Rough edges
+- The platform had no edge: walking out of the front door and on south dropped the player to the ground. Four rail colliders now run round the platform (x ±5.1, z −5.4 .. 5.45, from just under the platform up), so the edge stops the player; players on the ground and on the spiral stair are not affected (collider base). Tested by walking south and east from the door: stops at the rail, still on the platform.
+- Looked again at the lights of floors 1 and 3: the warm light reads well, left as is. Left: a few model roof slivers near the top of the west wall and above the upper stairs (small, not in the way). Licence of the model: still unconfirmed.
+- Checks: tsc, test:packs, verify:visual --gpu, verify:journey pass.
