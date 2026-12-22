@@ -68,6 +68,8 @@ export class Ending {
   /** the fire guardian is wanted on the screen */
   guardianOn = false;
   private part: Part = 'off'; private pt = 0; private r = -1; private clear = 0;
+  /** the tree house of the world, if it can be had: the ending's room is its top floor */
+  house: (() => { at: THREE.Vector3; hideRoom(on: boolean): void }) | null = null;
   private room: Bedroom | null = null; private mom: Mother | null = null; private mist: Mist | null = null;
   private screen: EndScreen; private fadeEl = document.createElement('div'); private cam: THREE.PerspectiveCamera | null = null;
   // the camera, set by update() and copied to the camera in frame()
@@ -137,7 +139,7 @@ export class Ending {
     this.player.scene = null; this.setClear(0); this.active = false; this.part = 'off'; this.guardianOn = false; this.onChoose?.(what);
   }
   /** the bedroom, the mother and the glass are taken out of the world for good */
-  private dismantle(): void { this.room?.dispose(); this.mom?.dispose(); this.room = null; this.mom = null; this.mist = null; }
+  private dismantle(): void { this.house?.()?.hideRoom(false); this.room?.dispose(); this.mom?.dispose(); this.room = null; this.mom = null; this.mist = null; }
 
   // ---------------------------------------------------------------- input
   private onKey = (e: KeyboardEvent): void => {
@@ -205,8 +207,8 @@ export class Ending {
   }
   /** the bedroom is built in the sky over a valley with a clear view of the summit, and the player's place is moved below it */
   private build(): void {
-    const W = this.world, x = 20, z = 60, y = W.groundAt(x, z) + 38;
-    this.player.place(x, z, 0); this.origin.set(x, y, z);
+    const W = this.world, h = this.house?.() ?? null, x = h ? h.at.x : 20, z = h ? h.at.z : 60, y = h ? h.at.y : W.groundAt(x, z) + 38;   // the user's room on the top floor of the tree house, its window over the balcony
+    h?.hideRoom(true); this.player.place(x, z, 0); this.origin.set(x, y, z);
     this.room = new Bedroom(); this.mom = new Mother(); this.mist = this.room.mist; this.room.place(x, y, z); this.group.add(this.room.group, this.mom.root);
     this.mom.root.position.set(x + 2.9, y, z + 1.05); this.mom.root.rotation.y = -Math.PI / 2; this.mom.table.set(x + SPOT.table[0], y + SPOT.table[1], z + SPOT.table[2]);
     this.look.set(x, y + 1.4, z); this.opening.look(0, 18); this.audio.heart(1);

@@ -271,7 +271,7 @@ async function main(): Promise<void> {
   composer.addPass(ssr.pass);
   const finish = new FinishPass();             // god rays + bloom + tone mapping + grade + SMAA
   composer.addPass(finish);
-  if (journey) { journey.opening.onBlur = (v) => { finish.soft = v; }; journey.ending.onClear = (k) => { rig.clear = k; rig.reapply(); };
+  if (journey) { journey.ending.house = ensureHouse; journey.opening.onBlur = (v) => { finish.soft = v; }; journey.ending.onClear = (k) => { rig.clear = k; rig.reapply(); };
     let back: { era: EraId; weather: WeatherId } | null = null;      // a memory is played in the modern day at night, then everything goes back
     journey.flash.onStage = (on) => {
       if (on) { back = { era: era.era, weather: weather.id }; era.setImmediate(0); weather.set('night', true); }

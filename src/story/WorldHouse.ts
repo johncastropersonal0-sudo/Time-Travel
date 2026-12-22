@@ -104,6 +104,9 @@ export class WorldHouse {
     if (parts.foot) { this.outside.set(parts.foot.x, 0, parts.foot.z); this.outside.y = w.groundAt(parts.foot.x, parts.foot.z); }
   }
 
+  /** the ending plays in this very room: its own copy takes over while the house's is hidden */
+  hideRoom(on: boolean): void { this.room.group.visible = !on; if (!on) this.room.place(this.at.x, this.at.y, this.at.z); }
+
   private floor(cx: number, cz: number, hx: number, hz: number, y: number): void { this.world.addFloor(this.at.x + cx, this.at.z + cz, hx, hz, 0, y); }
 
   /** a line of flat stones from the foot of the steps to the main path, each standing on the ground */

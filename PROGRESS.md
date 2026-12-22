@@ -641,3 +641,10 @@ Fixes found while walking it: the trunk collider ended nowhere (it blocked the l
 Walked with `sim`: hall -> doorway -> her room, partition blocks beside the doorway, front door -> floor 1, both flights up. Checks: tsc, test:packs, verify:visual --gpu, verify:journey pass.
 Rough edges: a few thin slivers of the model's roof still show near the top of the west wall and in the corner above stair B; the lights are untuned.
 Still open: floor 3 (the user's room), the ending camera, platform rails.
+
+## 61. Three-floor house, step 3: floor 3 and the ending
+- Floor 3 (the user's room, the existing Bedroom) gets: a rug under the low table, a door in the north attic wall (x 2.2..3.2) to the balcony, a reading nook east of the room (bookshelf, cushions), a bench, two potted plants and six small paper lanterns on the balcony rail. Colliders for the shelf and bench; the north attic wall collider has a gap at the door.
+- The ending now plays in that room: `Ending.build()` takes the house's top-floor position (`ensureHouse` is passed in as `ending.house`) instead of a room hung 38 m up. The house's own copy of the room is hidden for the ending (`WorldHouse.hideRoom`) and shown again afterwards. Camera, beats, timing and all story text are unchanged; the window looks north over the balcony rail.
+- The FBX loader's two "map not supported" warnings (shininess, reflection) are muted while the model parses, since the story now loads the house at the ending.
+- Not done / rough: the camera's pitch and the summit view were not re-tuned from the lower height (the summit follow is data-driven); a few roof slivers remain; lights untuned; no rails on the platform's outer edge; model licence still unconfirmed.
+- Checks: tsc, test:packs (659), verify:visual --gpu (1900 trees in every era), verify:journey: all pass.

@@ -19,7 +19,9 @@ const NAMES: Record<string, { base: string; opacity?: string; rough: number; met
 export async function loadTreeHouse(maxAniso = 4): Promise<THREE.Group> {
   const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
   const tl = new THREE.TextureLoader(), tex = (f: string, srgb: boolean): THREE.Texture => { const t = tl.load(DIR + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; return t; };
-  const root = await new FBXLoader().loadAsync(DIR + 'TreeHouse.fbx');
+  const warn = console.warn;                                                                   // the loader warns about two material maps it skips (shininess, reflection): known, harmless
+  console.warn = (...a: unknown[]): void => { if (!String(a[0]).startsWith('THREE.FBXLoader')) warn(...a); };
+  let root: THREE.Group; try { root = await new FBXLoader().loadAsync(DIR + 'TreeHouse.fbx'); } finally { console.warn = warn; }
   const out = new THREE.Group(); out.name = 'tree-house';
   root.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;
