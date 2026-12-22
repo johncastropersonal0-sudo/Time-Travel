@@ -617,3 +617,6 @@ From the Materials tiles (Collage_Tiles/06, 02 Stone, 03 Moss, 07 Leaves; they a
 
 ## 54. Leaf carpet on the forest floor (reference brief)
 High tier only (`uCarpet`, `WX_CARPET` in Weathering.ts, on the terrain ground material). Voronoi oval leaves, mostly greens, a few yellow-green and rust, within about 22–60 m of the camera, flat ground only. Medium and low stay plain. Checks: tsc, test:packs (659), verify:visual --gpu (1900 trees in all eras), verify:journey all pass. Screenshot: `scripts/out/d-carpet-edo2.png` (not committed).
+
+## 55. Softer blossom crowns
+12 smaller, finer puffs per cherry tree instead of 6 big blobs, with three-octave surface wobble and per-vertex colour: paler on top, deeper underneath, scattered petal flecks. Same single draw call and tier scaling; trees stay 1900. Checks: tsc and verify:visual --gpu pass.

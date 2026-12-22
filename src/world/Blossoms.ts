@@ -23,13 +23,22 @@ export class Blossoms {
     const trunk = new THREE.CylinderGeometry(0.16, 0.3, 3.4, 7, 1); trunk.translate(0, 1.7, 0); trunk.deleteAttribute('uv');
     parts.push(paint(trunk, new THREE.Color(0x4a3426)));
     const pinks = [0xf2b4c8, 0xe99ab4, 0xf8cbd8, 0xdc88a6];
-    for (let i = 0; i < 6; i++) {
-      let b: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1.5 + r() * 0.9, 2); b.deleteAttribute('normal'); b.deleteAttribute('uv'); b = mergeVertices(b); const p = b.attributes.position;
-      for (let k = 0; k < p.count; k++) { const j = 1 + 0.14 * Math.sin(p.getX(k) * 3.1 + p.getY(k) * 2.3 + i) + 0.07 * Math.sin(p.getZ(k) * 7.3 + p.getX(k) * 5.1); p.setXYZ(k, p.getX(k) * j, p.getY(k) * j * 0.8, p.getZ(k) * j); }
+    for (let i = 0; i < 12; i++) {
+      let b: THREE.BufferGeometry = new THREE.IcosahedronGeometry(0.9 + r() * 0.8, 3); b.deleteAttribute('normal'); b.deleteAttribute('uv'); b = mergeVertices(b); const p = b.attributes.position;
+      for (let k = 0; k < p.count; k++) { const j = 1 + 0.12 * Math.sin(p.getX(k) * 3.1 + p.getY(k) * 2.3 + i) + 0.1 * Math.sin(p.getZ(k) * 9.3 + p.getX(k) * 7.1) + 0.06 * Math.sin(p.getY(k) * 13.7 + p.getZ(k) * 11.3 + i * 2); p.setXYZ(k, p.getX(k) * j, p.getY(k) * j * 0.8, p.getZ(k) * j); }
       p.needsUpdate = true;
-      b.translate((r() - 0.5) * 2.6, 3.9 + r() * 1.6, (r() - 0.5) * 2.6);
+      b.translate((r() - 0.5) * 3.6, 3.6 + r() * 2.0, (r() - 0.5) * 3.6);
       b.computeVertexNormals();
-      parts.push(paint(b, new THREE.Color(pinks[i % 4])));
+      // softness: lighter on top, deeper underneath, scattered paler and deeper flecks like petals in light
+      const base = new THREE.Color(pinks[i % 4]), cc = new THREE.Color(), pale = new THREE.Color(0xfde6ee), deep = new THREE.Color(0xc4708e);
+      const col = new Float32Array(p.count * 3);
+      for (let k = 0; k < p.count; k++) {
+        const up = Math.min(1, Math.max(0, (p.getY(k) + 1) / 2)), fl = Math.sin(p.getX(k) * 17 + p.getZ(k) * 23 + p.getY(k) * 11);
+        cc.copy(base).lerp(deep, (1 - up) * 0.5).lerp(pale, up * 0.4 + Math.max(0, fl) * 0.25);
+        col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
+      }
+      b.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      parts.push(b.index ? b.toNonIndexed() : b);
     }
     this.geo = mergeGeometries(parts)!;
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x8a3a52, emissiveIntensity: 0.34 });
