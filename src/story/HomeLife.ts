@@ -62,12 +62,6 @@ export class HomeLife implements Aimable {
 
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
     this.near = null; const { x, y, z } = this.house.at;
-    if (this.house.raised) {                                                              // the stone lift: a pad at the foot of the tower and a lever on the landing
-      const f = this.house.outside, l = this.house.landing;
-      for (const [p, k] of [[f, 'up'], [l, 'down']] as const) {
-        if (Math.hypot(cam.x - p.x, cam.z - p.z) < 2.2 && Math.abs(cam.y - p.y) < 4) { this.near = { x: 0, y: 0, z: 0, lift: k, title: k === 'up' ? T('The stone lift', '石の昇降台') : T('The stone lift', '石の昇降台'), text: T('', '') }; return k === 'up' ? T('ride up to the house', '家へ上がる') : T('ride down to the mountain', '山へ降りる'); }
-      }
-    }
     if (Math.abs(cam.x - x) > 4 || Math.abs(cam.z - z) > 4 || Math.abs(cam.y - y) > 3) return null;
     let best = 0.9;
     for (const s of this.list) {

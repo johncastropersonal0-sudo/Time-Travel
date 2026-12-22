@@ -131,15 +131,15 @@ export class World {
   addFloor(cx: number, cz: number, hx: number, hz: number, yaw: number, y: number): void { this.floors.push({ cx, cz, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz, y }); }
   addRoom(cx: number, cz: number, hx: number, hz: number, yaw: number): void { this.rooms.push({ cx, cz, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz }); }
   /** height the player stands at: terrain/stairs, or a raised floor when over one */
-  walkAt(x: number, z: number): number {
-    let g = this.groundAt(x, z);
-    for (const w of this.walkers) { const y = w(x, z); if (y > g) g = y; }
-    for (const f of this.floors) { const dx = x - f.cx, dz = z - f.cz; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > g) g = f.y; }
+  walkAt(x: number, z: number, from?: number): number {
+    let g = this.groundAt(x, z); const top = from === undefined ? Infinity : from + STEP_HEIGHT + 0.05;      // `from`: the height of the feet; a floor much higher than that (a deck overhead) is not under them
+    for (const w of this.walkers) { const y = w(x, z); if (y > g && y <= top) g = y; }
+    for (const f of this.floors) { const dx = x - f.cx, dz = z - f.cz; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > g && f.y <= top) g = f.y; }
     return g;
   }
   /** where the player's feet go: `walkAt` plus a short ramp at the edge of the stairs and landings, so you can step onto the path from the hills */
-  footAt(x: number, z: number): number {
-    const g = this.walkAt(x, z), n = this.path.nearest(x, z, this.near), off = n.d - n.hw;
+  footAt(x: number, z: number, from?: number): number {
+    const g = this.walkAt(x, z, from), n = this.path.nearest(x, z, this.near), off = n.d - n.hw;
     return off > 0 && off < 1.2 ? Math.max(g, this.path.steppedY(n.s) - 0.1 - 0.4 * off) : g;
   }
   /** 1 while inside a room (with the room's floor under the feet), else 0 */

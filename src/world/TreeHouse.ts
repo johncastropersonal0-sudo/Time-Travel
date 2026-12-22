@@ -61,7 +61,7 @@ export function carveRoom(model: THREE.Object3D, box: THREE.Box3): void {
 export interface FloorPiece { cx: number; cz: number; hx: number; hz: number; yaw: number; y: number }
 /** the walkable parts of the model, in world space: the main floor and each tread of the spiral stair (as small rotated boxes), and the foot of the stair */
 export function walkableParts(model: THREE.Object3D): { floors: FloorPiece[]; foot: { x: number; z: number } | null } {
-  const floors: FloorPiece[] = []; let foot = null as { x: number; z: number; y: number } | null;
+  const base = model.getWorldPosition(new THREE.Vector3()).y, floors: FloorPiece[] = []; let foot = null as { x: number; z: number; y: number } | null;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   model.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || !Array.isArray(m.material)) return;
@@ -73,7 +73,7 @@ export function walkableParts(model: THREE.Object3D): { floors: FloorPiece[]; fo
         a.fromBufferAttribute(pos, idx.getX(i)).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pos, idx.getX(i + 1)).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pos, idx.getX(i + 2)).applyMatrix4(m.matrixWorld);
         e1.subVectors(b, a); e2.subVectors(c, a); n.crossVectors(e1, e2).normalize(); if (n.y < 0.9) continue;
         const y = (a.y + b.y + c.y) / 3, key = Math.round(y / 0.1), pts = [[a.x, a.z], [b.x, b.z], [c.x, c.z]];
-        const into = name === 'Floor' ? floorTop : treads; if (name === 'Floor' && (y < 3 || y > 7)) continue;
+        const into = name === 'Floor' ? floorTop : treads; if (name === 'Floor' && (y - base < 4.5 || y - base > 7)) continue;
         const list = into.get(key) ?? []; list.push(...pts); into.set(key, list);
       }
     }
@@ -87,7 +87,7 @@ export function walkableParts(model: THREE.Object3D): { floors: FloorPiece[]; fo
       return { cx: mx + cu * cs - cv * sn, cz: mz + cu * sn + cv * cs, hx: (u1 - u0) / 2, hz: (v1 - v0) / 2, yaw: -th, y };
     };
     for (const [k, pts] of floorTop) { const f = piece(pts, k * 0.1 + 0.02, false); if (f.hx * f.hz > 4) floors.push(f); }
-    for (const [k, pts] of treads) { const y = k * 0.1 + 0.02, f = piece(pts, y, true); f.hx += 0.05; f.hz += 0.05; floors.push(f); if (y < 1 && (!foot || y < foot.y)) foot = { x: f.cx, z: f.cz, y }; }
+    for (const [k, pts] of treads) { const y = k * 0.1 + 0.02, f = piece(pts, y, true); f.hx += 0.18; f.hz += 0.18; floors.push(f); if (!foot || y < foot.y) foot = { x: f.cx, z: f.cz, y }; }
   });
   const f = foot as { x: number; z: number } | null; return { floors, foot: f ? { x: f.x, z: f.z } : null };
 }

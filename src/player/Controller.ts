@@ -108,13 +108,13 @@ export class Controller {
     const ok = (x: number, z: number) => {
       if (x < BOUNDS.x0 - this.roam || x > BOUNDS.x1 + this.roam || z < BOUNDS.z0 - this.roam || z > BOUNDS.z1 + this.roam) return false;
       if (!stuck && this.world.colliders.hit(x, z, PLAYER_R, cur)) return false;
-      return this.world.footAt(x, z) - cur <= lim;
+      return this.world.footAt(x, z, cur) - cur <= lim;
     };
     if (ok(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
     else if (ok(nx, this.pos.z)) { this.pos.x = nx; this.vel.y = 0; }
     else if (ok(this.pos.x, nz)) { this.pos.z = nz; this.vel.x = 0; }
     else this.vel.set(0, 0);
-    const g = this.world.footAt(this.pos.x, this.pos.z);
+    const g = this.world.footAt(this.pos.x, this.pos.z, this.pos.y);
     if (this.grounded) {
       if (g < this.pos.y - 0.45) { this.grounded = false; this.vy = 0; } else this.pos.y = g;
     }
