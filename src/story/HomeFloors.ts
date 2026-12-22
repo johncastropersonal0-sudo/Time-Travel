@@ -58,9 +58,7 @@ export class HomeFloors {
     ['books1', 'books2', 'books3', 'books1', 'books2'].forEach((k, i) => { for (let j = 0; j < 7; j++) bx(k as keyof typeof M, -3.25 + j * 0.27 + (i % 2) * 0.05, 0.09 + (i % 4) * 0.4, 2.93, 0.14, 0.26 + (j % 3) * 0.03, 0.2, 0.3); });
     bx('woodD', 1.85, 0, 2.9, 1.0, 0.95, 0.42, 0.6); bx('wood', 1.85, 0.95, 2.9, 1.06, 0.05, 0.46, 0.6); cyl('cloth2', 1.7, 1.0, 2.9, 0.09, 0.25); ball('green', 1.7, 1.35, 2.9, 0.16);   // a cabinet with a vase
     cyl('woodD', -2.3, 0, 1.9, 0.03, 1.1); bx('paper', -2.3, 1.1, 1.9, 0.32, 0.4, 0.32, 0.4);                                    // a paper floor lamp
-    cyl('dark', 3.3, 0, 2.7, 0.2, 0.34); ball('green', 3.3, 0.7, 2.7, 0.38, 1.2);                                                // a plant by the stairs
     ball('paper', 0.0, 2.3, 0.9, 0.3, 1.1); bx('woodD', 0.0, 2.55, 0.9, 0.02, 0.4, 0.02, 0.3);                                  // the hanging lamp
-    bx('wood', 3.55, 1.5, 1.6, 0.05, 0.4, 1.3, 0.5); bx('cloth2', 3.52, 1.55, 1.6, 0.02, 0.3, 0.9, 0.5);                           // a hanging scroll on the east wall
     col(-0.2, 0.9, 0.58, 0.38, 0.4); col(-2.4, 2.93, 1.05, 0.17, 2.0); col(1.85, 2.9, 0.5, 0.22, 1.0);
 
     // ---- floor 2: the mother's floor. A hall with the two stairs (north) and her room behind a paper partition (south) ----

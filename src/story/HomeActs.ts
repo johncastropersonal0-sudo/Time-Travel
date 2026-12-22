@@ -8,6 +8,7 @@ import { SPOT } from './Bedroom';
  * Things to do in the playable house, with the same E prompt as everything else. Each act has a place, a bilingual label and a result you can see or hear
  * (a sound, a moving part, a changed object). Steam is the costly part: 24 puffs on high, 8 on medium, none on low (the cup still appears).
  * Floor 1: the lamp, tea at the stove, the cupboard, a seat at the table.
+ * The bathroom (floor 1, south-east corner, door on its west wall): the toilet, the sink and mirror, a shower. The door slides shut, the screen fades, there are sounds, and the result is shown (a flush, a damp towel, steam and a fogged mirror). No body is ever shown.
  * Floor 3 (her room, the balcony): the paper lamp, sleep (a fade with a heartbeat), the window (a sash slides, petals blow in), the balcony door (slides, and blocks while shut), the bench and the rail (a slow look over the valley).
  * Floor 2: the bedside lamp, the bed, the chest of drawers (a drawer slides out), the photographs (one is lifted), a seat at the tea table, and tidying (yarn, a slipper and a book go back where they belong).
  */
@@ -38,6 +39,10 @@ export class HomeActs {
   private slider = new THREE.Group(); private sash = new THREE.Group(); private sashO = 0; private sashTo = 0; private petals: { s: THREE.Sprite; t: number; x: number; y: number; ph: number }[] = [];
   private leaf3 = new THREE.Group(); private leafO = 1; private leafTo = 1; private gate: { on(v: boolean): void } | null = null;
   private fade: HTMLDivElement; private sleepT = -1; private sleepFlags = 0; private pan = 0; private clock = 0;
+  private bdoor = new THREE.Group(); private bdoorO = 0; private bdoorTo = 0; private lid = new THREE.Group(); private lidO = 0; private lidTo = 0;
+  private stream: THREE.Mesh | null = null; private waterT = 0; private towel: THREE.MeshStandardMaterial | null = null; private dampK = 0; private fog: THREE.MeshBasicMaterial | null = null; private fogK = 0; private fogTo = -1;
+  private bpuffs: { s: THREE.Sprite; t: number; x: number; z: number }[] = []; private bsteam = 0; private steamTex: THREE.Texture | null = null;
+  private script: [number, () => void][] = []; private scriptT = 0; private camP = new THREE.Vector3();
   private seated = false; private seatT = 0; private onKey = (e: KeyboardEvent): void => { if (this.seated && this.seatT > 0.4 && /^Key[WASD]$|^Arrow/.test(e.code)) this.stand(); };
 
   constructor(private house: WorldHouse, private hk: ActHooks = {}) {
@@ -64,10 +69,44 @@ export class HomeActs {
     const n = hk.tier === 'high' ? 24 : hk.tier === 'medium' ? 8 : 0;
     if (n) {
       const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d')!, gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-      const tex = new THREE.CanvasTexture(c); this.owned.push(tex);
+      const tex = new THREE.CanvasTexture(c); this.owned.push(tex); this.steamTex = tex;
       for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }); this.owned.push(m); const s = new THREE.Sprite(m); s.visible = false; g.add(s); this.puffs.push({ s, t: 1, x: 0, z: 0 }); }
     }
 
+
+    // ---- the bathroom: x 2.45 .. 3.7, z 1.0 .. 3.1 on floor 1 (east of the living room, south of the stair foot); offsets from the middle of floor 1 ----
+    const bg = new THREE.Group(); g.add(bg); const bq = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, to: THREE.Object3D = bg): THREE.Mesh => box(m, w, h, d, k.x + x, k.y + y, k.z + z, to);
+    const bm = (c: number, rough = 0.6, em = 0.18, metal = 0): THREE.MeshStandardMaterial => { const m = mat(c, rough, metal); m.emissive = new THREE.Color(c); m.emissiveIntensity = em; return m; };
+    const tileC = document.createElement('canvas'); tileC.width = tileC.height = 64; { const x = tileC.getContext('2d')!; x.fillStyle = '#9db8be'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#c9dde0'; for (const [a, b] of [[2, 2], [34, 2], [2, 34], [34, 34]]) x.fillRect(a, b, 28, 28); }
+    const tileT = new THREE.CanvasTexture(tileC); tileT.wrapS = tileT.wrapT = THREE.RepeatWrapping; tileT.repeat.set(5, 8); this.owned.push(tileT);
+    const tile = new THREE.MeshStandardMaterial({ map: tileT, roughness: 0.35, emissive: 0x6f8a90, emissiveIntensity: 0.25 }); this.owned.push(tile);
+    const bpaper = bm(0xf3ecdc, 0.8, 0.3), wallM = bm(0xe9e1cf, 0.9, 0.2), white = bm(0xf4f1ea, 0.25, 0.22), chrome = bm(0xc9ced2, 0.2, 0.15, 0.8), timber = bm(0x6a4a30, 0.7, 0.15);
+    bq(tile, 1.25, 0.012, 2.1, 3.075, 0.04, 2.05);
+    // partition (west) with a door gap z 1.55 .. 2.35, the north wall, and the ceiling
+    bq(wallM, 0.08, 2.75, 0.55, 2.45, 1.375, 1.275); bq(wallM, 0.08, 2.75, 0.7, 2.45, 1.375, 2.7); bq(wallM, 0.08, 0.75, 0.84, 2.45, 2.375, 1.95); bq(wallM, 1.33, 2.75, 0.08, 3.075, 1.375, 1.0); bq(wallM, 1.3, 0.06, 2.12, 3.075, 2.72, 2.05);
+    bq(timber, 0.1, 0.05, 0.9, 2.45, 2.0, 1.95); bq(timber, 0.06, 2.0, 0.05, 2.45, 1.0, 1.54); bq(timber, 0.06, 2.0, 0.05, 2.45, 1.0, 2.36);
+    // the door: a paper panel in a frame that slides north along the outside of the wall
+    this.bdoor.position.set(k.x + 2.4, k.y, k.z + 1.95); g.add(this.bdoor); box(bpaper, 0.02, 1.95, 0.8, 0, 1.0, 0, this.bdoor); for (const [w, h, d, y, z] of [[0.04, 0.05, 0.84, 1.98, 0], [0.04, 0.05, 0.84, 0.03, 0], [0.04, 1.95, 0.05, 1.0, -0.4], [0.04, 1.95, 0.05, 1.0, 0.4], [0.04, 0.04, 0.8, 1.0, 0], [0.04, 1.95, 0.03, 1.0, 0]] as const) box(timber, w, h, d, 0, y, z, this.bdoor);
+    // the sink and mirror on the north wall
+    bq(timber, 0.5, 0.78, 0.4, 2.85, 0.39, 1.24); bq(white, 0.52, 0.04, 0.42, 2.85, 0.8, 1.24); { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.1, 18), white); this.owned.push(b.geometry); b.position.set(k.x + 2.85, k.y + 0.82, k.z + 1.26); bg.add(b); }
+    bq(chrome, 0.03, 0.14, 0.03, 2.85, 0.92, 1.1); bq(chrome, 0.03, 0.03, 0.14, 2.85, 0.98, 1.16);
+    const mir = bm(0xaebfc6, 0.1, 0.35, 0.4); bq(timber, 0.58, 0.68, 0.03, 2.85, 1.55, 1.04); bq(mir, 0.5, 0.6, 0.01, 2.85, 1.55, 1.065);
+    this.fog = new THREE.MeshBasicMaterial({ color: 0xf2f4f4, transparent: true, opacity: 0, depthWrite: false }); this.owned.push(this.fog); { const f = bq(this.fog, 0.5, 0.6, 0.004, 2.85, 1.55, 1.076); f.renderOrder = 2; }
+    { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.14, 8), new THREE.MeshBasicMaterial({ color: 0xbfe3f2, transparent: true, opacity: 0.6, depthWrite: false })); this.owned.push(st.geometry, st.material as THREE.Material); st.position.set(k.x + 2.85, k.y + 0.88, k.z + 1.2); st.visible = false; bg.add(st); this.stream = st; }
+    // the toilet against the east wall, facing west: tank, bowl, a lid on a hinge
+    bq(white, 0.2, 0.7, 0.4, 3.6, 0.35, 2.6); bq(white, 0.36, 0.4, 0.36, 3.38, 0.2, 2.6); bq(timber, 0.38, 0.04, 0.34, 3.36, 0.42, 2.6);
+    this.lid.position.set(k.x + 3.52, k.y + 0.45, k.z + 2.6); bg.add(this.lid); box(white, 0.34, 0.025, 0.32, -0.17, 0, 0, this.lid);
+    // the shower in the north-east corner: a head on the east wall, a rail and curtain, a drain, a stool and a bucket
+    bq(chrome, 0.03, 0.5, 0.03, 3.67, 1.85, 1.35); bq(chrome, 0.14, 0.03, 0.14, 3.6, 2.12, 1.35); bq(chrome, 0.6, 0.02, 0.02, 3.4, 2.05, 1.76);
+    bq(bm(0x86b6c9, 0.9, 0.2), 0.6, 1.5, 0.01, 3.4, 1.3, 1.76); bq(chrome, 0.16, 0.01, 0.16, 3.4, 0.05, 1.35); bq(timber, 0.3, 0.2, 0.25, 3.25, 0.12, 1.1); { const bk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.18, 14), timber); this.owned.push(bk.geometry); bk.position.set(k.x + 3.1, k.y + 0.1, k.z + 1.5); bg.add(bk); }
+    // a towel on the door-side wall
+    this.towel = bm(0xf2efe6, 0.95, 0.2); bq(timber, 0.03, 0.03, 0.34, 2.5, 1.5, 1.28); bq(this.towel, 0.03, 0.5, 0.3, 2.5, 1.22, 1.28);
+    // the bathroom's own walls and fixtures stop the way
+    house.kitchenWall(k.x + 2.45, k.z + 1.275, 0.06, 0.275, 2.75); house.kitchenWall(k.x + 2.45, k.z + 2.7, 0.06, 0.35, 2.75); house.kitchenWall(k.x + 3.075, k.z + 1.0, 0.65, 0.06, 2.75);
+    house.kitchenWall(k.x + 2.85, k.z + 1.24, 0.27, 0.22, 0.9); house.kitchenWall(k.x + 3.5, k.z + 2.6, 0.2, 0.22, 0.8);
+    // steam for the shower (not on the low tier)
+    const nb = hk.tier === 'high' ? 20 : hk.tier === 'medium' ? 7 : 0;
+    if (nb && this.steamTex) for (let i = 0; i < nb; i++) { const m = new THREE.SpriteMaterial({ map: this.steamTex, transparent: true, depthWrite: false, opacity: 0 }); this.owned.push(m); const sp = new THREE.Sprite(m); sp.visible = false; g.add(sp); this.bpuffs.push({ s: sp, t: 1, x: 0, z: 0 }); }
 
     // ---- floor 2 (offsets from the middle of the house; y from her floor) ----
     const g2 = new THREE.Group(); g.add(g2); const rb = k.y + LEVEL2 + 0.02;
@@ -115,6 +154,11 @@ export class HomeActs {
       { at: stove, r: 1.9, label: () => this.cupOn ? T('drink the tea', 'お茶を飲む') : T('make tea', 'お茶をいれる'), run: () => this.tea(stove) },
       { at: cupboard, r: 1.8, label: () => this.doorTo ? T('close the cupboard', '戸棚を閉める') : T('open the cupboard', '戸棚を開ける'), run: () => { this.doorTo = this.doorTo ? 0 : 1; hk.audio?.home('cupboard'); } },
       { at: table, r: 1.9, label: () => T('sit at the table', '食卓に座る'), run: () => this.sit() },
+      // the bathroom (only from inside it)
+      { at: H(3.5, 0.5, 2.6), r: 2.0, show: () => this.inBath() && !this.script.length, label: () => T('use the toilet', 'トイレを使う'), run: () => this.toilet() },
+      { at: H(2.85, 0.95, 1.2), r: 2.0, show: () => this.inBath() && !this.script.length, label: () => T('wash your hands', '手を洗う'), run: () => this.wash() },
+      { at: H(2.85, 1.55, 1.1), r: 2.0, show: () => this.inBath() && !this.script.length, label: () => this.fogK > 0.15 ? T('wipe the mirror', '鏡をふく') : T('look in the mirror', '鏡を見る'), run: () => this.mirror() },
+      { at: H(3.5, 1.4, 1.4), r: 2.0, show: () => this.inBath() && !this.script.length, label: () => T('take a shower', 'シャワーを浴びる'), run: () => this.shower() },
       // floor 2
       { at: at2(-2.2, 0.85, 2.85), r: 2.0, label: () => this.lampOn(1) ? T('switch the lamp off', '明かりを消す') : T('switch the lamp on', '明かりをつける'), run: () => this.lampAt(1) },
       { at: at2(-3.0, 0.3, 1.7), r: 2.7, label: () => T('sit on the bed', '布団に腰かける'), run: () => this.sitAt(-2.1, 1.3, -Math.PI / 2, T('The futon is still warm from the sun.', '布団は、日なたのぬくもりが残っている。')) },
@@ -132,6 +176,27 @@ export class HomeActs {
     );
   }
 
+  private inBath(): boolean { const k = this.house.kitchenAt; return this.camP.x > k.x + 2.45 && this.camP.x < k.x + 3.7 && this.camP.z > k.z + 1.0 && this.camP.z < k.z + 3.1 && this.camP.y < k.y + 2.6; }
+  private run(steps: [number, () => void][]): void { this.script = steps; this.scriptT = 0; }
+  private black(on: boolean): void { this.fade.style.transition = 'opacity .5s ease'; this.fade.style.opacity = on ? '1' : '0'; }
+  private hold(on: boolean): void { if (this.hk.ctl) this.hk.ctl.hold = on; }
+  private toilet(): void {
+    const a = this.hk.audio; this.hold(true);
+    this.run([[0, () => { this.bdoorTo = 1; a?.home('slide'); }], [0.9, () => { this.lidTo = 1; a?.home('click'); }], [1.4, () => this.black(true)], [2.0, () => a?.home('cloth')], [2.9, () => a?.home('flush')], [4.6, () => { this.lidTo = 0; a?.home('door'); }],
+      [5.0, () => this.black(false)], [5.3, () => { this.bdoorTo = 0; a?.home('slide'); }], [5.9, () => { this.hold(false); this.say(T('Ah. Much better. The flush was very dramatic.', 'ふう、すっきり。水の流れは、やけに堂々としていた。')); }]]);
+  }
+  private wash(): void {
+    const a = this.hk.audio; this.hold(true);
+    this.run([[0, () => { this.waterT = 2.6; a?.home('water'); }], [1.4, () => a?.home('water')], [2.7, () => { this.dampK = 1; a?.home('cloth'); }], [3.3, () => { this.hold(false); this.say(T('Clean hands. Even Mother would approve.', '手がきれいになった。母さんもきっと満足だ。')); }]]);
+  }
+  private shower(): void {
+    const a = this.hk.audio; this.hold(true);
+    this.run([[0, () => { this.bdoorTo = 1; a?.home('slide'); }], [0.9, () => this.black(true)], [1.4, () => a?.home('water')], [2.6, () => { this.bsteam = 14; a?.home('water'); }], [4.0, () => a?.home('water')], [5.4, () => { this.fogK = 1; this.fogTo = -1; this.dampK = 1; a?.home('cloth'); }],
+      [5.9, () => this.black(false)], [6.2, () => { this.bdoorTo = 0; a?.home('slide'); }], [6.9, () => { this.hold(false); this.say(T('Warm, clean, and a little wrinkled.', 'あたたまって、さっぱり。指先は少しふやけた。')); }]]);
+  }
+  private mirror(): void {
+    if (this.fogK > 0.15) { this.fogTo = 0; this.hk.audio?.home('cloth'); this.say(T('The mirror clears, bit by bit.', '鏡が少しずつ晴れていく。')); } else { this.say(T('Still you. A little sleepy.', 'やっぱり自分。ちょっと眠そう。')); this.hk.audio?.home('click'); }
+  }
   private lamp3(): void { const h = this.house, on = !h.roomLamp(); h.setRoomLamp(on); h.floors?.setLamp(2, on); this.hk.audio?.home('click'); this.say(on ? T('The lamp glows again.', '明かりがともった。') : T('The room goes dim.', '部屋が薄暗くなった。')); }
   private windowToggle(): void { this.sashTo = this.sashTo ? 0 : 1; this.hk.audio?.home('slide'); if (this.sashTo) { setTimeout(() => this.hk.audio?.home('wind'), 350); this.say(T('Cool air, and a smell of cherry blossom.', '涼しい風。桜のにおいがする。')); } }
   private doorToggle(): void {
@@ -167,7 +232,7 @@ export class HomeActs {
   private say(t: Text): void { this.toast.textContent = this.hk.bi?.() ? `${t.en}\n${t.ja}` : t.en; this.toast.style.opacity = '1'; this.toastT = 3.2; }
 
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
-    this.near = null; const k = this.house.kitchenAt; if (Math.abs(cam.x - k.x) > 6 || Math.abs(cam.z - k.z) > 5 || cam.y < k.y - 0.5 || cam.y > k.y + LEVEL2 + 6) return null;
+    this.near = null; this.camP.copy(cam); const k = this.house.kitchenAt; if (Math.abs(cam.x - k.x) > 6 || Math.abs(cam.z - k.z) > 5 || cam.y < k.y - 0.5 || cam.y > k.y + LEVEL2 + 6) return null;
     if (this.sleepT >= 0) return null;
     if (this.seated) { this.near = this.stood; return this.stood.label(); }
     let best = 0.85;
@@ -182,6 +247,18 @@ export class HomeActs {
     if (this.photoT > 0) { this.photoT -= dt; const u = Math.min(1, Math.min(6 - this.photoT, this.photoT) * 2.2); this.photo.position.set(this.house.kitchenAt.x - 1.1, this.house.kitchenAt.y + LEVEL2 + 0.71 + u * 0.3, this.house.kitchenAt.z + 2.95 - u * 0.55); this.photo.rotation.x = -u * 0.5; }
     if (this.tidyT >= 0 && !this.tidied) { this.tidyT += dt; let all = true; this.mess.forEach((o, i) => { const u = Math.min(1, Math.max(0, (this.tidyT - i * 0.5) / 1.1)), e = u * u * (3 - 2 * u); if (u < 1) all = false; o.m.position.lerpVectors(o.from, o.to, e); o.m.position.y += Math.sin(Math.PI * e) * o.lift; o.m.rotation.y = o.yaw0 + (o.yaw1 - o.yaw0) * e; }); if (all) { this.tidied = true; this.hk.audio?.home('click'); this.say(T('Everything has its place again.', 'すべてが、あるべき場所に戻った。')); } }
     this.clock += dt;
+    // the bathroom: script, door, lid, water, steam, fog, towel
+    if (this.script.length) { this.scriptT += dt; while (this.script.length && this.script[0]![0] <= this.scriptT) this.script.shift()![1](); }
+    const k0 = this.house.kitchenAt; this.bdoorO += (this.bdoorTo - this.bdoorO) * (1 - Math.exp(-6 * dt)); this.bdoor.position.z = k0.z + 1.95 - this.bdoorO * -0 - (1 - this.bdoorO) * 0.8;
+    this.lidO += (this.lidTo - this.lidO) * (1 - Math.exp(-8 * dt)); this.lid.rotation.z = this.lidO * 1.6;
+    if (this.stream) { this.stream.visible = this.waterT > 0; if (this.waterT > 0) { this.waterT -= dt; this.stream.scale.y = 0.85 + 0.15 * Math.sin(this.clock * 40); } }
+    if (this.fogTo === 0) { this.fogK = Math.max(0, this.fogK - dt / 1.4); if (this.fogK === 0) this.fogTo = -1; } else if (this.fogK > 0) this.fogK = Math.max(0, this.fogK - dt / 40);
+    if (this.fog) this.fog.opacity = this.fogK * 0.9;
+    if (this.dampK > 0) { this.dampK = Math.max(0, this.dampK - dt / 120); this.towel?.color.setRGB(0.95 - 0.35 * this.dampK, 0.94 - 0.3 * this.dampK, 0.9 - 0.22 * this.dampK); }
+    if (this.bpuffs.length) {
+      if (this.bsteam > 0) { this.bsteam -= dt; for (const p of this.bpuffs) if (p.t >= 1 && Math.random() < dt * 4) { p.t = 0; p.x = 2.55 + Math.random() * 1.0; p.z = 1.1 + Math.random() * 1.8; p.s.visible = true; } }
+      for (const p of this.bpuffs) { if (p.t >= 1) continue; p.t += dt / 3.2; if (p.t >= 1) { p.s.visible = false; continue; } p.s.position.set(k0.x + p.x + Math.sin(this.clock + p.z) * 0.05, k0.y + 0.6 + p.t * 1.9, k0.z + p.z); p.s.scale.setScalar(0.35 + p.t * 0.5); (p.s.material as THREE.SpriteMaterial).opacity = 0.32 * Math.sin(Math.PI * p.t); }
+    }
     // floor 3: the sash and the door slide; petals blow in while the window is open; sleep is a fade
     const vis = this.house.roomShown; this.sash.visible = vis;
     this.sashO += (this.sashTo - this.sashO) * (1 - Math.exp(-5 * dt)); this.slider.position.x = 0.6 - this.sashO * 0.8;
