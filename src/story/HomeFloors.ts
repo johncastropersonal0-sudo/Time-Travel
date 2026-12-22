@@ -63,8 +63,14 @@ export class HomeFloors {
 
     // ---- floor 2: the mother's floor. A hall with the two stairs (north) and her room behind a paper partition (south) ----
     const F2 = LEVEL2;
+    // the model's walls of floor 2 end at about 1.95 m, the floor above begins at 2.79 m: the frieze closes that band on the inside (it used to start at 2.2 m and left a slit of daylight) and again on the outside, so it is not see-through from the balcony roofs
+    const FB = 1.85;
     const fr2 = (o: [number, number, number], u: [number, number, number]): void => { R.quad('plaster', [x0 + o[0], Y + o[1], z0 + o[2]], u, [0, LEVEL3 - 0.16 - o[1], 0], 6, 1, 1.2); };
-    fr2([-IX + 0.02, F2 + 2.2, -IZ + 0.02], [2 * IX - 0.04, 0, 0]); fr2([IX - 0.02, F2 + 2.2, IZ - 0.02], [-(2 * IX - 0.04), 0, 0]); fr2([-IX + 0.02, F2 + 2.2, IZ - 0.02], [0, 0, -(2 * IZ - 0.04)]); fr2([IX - 0.02, F2 + 2.2, -IZ + 0.02], [0, 0, 2 * IZ - 0.04]);
+    fr2([-IX + 0.02, F2 + FB, -IZ + 0.02], [2 * IX - 0.04, 0, 0]); fr2([IX - 0.02, F2 + FB, IZ - 0.02], [-(2 * IX - 0.04), 0, 0]); fr2([-IX + 0.02, F2 + FB, IZ - 0.02], [0, 0, -(2 * IZ - 0.04)]); fr2([IX - 0.02, F2 + FB, -IZ + 0.02], [0, 0, 2 * IZ - 0.04]);
+    // the same band facing outward, in the plane of the outer wall face (a one-sided inner frieze is invisible from outside and showed the rooms through the gap)
+    { const OX = 3.98, OZ = 3.28, h = LEVEL3 - 0.16 - (F2 + FB), yb = F2 + FB;
+      for (const [o, u] of [[[-OX, -OZ - 0.02], [0, 2 * OZ + 0.04]], [[OX, OZ + 0.02], [0, -(2 * OZ + 0.04)]]] as const) R.quad('plaster', [x0 + o[0], Y + yb, z0 + o[1]], [0, 0, u[1]], [0, h, 0], 6, 1, 1.2);
+      R.quad('plaster', [x0 + OX, Y + yb, z0 - OZ], [-2 * OX, 0, 0], [0, h, 0], 6, 1, 1.2); R.quad('plaster', [x0 - OX, Y + yb, z0 + OZ], [2 * OX, 0, 0], [0, h, 0], 6, 1, 1.2); }
     // the south wall of floor 2 is plain inside: a full plaster wall with a paper-screen window, so nothing of the porch roof outside shows through
     R.quad('plaster', [x0 + IX - 0.02, Y + F2, z0 + IZ - 0.03], [-(2 * IX - 0.04), 0, 0], [0, LEVEL3 - 0.16 - F2, 0], 10, 4, 1.2);
     R.quad('shoji', [x0 + 1.3, Y + F2 + 0.8, z0 + IZ - 0.05], [-2.6, 0, 0], [0, 1.3, 0], 4, 2, 1.0); for (const [qx, qy, qw, qh] of [[0, F2 + 0.78, 2.7, 0.06], [0, F2 + 2.1, 2.7, 0.06], [-1.33, F2 + 0.8, 0.06, 1.3], [1.33, F2 + 0.8, 0.06, 1.3], [0, F2 + 1.45, 0.04, 1.3]]) bx('woodD', qx, qy, 3.05, qw, qh, 0.08, 0.4);

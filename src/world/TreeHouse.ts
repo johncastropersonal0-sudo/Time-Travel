@@ -134,7 +134,9 @@ export function cabinShell(model: THREE.Object3D, x: number, y: number, z: numbe
   for (const [x0, x1] of [[-A, -3.5], [-2.1, 2.1], [3.3, A]]) box(plaster, x0, x1, 0, H, IN, OUT);
   box(plaster, -3.5, -2.1, 2.1, H, IN, OUT); box(plaster, 2.1, 3.3, 2.1, H, IN, OUT);
   box(plaster, -A, -A + 0.1, 0, H, -OUT, OUT); box(plaster, A - 0.1, A, 0, H, -OUT, OUT);                           // west and east ends
-  box(wood, -A, A, 0, 0.12, -OUT - 0.03, OUT + 0.03); box(ceil, -A, A, H - 0.1, H, -OUT - 0.03, OUT + 0.03);       // skirting and the beam under the eaves
+  box(wood, -A + 0.02, A - 0.02, 0, 0.12, -OUT - 0.03, OUT + 0.03); box(ceil, -A + 0.02, A - 0.02, H - 0.1, H, -OUT - 0.03, OUT + 0.03);   // 2 cm short of the gable faces (they were coplanar and z-fought)
+  // the long walls go up to the underside of the roof slabs (the slope leaves 0.65 m between the wall top and the roof): a slit through which the roof void showed from the veranda
+  box(plaster, -A, A, H, 3.14, -OUT, -IN); box(plaster, -A, A, H, 3.14, IN, OUT);       // skirting and the beam under the eaves
   // the faces of the room's own walls that look into the landing and the nook (the room's walls are one-sided, so they were see-through from outside)
   box(plaster, -1.92, -1.82, 0, H, -IN, IN); box(plaster, 1.82, 1.92, 0, H, -IN, 0.6); box(plaster, 1.82, 1.92, 0, H, 1.5, IN); box(plaster, 1.82, 1.92, 2.1, H, 0.6, 1.5);
   // the roof: two slopes with the ridge along x, eaves over the balcony, gable ends and a ridge cap

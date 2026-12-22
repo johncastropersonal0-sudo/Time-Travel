@@ -145,7 +145,7 @@ export class Bedroom {
     R.box('red', sx + 0.24, 0.64, sz, 0.14, 0.03, 0.1, 0.3).box('green', sx + 0.24, 0.665, sz, 0.12, 0.025, 0.09, 0.3).box('white', sx + 0.24, 0.69, sz, 0.1, 0.025, 0.09, 0.3);
     R.box('cotton', sx - 0.1, 0.347, sz, 0.4, 0.06, 0.24, 0.3).box('futon', sx - 0.1, 0.405, sz, 0.36, 0.05, 0.22, 0.3);
     // a hanging scroll on the west wall, over the futon: ink bamboo on paper between two wooden rods
-    R.quad('fusuma', [-S + 0.02, 1.0, 0.1], [0, 0, 0.42], [0, 1.1, 0], 1, 1, [0.42, 1.1], () => 0.95).box('woodD', -S + 0.03, 2.11, 0.31, 0.03, 0.03, 0.5, 0.3).box('woodD', -S + 0.03, 0.99, 0.31, 0.04, 0.04, 0.5, 0.3);
+    R.quad('fusuma', [-S + 0.02, 1.0, 0.52], [0, 0, -0.42], [0, 1.1, 0], 1, 1, [0.42, 1.1], () => 0.95).box('woodD', -S + 0.03, 2.11, 0.31, 0.03, 0.03, 0.5, 0.3).box('woodD', -S + 0.03, 0.99, 0.31, 0.04, 0.04, 0.5, 0.3);
     // the paper lamp (andon): a wooden foot and frame round a glowing paper box
     const [lx, , lz] = SPOT.lamp; R.box('woodD', lx, 0.02, lz, 0.26, 0.04, 0.26, 0.4); for (const a of [-1, 1]) for (const b of [-1, 1]) R.box('woodD', lx + a * 0.115, 0.27, lz + b * 0.115, 0.025, 0.5, 0.025, 0.4); R.box('woodD', lx, 0.54, lz, 0.28, 0.035, 0.28, 0.4);
     R.box('paper', lx, 0.285, lz, 0.22, 0.46, 0.22, [0.22, 0.46]);
