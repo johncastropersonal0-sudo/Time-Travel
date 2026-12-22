@@ -21,7 +21,7 @@ export const modernPack: EraDataPack = {
     haze: { color: 0xb9c7d2, amount: 0.55 },
   },
   ambience: {
-    leaves: { amount: 1, scale: 1, colors: [0xae7638, 0x8c6230, 0x73813f, 0xbf9c50] },
+    leaves: { amount: 1, scale: 1, colors: [0xc4303a, 0x8c6230, 0x73813f, 0xd98a3a] },
     motes: { kind: 'dust', day: 0.16, night: 0 },
     plumes: { kind: 'none', amount: 0, color: 0xffffff },
     train: 'electric', lights: { amount: 1, color: 0xffe2b8, beacon: true },

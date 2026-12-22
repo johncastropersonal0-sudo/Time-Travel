@@ -85,11 +85,11 @@ interface Recipe {
 
 const RECIPES: Record<SurfaceKind, Recipe> = {
   granite: { seed: 11, fx: 2, fy: 2, oct: 6, detailW: 0.35, speckle: 0.5,
-    pal: [[96, 93, 88], [158, 154, 146], [112, 118, 98]], rough: [0.72, 0.92], normalStrength: 2.2 },
+    pal: [[86, 80, 84], [158, 148, 152], [122, 124, 84]], rough: [0.72, 0.92], normalStrength: 2.4 },   // Materials_02_Stone: purple-grey, lichen-yellow tint
   earth: { seed: 23, fx: 2, fy: 2, oct: 7, detailW: 0.45, speckle: 0.15,
     pal: [[70, 52, 36], [128, 98, 66], [92, 78, 52]], rough: [0.88, 1.0], normalStrength: 2.8 },
   forest: { seed: 37, fx: 2, fy: 2, oct: 7, detailW: 0.3, speckle: 0.1,
-    pal: [[58, 44, 28], [118, 88, 54], [74, 80, 42]], rough: [0.85, 1.0], normalStrength: 0.8 },
+    pal: [[62, 40, 26], [142, 92, 50], [98, 92, 40]], rough: [0.85, 1.0], normalStrength: 0.8 },   // leaf litter: warmer brown and rust, a little yellow-green
   hiwada: { seed: 53, fx: 1, fy: 5, oct: 6, detailW: 0.4, speckle: 0.05,
     pal: [[26, 20, 17], [84, 64, 48], [50, 46, 40]], rough: [0.85, 1.0], normalStrength: 2.0 },
   bark: { seed: 41, fx: 5, fy: 1, oct: 6, detailW: 0.3, speckle: 0.05,

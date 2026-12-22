@@ -401,7 +401,7 @@ float wxPeel = 0.0;
 }
 #endif
 diffuseColor.rgb *= 1.0 - clamp(0.3 * (vWeather + wxPar.z), 0.0, 0.6) * wxN(vWP.xz * 1.7 + vWP.y);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.125, 0.19, 0.045) * (0.65 + 0.75 * wxNoise), wxMoss);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.24, 0.04) * (0.65 + 0.75 * wxNoise), wxMoss);
 diffuseColor.rgb *= mix(1.0, 0.62, uWetness);
 #ifdef WX_CRACK
 { // Reclaimed Future paving: patchy voronoi cracks, dark in the crack and green where plants have crept in
@@ -412,7 +412,7 @@ diffuseColor.rgb *= mix(1.0, 0.62, uWetness);
     float ed = d2 - d1, pch = smoothstep(0.32, 0.62, wxN(vWP.xz * 0.45));
     float line = (1.0 - smoothstep(0.0, 0.05 + 0.04 * pch, ed)) * mix(0.35, 1.0, pch);
     float green = (1.0 - smoothstep(0.02, 0.2, ed)) * smoothstep(0.4, 0.75, wxNoise) * pch;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.19, 0.05) * (0.6 + 0.8 * wxNoise), green * cf * 0.65);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.23, 0.045) * (0.6 + 0.8 * wxNoise), green * cf * 0.65);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.18, line * cf);
   }
 }
