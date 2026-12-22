@@ -1,0 +1,3 @@
+Tree house model (TreeHouse.fbx) and textures.
+Supplied by the project owner as tree-house.zip. The textures here are 1024 px JPEG reductions of the originals (base colour and normal; opacity for windows and curtains).
+Licence and author: NOT CONFIRMED. Confirm before any public release or award submission.

@@ -30,6 +30,8 @@ type Crop = 'paddy' | 'rice' | 'ripe' | 'greens' | 'soil' | 'tea';
 type TreeKind = 'maple' | 'ginkgo' | 'persimmon' | 'broad' | 'pine' | 'cherry';
 
 /** walkable hills, a little inside their rim */
+/** where the tree house stands (WorldHouse.ts): no house, farm or field is built within about 16 m of it */
+const HOUSE_AT = { x: 20, z: 60 };
 const AREA = { x0: -530, x1: 340, z0: -950, z1: 285 }, CELL = 112, ERAS = [0, 1, 2, 3], ALL = 15, RUINED = 3;
 /** which buildings stand on a plot, by size of the plot: [Modern, Edo, Meiji] */
 const PLOTS: Record<'big' | 'mid' | 'small' | 'store' | 'public', DesignName[][]> = {
@@ -83,7 +85,7 @@ export class Countryside {
   private cells(x: number, z: number, r: number, f: (k: number) => void): void { for (let a = Math.floor((x - r) / 16); a <= Math.floor((x + r) / 16); a++) for (let b = Math.floor((z - r) / 16); b <= Math.floor((z + r) / 16); b++) f(a * 4096 + b); }
   private take(x: number, z: number, r: number): void { this.cells(x, z, r, (k) => { const a = this.grid.get(k); if (a) a.push({ x, z, r }); else this.grid.set(k, [{ x, z, r }]); }); }
   private free(x: number, z: number, r: number): boolean {
-    if (x - r < AREA.x0 || x + r > AREA.x1 || z - r < AREA.z0 || z + r > AREA.z1 || this.w.nearPad(x, z, r + 3) || Math.hypot(x - this.w.lookout.x, z - this.w.lookout.z) < r + 22) return false;
+    if (x - r < AREA.x0 || x + r > AREA.x1 || z - r < AREA.z0 || z + r > AREA.z1 || this.w.nearPad(x, z, r + 3) || Math.hypot(x - this.w.lookout.x, z - this.w.lookout.z) < r + 22 || Math.hypot(x - HOUSE_AT.x, z - HOUSE_AT.z) < r + 16) return false;
     let ok = true; this.cells(x, z, r, (k) => { if (ok) for (const t of this.grid.get(k) ?? []) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (t.r + r) ** 2) { ok = false; return; } }); if (!ok) return false;
     const n = this.w.nearest(x, z); return n.d > n.hw + r + 9 && this.w.trailDistance(x, z, r + 4) > r + 3.5;
   }
