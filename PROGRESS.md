@@ -748,3 +748,11 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - Walked with the controller: the rail stops the player at four points along the south side; down through the opening from the west; up from tread y -1.98 past the rail onto the floor. The lower half of the spiral stair is unchanged; two straight-line test paths slipped off its outer treads there (the treads themselves are present along the whole arc).
 - Screenshots (claude-kit/site-check): stairwell-before.png, stairwell-rail.png, stairwell-rail-top-step.png, stairwell-rail-room.png.
 - Licence of the tree-house model: still unconfirmed.
+
+## 76. The spiral stair: its handrail is solid (nothing of the model changed)
+- The model's handrail had no collision, and `walkableParts` (TreeHouse.ts) counted the tops of the handrail and its posts as steps, so the player could walk through the rail or along it. Section 75's note about "slipping off the outer treads" was the test walking on that handrail.
+- Now only the 14 real treads and the landing are steps (up-facing `Stairs` triangles of at least 0.1 m2), and `WorldHouse.treeHouse` puts one thin invisible box between the outer ends of every two treads, a little inside the posts. It holds a body on those treads, not one walking on the ground under the stair or on floor 1 above.
+- Also found: `kitchenWall` colliders (kitchen furniture and bathroom walls) had no underside and reached down to the ground, so the bathroom's north wall blocked part of the stair and let the player out through the rail there. They now start at the floor.
+- The floor-1 stairwell rail's collider no longer catches a body on the second-highest tread (base 1.1 -> 1.2).
+- Walked with the controller: ground to floor 1 and back at 2.3, 2.45 and 2.6 m from the trunk's middle, every waypoint reached; pushed outward for 1.5 s from each of the 14 treads: no fall; the floor-1 rail still holds at four points.
+- Bathroom walls and kitchen counter still block on floor 1 (walked into each). tsc, test:packs, verify:visual --gpu and verify:journey pass.

@@ -51,7 +51,7 @@ export class HomeFloors {
       bx('woodD', RX1, 0, RZ1, 0.06, RH, 0.06, 0.4);
       for (const [h, t] of [[RH, 0.06], [0.6, 0.035], [0.3, 0.035]] as const) { bx('woodD', (HX0 + RX1) / 2, h, RZ, RX1 - HX0 + 0.08, t, t + 0.01, 0.4); bx('woodD', RX1, h, (RZ + RZ1) / 2, t + 0.01, t, RZ - RZ1, 0.4); }
       // it stops a body at floor level or on the upper treads (`base` counts from the head, feet + 1.7 m), not one still climbing underneath
-      col(0.5, RZ, 1.1, 0.04, RH, 1.1); col((1.6 + RX1) / 2, RZ, (RX1 - 1.6) / 2, 0.04, RH, 1.5); col(RX1, (RZ + RZ1) / 2, 0.04, (RZ - RZ1) / 2, RH, 1.5);
+      col(0.5, RZ, 1.1, 0.04, RH, 1.2); col((1.6 + RX1) / 2, RZ, (RX1 - 1.6) / 2, 0.04, RH, 1.5); col(RX1, (RZ + RZ1) / 2, 0.04, (RZ - RZ1) / 2, RH, 1.5);
     }
     // the walls of the model end below the underside of the floor above: a plaster frieze closes the gap all round (the doorway in the south wall stays open below 2.4 m)
     const fr = (o: [number, number, number], u: [number, number, number]): void => { R.quad('plaster', [x0 + o[0], Y + o[1], z0 + o[2]], u, [0, LEVEL2 - o[1], 0], 6, 1, 1.2); };

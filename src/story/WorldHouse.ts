@@ -119,6 +119,13 @@ export class WorldHouse {
     }
     w.colliders.addObb(x, z, 1.5, 1.5, 0, 15, k.y - 0.1);                                        // the trunk (it ends under the floor of the house)
     for (const [cx, cz, hx, hz] of [[0, -5.4, 5.25, 0.1], [0, 5.45, 5.25, 0.1], [-5.1, 0, 0.1, 5.5], [5.1, 0, 0.1, 5.5]]) w.colliders.addObb(x + cx, z + cz, hx, hz, 0, 15, Infinity, k.y - 0.1);   // the rail round the platform (the model's fence): nobody walks off the edge
+    // the handrail of the spiral stair is solid: one thin box between the outer ends of every two treads, a little inside the posts. It holds a body on those treads (feet from 0.45 m under the lower one,
+    // `base` counts from the head, up to the top of the handrail), not one that walks on the ground underneath, nor one on floor 1 above
+    const ends = parts.treads.map((t) => { let ux = Math.cos(t.yaw), uz = -Math.sin(t.yaw); if (ux * (t.cx - x) + uz * (t.cz - z) < 0) { ux = -ux; uz = -uz; } const r = t.hx - 0.18 - 0.1; return { x: t.cx + ux * r, z: t.cz + uz * r, y: t.y }; });
+    for (let i = 0; i + 1 < ends.length; i++) {
+      const p = ends[i]!, q = ends[i + 1]!, dx = q.x - p.x, dz = q.z - p.z;
+      w.colliders.addObb((p.x + q.x) / 2, (p.z + q.z) / 2, Math.hypot(dx, dz) / 2, 0.03, Math.atan2(-dz, dx), 15, Math.min(q.y + 1.35, k.y - 0.03), p.y + 1.7 - 0.45);
+    }
     if (parts.foot) { this.outside.set(parts.foot.x, 0, parts.foot.z); this.outside.y = w.groundAt(parts.foot.x, parts.foot.z); }
   }
 
@@ -200,5 +207,5 @@ export class WorldHouse {
   /** a wall of the house furniture that blocks the player (offsets from the middle of the room, height `top`) */
   walls(cx: number, cz: number, hx: number, hz: number, top: number): void { this.world.colliders.addObb(this.at.x + cx, this.at.z + cz, hx, hz, 0, 15, this.at.y + top - 0.0, this.raised ? this.at.y - 0.1 : -Infinity); }
   /** a piece of furniture on floor 1 that stops the player (world x, z; `top` metres above the platform) */
-  kitchenWall(x: number, z: number, hx: number, hz: number, top: number, yaw = 0): void { this.world.colliders.addObb(x, z, hx, hz, yaw, 15, this.kitchenAt.y + top); }
+  kitchenWall(x: number, z: number, hx: number, hz: number, top: number, yaw = 0): void { this.world.colliders.addObb(x, z, hx, hz, yaw, 15, this.kitchenAt.y + top, this.raised ? this.kitchenAt.y - 0.1 : -Infinity); }   // in the tree house it starts at the floor: without a base it also blocked the stair and the ground below
 }
