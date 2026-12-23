@@ -48,6 +48,7 @@ export class Mesher {
 
   /** a rectangle from `o` spanned by `u` and `v` (its front is u x v); `tex`: metres per texture repeat (one number or [across, up]); `shade` bakes darkness into the vertices */
   quad(key: string, o: V, u: V, v: V, sa = 1, sb = 1, tex: number | [number, number] = 1, shade?: (x: number, y: number, z: number) => number): this {
+    sa = Math.max(1, Math.round(sa)); sb = Math.max(1, Math.round(sb));                          // whole cells only: a fractional count tears the sheet into slanted flaps and leaves it short of its far edge
     const a = this.of(key), base = a.p.length / 3, lu = Math.hypot(...u), lv = Math.hypot(...v), [tu, tv] = Array.isArray(tex) ? tex : [tex, tex];
     const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], nl = Math.hypot(nx, ny, nz) || 1;
     for (let j = 0; j <= sb; j++) for (let i = 0; i <= sa; i++) {

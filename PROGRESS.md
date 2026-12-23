@@ -740,3 +740,11 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - The model files and the model's look are unchanged; the third-floor cabin is as it was.
 - Screenshots (claude-kit/site-check): seams-deck-before.png, seams-deck-after.png, seams-deck-after-wide.png.
 - Licence of the tree-house model: still unconfirmed.
+
+## 75. Floor 1: the torn floor mended, and a rail round the stairwell (nothing of the model changed)
+- Found while fitting the rail: the floor-1 planks were torn round the stairwell, since the opening was cut (9433f98, section 65). Section 74 wrongly called the stairwell "not a hole". Cause: `HomeFloors.ts` asked `Mesher.quad` for a fractional number of subdivisions (5.81, 1.19 ...), which mixed up the vertex rows: slanted flaps of planks stood in the room, and the sheet had holes and stopped about 0.7 m short of its edge, so the ground and the model's platform showed through. Fix: `Mesher.quad` (`HomeMat.ts`) rounds the counts to whole cells. Only drawing was affected: the walkable floor is separate and was always whole.
+- The rail: dark timber, 0.92 m high, posts, a hand rail and two lower rails, along the south and east sides of the opening. The west side is the top step and stays open.
+- Its colliders stop a body at floor level or on the upper treads, not one climbing underneath.
+- Walked with the controller: the rail stops the player at four points along the south side; down through the opening from the west; up from tread y -1.98 past the rail onto the floor. The lower half of the spiral stair is unchanged; two straight-line test paths slipped off its outer treads there (the treads themselves are present along the whole arc).
+- Screenshots (claude-kit/site-check): stairwell-before.png, stairwell-rail.png, stairwell-rail-top-step.png, stairwell-rail-room.png.
+- Licence of the tree-house model: still unconfirmed.
