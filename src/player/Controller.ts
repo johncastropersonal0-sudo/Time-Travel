@@ -30,6 +30,8 @@ export class Controller {
   fly = false; boost = 1;
   /** developer panel only: how many times as tall (1 = a person, 100 = a giant, 0.01 = an ant); `size` eases to `sizeTo`. A giant steps over everything and nothing blocks it; pace and jump grow slower than the body, so the map still fits */
   size = 1; sizeTo = 1;
+  /** developer panel only: called when the camera has been moved (the legs follow it) */
+  moved: (() => void) | null = null;
   private get eye(): number { return (this.crouch ? EYE_CROUCH : EYE_STAND) * this.size; }
   /** how far past BOUNDS one may walk (the developer panel widens it) */
   roam = FAR - 8;
@@ -151,5 +153,6 @@ export class Controller {
     this.eyeY = Math.max(this.eyeY, this.clearance());
     this.camera.position.set(this.pos.x, this.eyeY, this.pos.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.moved?.();
   }
 }

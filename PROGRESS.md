@@ -775,3 +775,9 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - `HighView`: the near plane follows the size and the fog thins for a giant.
 - "play ending" in the panel returns to normal size first. At +5000x the edge of the drawn land shows.
 - Screenshots: claude-kit/site-check/dev-size.png, dev-size-panel.png.
+
+## 80. Legs for the developer
+- `src/dev/Legs.ts`, loaded with the dev panel only: look down and you see your own legs (indigo trousers, red sash, white tabi, straw sandals). On by default in a developer session; the "legs" button in the Size row switches them. Checked: a player without a developer session has none.
+- They walk with the distance covered (two steps a turn, backwards too), each foot stands on the ground under it, they bend for a crouch, hang for a jump or flight, and grow and shrink with the size control. Hidden in cutscenes and while the house holds the player still. No shadow, not in water reflections.
+- `Controller.moved`: a hook called right after the camera is set, so the legs do not trail behind it (null for players).
+- Screenshots: claude-kit/site-check/dev-legs.png, dev-legs-walk.png, dev-legs-giant.png.

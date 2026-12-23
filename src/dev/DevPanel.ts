@@ -7,6 +7,7 @@ import type { Controller } from '../player/Controller';
 import type { Journey } from '../story/Journey';
 import type { HUD } from '../ui/HUD';
 import { HighView } from './HighView';
+import { Legs } from './Legs';
 import { Assistant, type Reply } from './Assistant';
 import { buildSkyDeck } from './SkyDeck';
 import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
@@ -55,7 +56,7 @@ async function matchesOne(typed: string, secret: string): Promise<boolean> {
 }
 export function installDevPanel(passcode: string, ctx: DevContext): void {
   const { world, era, controller, camera, journey, rig, setWeather, toHouse } = ctx;
-  const high = new HighView(ctx.scene, camera, controller, world), keep = (): void => { high.update(sessionStorage.getItem(OPENED) === '1'); requestAnimationFrame(keep); }; keep();
+  const high = new HighView(ctx.scene, camera, controller, world), legs = new Legs(ctx.scene, controller, world), keep = (): void => { const on = sessionStorage.getItem(OPENED) === '1'; high.update(on); legs.update(on); requestAnimationFrame(keep); }; keep();
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
   let timer = 0, instant = false, sync = (): void => { /* no buttons yet */ };
@@ -85,6 +86,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     // + makes you that many times bigger, - that many times smaller; both ease there
     const signed = (n: number): string => n === 1 ? 'normal' : `${n > 0 ? '+' : '−'}${Math.abs(n)}×`, factor = (n: number): number => n > 0 ? n : -1 / n, title = row('Size');
     for (const n of [1, 2, 10, 50, 100, 500, 1000, 5000, -2, -10, -50, -100, -500, -1000]) lit(button(title, signed(n), () => { controller.sizeTo = factor(n); sync(); }), () => controller.sizeTo === factor(n));
+    lit(button(title, 'legs', () => { legs.shown = !legs.shown; sync(); }), () => legs.shown);
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
     if (journey && JOURNEY) {
