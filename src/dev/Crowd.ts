@@ -5,12 +5,12 @@ import type { World } from '../world/World';
 import type { Body } from './Body';
 
 /**
- * Zombies for a giant developer to step on (dev panel only; a cartoon, no blood). They climb out of the ground, shuffle towards the giant with their arms held out and crowd round the feet. A
- * sandal presses them into a wide flat pancake with crossed eyes; being undead they peel off the ground like paper a few seconds later, pop back into shape, sway with stars round their heads and
+ * Zombies for a giant developer to step on (dev panel only; a cartoon, with only a little blood). They climb out of the ground, shuffle towards the giant with their arms held out and crowd round the feet. A
+ * sandal presses them into a wide flat pancake with crossed eyes and the print of the sandal on it; being undead they peel off the ground like paper a few seconds later, pop back into shape, sway with stars round their heads and
  * come on again. Flying into them knocks them over: they tumble through the air, take others with them, lie there for a moment and get up. They are there only while the developer is a giant, and are drawn large enough to be seen from up there. Instanced meshes: three for the zombies, two for the pancake, three for
  * stars and dust.
  */
-const N = 220, STARS = 260, PUFFS = 360, HALO = 240, SHOULDER = 1.22, THIN = 0.14, WIDE = 2.2, ROBES = [0x3f5a7a, 0x7a3b34, 0x4f6b4a, 0x8a6b3c, 0x5d4a72, 0xa8553a, 0x2f5f66, 0xb58a9a, 0x6d6a5c, 0xc7a24e], CLIMB = 1.3;
+const N = 220, STARS = 260, PUFFS = 360, HALO = 240, DROPS = 200, SHOULDER = 1.22, THIN = 0.14, WIDE = 2.2, ROBES = [0x3f5a7a, 0x7a3b34, 0x4f6b4a, 0x8a6b3c, 0x5d4a72, 0xa8553a, 0x2f5f66, 0xb58a9a, 0x6d6a5c, 0xc7a24e], CLIMB = 1.3;
 // after the squash, in seconds: peel up, stand there flat, pop into shape, sway
 const PEEL = 0.45, SHEET = 0.7, POP = 0.7, DIZZY = 1.7, RISE = 0.9;
 /** `flat`: seconds since the squash (0: on their feet); `popped`: the pop has been heard; `born`: seconds since they began to climb out of the ground;
@@ -33,10 +33,19 @@ function cloth(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
+/** under a pancake: the ground cracked by the step, and a little blood */
+function splat(): THREE.CanvasTexture {
+  const S = 512, C = S / 2, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d')!, R = Math.random, ph = [0, 1, 2, 3].map(() => R() * 6.283);
+  g.lineCap = 'round'; g.lineJoin = 'round'; for (let n = 0; n < 11; n++) { let a = n * 0.571 + R() * 0.3, x = C + Math.cos(a) * 60, y = C + Math.sin(a) * 60; const steps = 5 + Math.floor(R() * 4); for (let k = 0; k < steps; k++) { const nx = x + Math.cos(a) * 24, ny = y + Math.sin(a) * 24; g.strokeStyle = `rgba(24,18,12,${0.85 - k * 0.07})`; g.lineWidth = Math.max(1, 7 - k); g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); if (R() < 0.35) { g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a + 0.9) * 22, y + Math.sin(a + 0.9) * 22); g.stroke(); } x = nx; y = ny; a += (R() - 0.5) * 0.8; } }
+  const blob = (r: number, c: string): void => { g.fillStyle = c; g.beginPath(); for (let a = 0; a < 6.29; a += 0.04) { const f = 1 + 0.16 * Math.sin(a * 3 + ph[0]!) + 0.1 * Math.sin(a * 5 + ph[1]!) + 0.05 * Math.sin(a * 11 + ph[2]!); g.lineTo(C + Math.cos(a) * r * f, C + Math.sin(a) * r * f); } g.fill(); };
+  blob(102, '#5c0808'); blob(95, '#8a0d0c'); for (let n = 0; n < 46; n++) { const a = R() * 6.283, d = 125 + 95 * R() ** 1.6, r = 1.5 + 7 * R() ** 3; g.fillStyle = R() < 0.5 ? '#6d0a09' : '#8a0d0c'; g.beginPath(); g.ellipse(C + Math.cos(a) * d, C + Math.sin(a) * d, r * 1.6, r, a, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
 export class Crowd {
   readonly group = new THREE.Group(); shown = true; stepped = 0; knocked = 0; /** also while the developer is of normal size */ always = false;
   private men: Man[] = []; private robe: THREE.InstancedMesh; private body: THREE.InstancedMesh; private arms: THREE.InstancedMesh;
-  private extras: THREE.InstancedMesh[]; private splay: THREE.InstancedMesh; private dizzy: THREE.InstancedMesh; private starMesh: THREE.InstancedMesh; private puffMesh: THREE.InstancedMesh; private halo: THREE.InstancedMesh;
+  private extras: THREE.InstancedMesh[]; private splay: THREE.InstancedMesh; private dizzy: THREE.InstancedMesh; private starMesh: THREE.InstancedMesh; private puffMesh: THREE.InstancedMesh; private halo: THREE.InstancedMesh; private splats: THREE.InstancedMesh; private dropMesh: THREE.InstancedMesh; private drops: Bit[] = []; private nextDrop = 0;
   private stars: Bit[] = []; private puffs: Bit[] = []; private nextStar = 0; private nextPuff = 0;
   private last = 0; private turn = 0; private lastSound = 0; private nextGroan = 0; private was = new THREE.Vector3(NaN, 0, 0); private spread = 0;
   private m = new THREE.Matrix4(); private a = new THREE.Matrix4(); private q = new THREE.Quaternion(); private r = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private none = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -95,7 +104,17 @@ export class Crowd {
     // the pancake: arms flung out, and a face with crossed eyes and the tongue out
     const spread = [-1, 1].flatMap((e) => [paint(woven(drape(0.06, 0.1, 0.44, 20, 4, 0.07, 0.09), 0.5).rotateZ(e * 1.95), W, e * 0.36, 1.32, 0), paint(plain(ball()), SKIN, e * 0.6, 1.42, 0, 0.055, 0.055, 0.045), ...[-1.5, -0.5, 0.5, 1.5].map((n) => paint(plain(cyl(0.013, 0.009, 0.1)).rotateZ(e * (1.95 + n * 0.3)), SKIN, e * (0.67 - 0.012 * n * n), 1.45 - n * 0.036, 0))]);
     const cross = (x: number): THREE.BufferGeometry[] => [paint(ball(), 0xffffff, x, 1.51, -0.115, 0.046, 0.05, 0.025), ...[-1, 1].map((e) => paint(new THREE.BoxGeometry(0.085, 0.02, 0.016).rotateZ(e * 0.785), 0x111111, x, 1.51, -0.146))];
-    this.splay = make(mergeGeometries(spread)!, true); this.dizzy = make(mergeGeometries([...cross(-0.055), ...cross(0.055), paint(ball(), 0x7a2a22, 0, 1.425, -0.118, 0.045, 0.024, 0.02), paint(ball(), 0xe8707a, 0.012, 1.385, -0.132, 0.026, 0.05, 0.016)])!);
+    // pressed into it: the tread of a straw sandal, creases, one eye out on its stalk, teeth knocked loose
+    const tread: THREE.BufferGeometry[] = []; for (let n = 0; n < 11; n++) { const u = n / 10 * 2 - 1, w = 0.15 * Math.sqrt(1 - u * u * 0.82) * (u < 0 ? 0.86 : 1); tread.push(paint(plain(box(w * 2, 0.026, 0.01, n % 2 ? 0.1 : -0.1)), 0x2b2117, 0.02, 0.8 + u * 0.4, -0.262)); for (const e of [-1, 1]) if (n < 10) tread.push(paint(plain(box(0.013, 0.086, 0.01)), 0x2b2117, 0.02 + e * w, 0.84 + u * 0.4, -0.262)); }
+    const crease = [-1, 1].flatMap((e) => [0.28, 0.42, 1.12, 1.2].map((y, n) => paint(plain(box(0.1 + 0.02 * n, 0.007, 0.01, e * (0.35 - n * 0.12))), 0x1c1813, e * (n < 2 ? 0.19 : 0.12), y, -0.262)));
+    const gone = [paint(plain(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6).rotateZ(-0.95)), 0xb5554a, 0.12, 1.56, -0.2), paint(plain(fine()), 0xf7f1d8, 0.2, 1.61, -0.2, 0.05, 0.075, 0.2), paint(plain(ball()), 0xb9542e, 0.212, 1.615, -0.37, 0.022, 0.034, 0.05), paint(plain(bead()), 0x0d0a08, 0.214, 1.617, -0.41, 0.011, 0.018, 0.04),
+      ...([[-0.2, 1.52, 0.4], [-0.25, 1.4, 1.3], [0.25, 1.43, -0.5], [-0.16, 1.68, 2]] as const).map(([x, y, t]) => paint(plain(box(0.022, 0.034, 0.12, t)), 0xeadfb4, x, y, -0.02)), paint(plain(ball()), 0x8a0d0c, 0.025, 1.375, -0.2, 0.032, 0.02, 0.06), paint(plain(ball()), 0x8a0d0c, -0.1, 1.09, -0.26, 0.045, 0.032, 0.03)];
+    spread.push(...tread, ...crease, ...gone);
+    this.splay = make(mergeGeometries(spread)!, true);
+    const under = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); under.setAttribute('aFade', new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage));
+    const stain = new THREE.MeshStandardMaterial({ map: splat(), transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); stain.customProgramCacheKey = () => 'dev-splat';
+    stain.onBeforeCompile = (h) => { h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade; varying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = aFade;'); h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vFade;'); };
+    this.splats = new THREE.InstancedMesh(under, stain, N); this.splats.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.splats.frustumCulled = false; this.splats.layers.disable(1); this.splats.renderOrder = 1; this.group.add(this.splats); for (let i = 0; i < N; i++) this.splats.setMatrixAt(i, this.none); this.dizzy = make(mergeGeometries([...cross(-0.055), ...cross(0.055), paint(ball(), 0x7a2a22, 0, 1.425, -0.118, 0.045, 0.024, 0.02), paint(ball(), 0xe8707a, 0.012, 1.385, -0.132, 0.026, 0.05, 0.016)])!);
     for (let i = 0; i < N; i++) { this.splay.setMatrixAt(i, this.none); this.dizzy.setMatrixAt(i, this.none); this.splay.setColorAt(i, this.men[i]!.robe); }
     // stars and dust
     const five = new THREE.Shape(); for (let n = 0; n < 10; n++) { const a = n * Math.PI / 5, r = n % 2 ? 0.45 : 1; five[n ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
@@ -103,6 +122,7 @@ export class Crowd {
     const gold = new THREE.MeshStandardMaterial({ color: 0xffd23c, emissive: 0xffb400, emissiveIntensity: 0.55, roughness: 0.5 });
     this.starMesh = few(star, gold, STARS); this.halo = few(star, gold, HALO); this.puffMesh = few(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xe9dfc8, roughness: 1 }), PUFFS);
     const bit = (): Bit => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, age: 9 }); for (let i = 0; i < STARS; i++) this.stars.push(bit()); for (let i = 0; i < PUFFS; i++) this.puffs.push(bit());
+    this.dropMesh = few(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshStandardMaterial({ color: 0x8a0d0c, roughness: 0.35 }), DROPS); for (let i = 0; i < DROPS; i++) this.drops.push(bit());
     this.group.visible = false; this.group.name = 'dev-crowd'; scene.add(this.group);
   }
 
@@ -135,22 +155,24 @@ export class Crowd {
   }
   private squash(o: Man, k: number): void {
     o.flat = 0.001; o.ko = 0; o.popped = false; this.tilt(o.x, o.z, 0.6 * k, o.tilt); this.stepped++; this.dust(o.x, o.z, 0.7 * k, k, 9);
+    for (let n = 0; n < 9; n++) { const a = (n + Math.random()) * 0.698, v = 1.1 + 1.9 * Math.random(); Object.assign(this.drops[this.nextDrop]!, { x: o.x + Math.cos(a) * 0.4 * k, y: o.y + 0.1 * k, z: o.z + Math.sin(a) * 0.4 * k, vx: Math.cos(a) * v * k, vy: (1.4 + 1.8 * Math.random()) * k, vz: Math.sin(a) * v * k, r: (0.016 + 0.024 * Math.random()) * k, age: 0 }); this.nextDrop = (this.nextDrop + 1) % DROPS; }
     for (let n = 0; n < 6; n++) { const a = (n + Math.random()) * 1.047, v = 1.3 + 1.1 * Math.random(); Object.assign(this.stars[this.nextStar]!, { x: o.x, y: o.y + 0.3 * k, z: o.z, vx: Math.cos(a) * v * k, vy: (2.6 + 1.6 * Math.random()) * k, vz: Math.sin(a) * v * k, r: (0.14 + 0.08 * Math.random()) * k, age: 0 }); this.nextStar = (this.nextStar + 1) % STARS; }
   }
 
   /** every frame, `on`: a developer session is open */
   update(on: boolean): void {
     const { c, world } = this, size = c.size, live = on && this.shown && (size > 1.5 || (this.always && size > 0.9)) && !c.scene && !c.hold, now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    if (!live) { if (this.group.visible) { this.group.visible = false; this.spread = 0; for (const o of this.men) o.x = NaN; for (const b of [...this.stars, ...this.puffs]) b.age = 9; } return; }
+    if (!live) { if (this.group.visible) { this.group.visible = false; this.spread = 0; for (const o of this.men) o.x = NaN; for (const b of [...this.stars, ...this.puffs, ...this.drops]) b.age = 9; } return; }
     this.group.visible = true; this.turn++;
     const k = Math.max(1.1, size * 0.28), far = 14 + 3 * size, feet = this.legs.feet, air = !c.grounded || c.fly;      // over a quarter of the giant's height, at least a person
     if (size === c.sizeTo && Math.abs(far / this.spread - 1) > 0.3) { this.spread = far; for (const o of this.men) o.x = NaN; }                 // a new size: spread out anew, or they would stand in one bunch
     // flying: the way since the last frame, as a line; whoever stands on it is knocked over
     const wx = c.pos.x - this.was.x, wz = c.pos.z - this.was.z, way = Math.hypot(wx, wz), rush = c.fly && way > 0.9 * size ** 0.75 * dt && way < far, reach = 0.2 * size + 0.35 * k; this.was.copy(c.pos); let bonks = 0;
     let hits = 0, pops = 0, rings = 0; const bx = Math.sin(c.yaw), bz = Math.cos(c.yaw), small = size < 5, many = small ? 110 : N, side0 = Math.cos(c.yaw); this.robe.count = this.body.count = this.arms.count = this.splay.count = this.dizzy.count = many;      // a smaller giant sees them close by: fewer do
-    for (const x of this.extras) x.count = many / 5;
+    for (const x of this.extras) x.count = many / 5; const fade = this.splats.geometry.getAttribute('aFade') as THREE.InstancedBufferAttribute; this.splats.count = many;
     this.men.forEach((o, i) => {
       if (i >= many) { o.x = NaN; return; }
+      this.splats.setMatrixAt(i, this.none);
       const gone = Math.hypot(o.x - c.pos.x, o.z - c.pos.z);
       if (Number.isNaN(o.x) || gone > far * (o.ko ? 2.2 : 1.15) || (!o.flat && !o.ko && (o.x - c.pos.x) * bx + (o.z - c.pos.z) * bz > far * 0.45)) this.put(o, far, k);
       if (Number.isNaN(o.x)) { for (const w of [this.robe, this.body, this.arms, this.splay, this.dizzy]) w.setMatrixAt(i, this.none); this.wear(i, this.none); return; }
@@ -186,6 +208,7 @@ export class Crowd {
       }
       if (o.flat) {
         // lying: on the back, face up; then up on the feet, still flat; then round again, with too much swing at first
+        const wide = 1.15 * k * (0.7 + 0.3 * ease(o.flat / 0.5)); this.r.setFromAxisAngle(UP, i * 2.4); this.a.compose(this.p.set(o.x, o.y + 0.02 * k, o.z), this.q.copy(o.tilt).multiply(this.r), this.s.set(wide, 1, wide)); this.splats.setMatrixAt(i, this.a); fade.setX(i, ease((rise + SHEET + POP + DIZZY - o.flat) / 1.2));
         const t = o.flat - rise, up = ease(t / PEEL), pop = Math.max(0, t - SHEET), round = pop > 0 ? 1 - Math.exp(-7 * pop) * Math.cos(15 * pop) : 0, lie = (1 - up) * Math.PI / 2, wave = t > 0 && pop === 0 ? Math.sin(t * 24) : 0, sway = pop > 0 ? ease(pop / 0.5) * ease((POP + DIZZY - pop) / 0.4) : 0, hit = Math.exp(-9 * o.flat) * Math.cos(o.flat * 34);
         this.q.setFromAxisAngle(UP, o.yaw).premultiply(o.tilt); this.p.set(0, 0, -0.85 * h * Math.sin(lie) * 1.3).applyQuaternion(this.q); this.p.x += o.x; this.p.y += o.y + (0.035 + 0.25 * Math.max(0, Math.sin(Math.min(1, pop / 0.35) * Math.PI))) * h; this.p.z += o.z;
         this.e.set(lie + 0.12 * sway * Math.sin(pop * 5), wave * 0.35, 0.2 * sway * Math.cos(pop * 5) + wave * 0.05); this.q.multiply(this.r.setFromEuler(this.e));
@@ -212,13 +235,15 @@ export class Crowd {
       const up = o.born < CLIMB ? 2.7 + 0.25 * Math.sin(o.born * 9 + i) : 1.62 + Math.sin(o.phase + i) * 0.16;      // out of the ground hands first, then held out in front
       this.a.makeRotationX(up); this.a.setPosition(0, SHOULDER, 0); this.a.premultiply(this.m); this.arms.setMatrixAt(i, this.a);
     });
-    this.robe.instanceMatrix.needsUpdate = this.body.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = this.splay.instanceMatrix.needsUpdate = this.dizzy.instanceMatrix.needsUpdate = this.halo.instanceMatrix.needsUpdate = true; this.halo.count = rings; for (const x of this.extras) x.instanceMatrix.needsUpdate = true;
+    this.robe.instanceMatrix.needsUpdate = this.body.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = this.splay.instanceMatrix.needsUpdate = this.dizzy.instanceMatrix.needsUpdate = this.halo.instanceMatrix.needsUpdate = true; this.halo.count = rings; this.splats.instanceMatrix.needsUpdate = fade.needsUpdate = true; for (const x of this.extras) x.instanceMatrix.needsUpdate = true;
     if (bonks && now - this.lastSound > 70) { this.lastSound = now; this.sound('knock'); }
     if ((hits || pops) && now - this.lastSound > 90) { this.lastSound = now; this.sound(hits ? 'squash' : 'pop'); }
     if (now > this.nextGroan) { this.nextGroan = now + 2600 + 3200 * Math.random(); this.sound('groan'); }
     feet.forEach((f) => { if (f.fell) { f.fell = false; this.dust(f.x, f.z, 0.12 * size, 0.09 * size, 7); } });      // every heavy step raises a little dust
     this.stars.forEach((b, i) => { if (b.age > 1.6) { this.starMesh.setMatrixAt(i, this.none); return; } b.age += dt; b.vy -= 7 * k * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const g = world.groundAt(b.x, b.z) + b.r; if (b.y < g) { b.y = g; b.vy = Math.abs(b.vy) * 0.55; } this.q.setFromAxisAngle(UP, b.age * 7 + i); this.starMesh.setMatrixAt(i, this.m.compose(this.p.set(b.x, b.y, b.z), this.q, this.s.setScalar(b.r * ease((1.6 - b.age) / 0.4)))); });
     this.puffs.forEach((b, i) => { if (b.age > 0.7) { this.puffMesh.setMatrixAt(i, this.none); return; } b.age += dt; const slow = Math.exp(-5 * dt); b.vx *= slow; b.vz *= slow; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; this.puffMesh.setMatrixAt(i, this.m.compose(this.p.set(b.x, b.y, b.z), this.q.identity(), this.s.setScalar(b.r * (1 + 2 * b.age) * ease((0.7 - b.age) / 0.45)))); });
-    this.starMesh.instanceMatrix.needsUpdate = this.puffMesh.instanceMatrix.needsUpdate = true;
+    // a drop stays where it lands until it has dried
+    this.drops.forEach((b, i) => { if (b.age > 5) { this.dropMesh.setMatrixAt(i, this.none); return; } b.age += dt; let low = 1; const g = world.groundAt(b.x, b.z); if (b.vy === 0) low = 0.18; else { b.vy -= 7 * k * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < g && b.vy < 0) { b.y = g; b.vy = 0; } } const r = b.r * ease((5 - b.age) / 1) * (low < 1 ? 1.5 : 1); this.dropMesh.setMatrixAt(i, this.m.compose(this.p.set(b.x, b.y, b.z), this.q.identity(), this.s.set(r, r * low, r))); });
+    this.dropMesh.instanceMatrix.needsUpdate = this.starMesh.instanceMatrix.needsUpdate = this.puffMesh.instanceMatrix.needsUpdate = true;
   }
 }
