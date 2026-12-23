@@ -763,3 +763,15 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - Tan slivers at the four deck corners: the bare ends of the plaster band under the deck. Thin corner boards cover them.
 - Cut, with the owner's OK: two grey triangles 0.4 m high on the south balcony strip by the corners (x +-3.9..4.07, z 1.9..2.7), one torn triangle of the model's old wall on each side; now flush with the deck (`WorldHouse.treeHouse`, `clipOutside` on 'Building' in two small boxes only).
 - Screenshots (claude-kit/site-check): gable-deck-before.png, gable-deck-after.png, gable-deck-after-wide.png, balcony-clean.png (eight views at eye height).
+
+## 78. A red railing along the two long sides of the balcony
+- The model has its red railing only round the two ends. `railRuns` (TreeHouse.ts) copies one bay of it (post with knob, lattice panel) six times per side, stretched 9 % to fit, between the model's own corner posts at z +-2.6; one mesh, the model's own material, the model itself unchanged. The invisible wall behind it (HomeFloors) is as it was.
+- One knob shows at the bottom of the view from the bedroom window.
+- Screenshot: claude-kit/site-check/balcony-railing.png.
+
+## 79. Dev panel: size
+- New "Size" row: normal, +2x to +5000x (that many times bigger), -2x to -1000x (that many times smaller); the body eases there. Typed to the guardian: "giant 100", "tiny 50", "normal size". The position lines show the height of the eyes.
+- `Controller.size / sizeTo` (1 for every player; only the dev panel sets it): eye height, body width, jump, pace and camera clearance follow. Pace and jump speed grow as size^0.75, so the map still fits. Over 3x nothing blocks a giant. A tiny player still climbs normal steps.
+- `HighView`: the near plane follows the size and the fog thins for a giant.
+- "play ending" in the panel returns to normal size first. At +5000x the edge of the drawn land shows.
+- Screenshots: claude-kit/site-check/dev-size.png, dev-size-panel.png.

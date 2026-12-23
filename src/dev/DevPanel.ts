@@ -82,13 +82,16 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     const eras = row('Time');
     for (const e of [1, 2, 0, 3] as EraId[]) button(eras, ERA_DATA[e].name.en, () => { if (instant) era.setImmediate(e); else era.travelTo(e, camera.position); });
     lit(button(eras, 'skip animation', () => { instant = !instant; sync(); }), () => instant);
+    // + makes you that many times bigger, - that many times smaller; both ease there
+    const signed = (n: number): string => n === 1 ? 'normal' : `${n > 0 ? '+' : '−'}${Math.abs(n)}×`, factor = (n: number): number => n > 0 ? n : -1 / n, title = row('Size');
+    for (const n of [1, 2, 10, 50, 100, 500, 1000, 5000, -2, -10, -50, -100, -500, -1000]) lit(button(title, signed(n), () => { controller.sizeTo = factor(n); sync(); }), () => controller.sizeTo === factor(n));
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
     if (journey && JOURNEY) {
       const stages = row('Journey stage');
       JOURNEY.stages.forEach((s, i) => button(stages, String(i + 1), () => journey.jump(i)).title = s.title.en);
       button(stages, 'read all clues', () => journey.readAll()); button(stages, 'solve', () => journey.solve());
-      button(stages, 'play ending', () => journey.playEnding()).title = 'the portal, the bedroom, the farewell and the last screen';
+      button(stages, 'play ending', () => { controller.size = controller.sizeTo = 1; journey.playEnding(); sync(); }).title = 'the portal, the bedroom, the farewell and the last screen';
       lit(button(stages, 'ending skippable', () => { journey.ending.skippable = !journey.ending.skippable; sync(); }), () => journey.ending.skippable);
     }
     const move = row('Moving');
@@ -105,8 +108,9 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     lit(button(show, 'hide all text', () => { document.body.classList.toggle('bare'); sync(); }), () => document.body.classList.contains('bare'));
     lit(button(show, 'remove sun', () => { rig.noSun = !rig.noSun; rig.reapply(); sync(); }), () => rig.noSun);
     lit(button(show, 'remove fog', () => { rig.noFog = !rig.noFog; rig.reapply(); sync(); }), () => rig.noFog);
+    const tall = (m: number): string => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : m >= 1 ? `${m.toFixed(1)} m` : m >= 0.01 ? `${(m * 100).toFixed(1)} cm` : `${(m * 1000).toFixed(1)} mm`;
     el('h3', 'Position'); const at = el('div'); at.className = 'm';
-    clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}`; guide.watch(0.25); }, 250);
+    clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}\neyes ${tall(controller.eyeY - p.y)} up`; guide.watch(0.25); }, 250);
     sync(); ask.focus(); journey?.assist(true); guide.hello();
   };
 
