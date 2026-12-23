@@ -9,6 +9,7 @@ import type { HUD } from '../ui/HUD';
 import { HighView } from './HighView';
 import { Body } from './Body';
 import { Crowd } from './Crowd';
+import { BIRDS, type BirdKind } from './Birds';
 import { WINGS, WING_COLOURS, WING_SIZES, type WingColour, type WingKind } from './Wings';
 import { Assistant, type Reply } from './Assistant';
 import { buildSkyDeck } from './SkyDeck';
@@ -91,14 +92,17 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     const signed = (n: number): string => n === 1 ? 'normal' : `${n > 0 ? '+' : '−'}${Math.abs(n)}×`, factor = (n: number): number => n > 0 ? n : -1 / n, title = row('Size');
     for (const n of [1, 2, 10, 50, 100, 500, 1000, 5000, -2, -10, -50, -100, -500, -1000]) lit(button(title, signed(n), () => { controller.sizeTo = factor(n); sync(); }), () => controller.sizeTo === factor(n));
     lit(button(title, 'body', () => { legs.shown = !legs.shown; sync(); }), () => legs.shown);
-    lit(button(title, 'see yourself (T)', () => { legs.outside = !legs.outside; sync(); }), () => legs.outside);
+    lit(button(title, 'see yourself (T)', () => { legs.outside = !legs.outside; legs.front = false; sync(); }), () => legs.outside && !legs.front);
+    lit(button(title, 'from the front (T again)', () => { legs.front = !(legs.outside && legs.front); legs.outside = true; sync(); }), () => legs.outside && legs.front);
     lit(button(title, 'zombies', () => { crowd.shown = !crowd.shown; sync(); }), () => crowd.shown);
-    lit(button(title, 'zombies at normal size too', () => { crowd.always = !crowd.always; sync(); }), () => crowd.always); el('div', 'zombies come for you when you are big: step on them, or fly into them to knock them over. T shows you from outside').className = 'm';
+    lit(button(title, 'zombies at normal size too', () => { crowd.always = !crowd.always; sync(); }), () => crowd.always); el('div', 'zombies come for you when you are big: step on them, or fly into them to knock them over. T shows you from behind, T again from the front').className = 'm';
     // wings: kind, colour, size
     const own = legs.wings, wing = row('Wings'); lit(button(wing, 'none', () => { own.set({ kind: 'none' }); sync(); }), () => own.choice.kind === 'none');
     for (const [id, w] of Object.entries(WINGS) as [WingKind, { name: string }][]) lit(button(wing, w.name, () => { own.set({ kind: id }); sync(); }), () => own.choice.kind === id);
+    const bird = row('Be a bird'); lit(button(bird, 'a person', () => { legs.become('none'); sync(); }), () => legs.bird.kind === 'none');
+    for (const [id, b] of Object.entries(BIRDS) as [BirdKind, { name: string }][]) lit(button(bird, b.name, () => { legs.become(id); if (!legs.outside) legs.outside = true; sync(); }), () => legs.bird.kind === id);
     const hue = row('Wing colour'); for (const id of ['own', ...Object.keys(WING_COLOURS)] as WingColour[]) lit(button(hue, id === 'own' ? 'their own' : id, () => { own.set({ colour: id }); sync(); }), () => own.choice.colour === id);
-    const big = row('Wing size'); for (const [n, v] of WING_SIZES) lit(button(big, n, () => { own.set({ size: v }); sync(); }), () => own.choice.size === v);
+    const big = row('Wing size'); for (const [n, v] of WING_SIZES) lit(button(big, n, () => { own.set({ size: v }); legs.bird.wings.choice.size = Math.min(v, 2.6); sync(); }), () => own.choice.size === v); legs.bird.wings.choice.size = Math.min(own.choice.size, 2.6);
     lit(button(big, 'falling feathers', () => { own.set({ shed: !own.choice.shed }); sync(); }), () => own.choice.shed); el('div', 'press T to see your wings; turn on fly and hold Space to beat them').className = 'm';
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
@@ -130,7 +134,7 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
   };
 
   box.addEventListener('keydown', (e) => { if (!(e.ctrlKey && e.shiftKey)) e.stopPropagation(); });      // typing the passcode must not move the player
-  addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && sessionStorage.getItem(OPENED) === '1') { legs.outside = !legs.outside; sync(); } });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && sessionStorage.getItem(OPENED) === '1') { legs.look(); sync(); } });
   addEventListener('keydown', (e) => {
     if (!(e.ctrlKey && e.shiftKey && e.code === 'KeyD') || e.repeat) return;
     e.preventDefault(); e.stopPropagation();

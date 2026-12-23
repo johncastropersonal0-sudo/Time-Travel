@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Controller } from '../player/Controller';
 import type { World } from '../world/World';
 import { Wings } from './Wings';
+import { BIRDS, Bird, type BirdKind } from './Birds';
 
 /**
  * The developer's own body (dev panel only): look down and it is there, in an indigo work jacket and trousers, a red sash, white tabi and straw sandals. It walks with the player, steps on the
@@ -20,7 +21,13 @@ export class Body {
   private active = false;
   /** seen from behind instead of through the eyes */
   outside = false; private view = 0;
-  readonly wings: Wings;
+  /** and then from the front, a little from the side */
+  front = false; private round = 0;
+  /** key T: through the eyes, from behind, from the front */
+  look(): void { if (!this.outside) { this.outside = true; this.front = false; } else if (!this.front) this.front = true; else this.outside = this.front = false; }
+  private spin = new THREE.Quaternion(); readonly wings: Wings;
+  /** a bird in place of the person, or 'none' */
+  readonly bird: Bird; private people: THREE.Object3D[] = [];
   private torso = new THREE.Group(); private head = new THREE.Group(); private arms: Arm[] = [];
   private shades: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>[] = [];
   private legs: Leg[] = []; private waist = new THREE.Group();
@@ -68,13 +75,17 @@ export class Body {
       for (const e of [-1, 1]) { const s = add(foot, new THREE.CylinderGeometry(0.0075, 0.0075, 0.105, 8), strap, e * 0.024, -0.02, -0.098); s.rotation.set(1.18, 0, e * 0.5); }
       knee.position.y = -THIGH; hip.add(knee); this.group.add(hip, foot); this.legs.push({ side, hip, knee, foot, ground: 0 });
     }
-    this.wings = new Wings(scene); t.add(this.wings.group);
+    this.people = [...this.group.children].filter((o) => !this.shades.includes(o as never)); this.wings = new Wings(scene); t.add(this.wings.group); this.bird = new Bird(scene); this.group.add(this.bird.group);
+    try { const b = localStorage.getItem('fushimi.dev.bird'); if (b && b in BIRDS) this.become(b as BirdKind); } catch { /* storage is closed */ }
     this.group.visible = false; this.group.name = 'dev-body'; scene.add(this.group); c.moved = () => this.pose();
   }
 
+  /** turns the developer into a bird, or back into a person with 'none' */
+  become(kind: BirdKind): void { this.bird.set(kind); this.bird.group.visible = kind !== 'none'; for (const o of this.people) o.visible = kind === 'none'; this.wings.hide(); try { localStorage.setItem('fushimi.dev.bird', kind); } catch { /* not kept */ } }
+
   /** every frame, `on`: a developer session is open */
   update(on: boolean): void {
-    this.active = on && !this.c.scene && !this.c.hold; this.group.visible = this.active && this.shown; if (!this.group.visible) this.wings.hide(); }
+    this.active = on && !this.c.scene && !this.c.hold; this.group.visible = this.active && this.shown; if (!this.group.visible) { this.wings.hide(); this.bird.hide(); } }
 
   /** called by the controller as soon as it has moved the camera, so the body never trails behind it */
   private pose(): void {
@@ -94,7 +105,8 @@ export class Body {
       const v = gone / dt / pace, u = dy / dt / pace, ahead = -(dx * sn + dz * cs) / dt / pace, to = c.fly ? Math.min(1, Math.max(0, (v - 0.35) / 1.6)) * (ahead < -0.2 * v ? 0.25 : 1) : 0, spin = Math.atan2(Math.sin(c.yaw - this.turned), Math.cos(c.yaw - this.turned)) / dt, side = (dx * cs - dz * sn) / dt / pace; this.turned = c.yaw; const slow = 1 - Math.exp(-3.2 * dt);
       this.prone += (to - this.prone) * slow; this.tilt += ((c.fly ? 0.1 + this.prone * (1.36 - 0.75 * Math.atan2(u, Math.max(0.8, v))) : 0) - this.tilt) * (1 - Math.exp(-4.5 * dt)); this.bank += (this.prone * Math.max(-0.95, Math.min(0.95, spin * 0.42 - side * 0.16)) - this.bank) * slow;
     }
-    if (dt > 0) { this.wings.fallYaw = c.yaw; this.wings.update(dt, c.fly, flying, dy / dt / pace, gone / dt / pace, k, out < 0.5, this.at.set(p.x, this.group.position.y + (hipY + 0.45) * k, p.z), this.group.visible, this.prone); }
+    const beast = this.bird.kind !== 'none', wings = beast ? this.bird.wings : this.wings; wings.fallYaw = c.yaw;
+    if (dt > 0 && !beast) { this.wings.update(dt, c.fly, flying, dy / dt / pace, gone / dt / pace, k, out < 0.5, this.at.set(p.x, this.group.position.y + (hipY + 0.45) * k, p.z), this.group.visible, this.prone); }
     this.head.rotation.x = this.tilt * 0.72;
     for (const m of this.arms) { const w = Math.cos(this.phase + (m.side > 0 ? Math.PI : 0)) * 0.55 * this.stride * (1 - this.air); m.top.rotation.set(w + 0.06 + 0.35 * this.low + 0.25 * this.air * (1 - 1.9 * this.prone), 0, m.side * (0.1 + 0.75 * this.air * (1 - 0.8 * this.prone))); m.low.rotation.set(0.22 + 0.3 * this.stride + Math.max(0, w) * 0.5 + 0.5 * this.low, 0, 0); }
     for (const l of this.legs) {
@@ -110,11 +122,12 @@ export class Body {
       l.hip.position.set(x, hipY, hipZ); l.hip.rotation.x = aim + A; l.knee.rotation.x = -(Math.PI - B);
       l.foot.position.set(x, y, z); l.foot.rotation.set((0.35 * this.stride * (Math.sin(a) > 0 ? -swing * Math.cos(a * 0.5) : 0)) - (0.45 + 0.65 * this.prone) * this.air, -l.side * 0.09, 0);
     }
+    if (dt > 0 && beast) this.bird.update(dt, { flying: c.fly, air: flying, up: dy / dt / pace, along: gone / dt / pace, k, eyes: out < 0.5, prone: this.prone, tilt: this.tilt, stride: this.stride, phase: this.phase, low: this.low, feet: this.legs.map((l) => l.foot.position), at: this.at.set(p.x, c.eyeY - 0.5 * k, p.z), yaw: c.yaw, seen: this.group.visible, camera: this.camera });
     // hung from the eyes, which stay where they are
-    if (this.tilt > 0.002 || Math.abs(this.bank) > 0.002) { const high = c.eyeY - this.group.position.y; this.group.rotation.set(-this.tilt, c.yaw, this.bank, 'YXZ'); this.at.set(0, -high, 0).applyEuler(this.group.rotation); this.group.position.set(p.x + this.at.x, c.eyeY + this.at.y + this.wings.bob * k * out, p.z + this.at.z); }
+    if (this.tilt > 0.002 || Math.abs(this.bank) > 0.002) { const high = c.eyeY - this.group.position.y; this.group.rotation.set(-this.tilt, c.yaw, this.bank, 'YXZ'); this.at.set(0, -high, 0).applyEuler(this.group.rotation); this.group.position.set(p.x + this.at.x, c.eyeY + this.at.y + wings.bob * k * out, p.z + this.at.z); }
     if (out > 0.002) {       // the outside view: behind the head and a little to the right, turning with the mouse; never under the ground
-      const cam = this.camera, cp = Math.cos(c.pitch), d = (4.1 + 0.9 * this.wings.reach + 1.3 * this.prone) * k * out, side = 0.55 * k * out, y = c.eyeY + (-0.25 + 1.65 * this.prone) * k * out;
-      cam.position.set(p.x + sn * cp * d + cs * side, y - Math.sin(c.pitch) * d, p.z + cs * cp * d - sn * side);
+      const cam = this.camera, cp = Math.cos(c.pitch), turn = (this.round += ((this.front ? 1 : 0) - this.round) * 0.12), swing = 2.6 * turn, far = 4.1 + 0.9 * wings.reach + 1.3 * this.prone, d = (far + (2.9 - far) * turn * (1 - this.prone)) * k * out, side = 0.55 * (1 - turn) * k * out, y = c.eyeY + (-0.25 + 1.65 * this.prone) * k * out;
+      const s2 = Math.sin(c.yaw + swing), c2 = Math.cos(c.yaw + swing); cam.position.set(p.x + s2 * cp * d + c2 * side, y - Math.sin(c.pitch) * d, p.z + c2 * cp * d - s2 * side); if (turn > 0.001) cam.quaternion.premultiply(this.spin.setFromAxisAngle(this.at.set(0, 1, 0), swing));
       cam.position.y = Math.max(cam.position.y, world.terrainAt(cam.position.x, cam.position.z) + 0.35 * k * out);
     }
   }

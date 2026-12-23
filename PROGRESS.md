@@ -798,3 +798,12 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - About 200 feathers placed one by one each frame on an arm of three bones; the narrow side of each vane leads. Closed while walking, half open in a jump, a stretch now and then.
 - **Flying:** the body lies flat along the way, tips up to climb and down to dive, banks in turns, stands nearly upright when hovering, with or without wings. The wings then beat up and down with the elbow and wrist trailing, are drawn in on the up stroke and held out in a glide.
 - Screenshots: claude-kit/site-check/dev-wings.png, dev-wings-flight.png.
+
+## 83. Be a bird, and bigger, solid wings
+- Developer session only. New panel row "Be a bird": a person, Phoenix, Peacock, Red-crowned Crane, Golden Eagle, Snowy Owl, Scarlet Macaw, White Swan (`src/dev/Birds.ts`). The whole person is replaced; choosing one switches on the outside view. Kept in this browser (`fushimi.dev.bird`).
+- Built in code, no model files. After the user's "more detailed and realistic" the first, toy-like version was rebuilt on the build of the real birds: own posture, leg length and proportions for each (the size follows, so the eyes stay at a person's height); a modelled skull with the eyes set in under their lids (they blink, the head looks about); beaks of two halves with nostrils; about 2,200 small feathers that follow the body, with the markings of the kind (barred owl, golden nape of the eagle, bare face of the macaw, red crown of the crane, black knob of the swan, white face lines and eye-spotted train of the peacock); scaled legs, curved claws, webbed feet for the swan, two toes forward and two back for the macaw, feathered legs for eagle and owl.
+- The Phoenix sheds flames; the Peacock opens its tail when it stands still.
+- **Wings (people too):** each feather is a solid curved shape with a shaft, the front edge of the arm is covered in small feathers, every kind is 30% larger, and there is a "gigantic" size (5x; at most 2.6x on a bird). The closed wings of a bird lie along its body.
+- **T** now goes round: through the eyes, from behind, from the front (new button "from the front"), for people and birds.
+- About 173,000 to 190,000 triangles a bird. Medium quality on this Mac: person 62 fps, Phoenix 62, Snowy Owl 61, Phoenix at 10x among zombies 62. Not measured on a weak computer.
+- Screenshots: claude-kit/site-check/dev-birds.jpg, dev-birds-front.jpg, dev-birds-game.jpg.
