@@ -756,3 +756,10 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - The floor-1 stairwell rail's collider no longer catches a body on the second-highest tread (base 1.1 -> 1.2).
 - Walked with the controller: ground to floor 1 and back at 2.3, 2.45 and 2.6 m from the trunk's middle, every waypoint reached; pushed outward for 1.5 s from each of the 14 treads: no fall; the floor-1 rail still holds at four points.
 - Bathroom walls and kitchen counter still block on floor 1 (walked into each). tsc, test:packs, verify:visual --gpu and verify:journey pass.
+
+## 77. Gable line and deck slivers (thin timber patches; of the model only two torn triangles are cut)
+- The gable "line" was an open slit: the gable stands 5 cm proud of the wall under it, so from the deck you could look up into the roof. A tie beam now covers it on both ends (`cabinShell`, TreeHouse.ts).
+- Broken dark strips along the foot of both gable walls: stubs of the model's old top-storey window frames (up to 12 cm high, 18 cm out of the wall). A low timber sill covers them.
+- Tan slivers at the four deck corners: the bare ends of the plaster band under the deck. Thin corner boards cover them.
+- Cut, with the owner's OK: two grey triangles 0.4 m high on the south balcony strip by the corners (x +-3.9..4.07, z 1.9..2.7), one torn triangle of the model's old wall on each side; now flush with the deck (`WorldHouse.treeHouse`, `clipOutside` on 'Building' in two small boxes only).
+- Screenshots (claude-kit/site-check): gable-deck-before.png, gable-deck-after.png, gable-deck-after-wide.png, balcony-clean.png (eight views at eye height).

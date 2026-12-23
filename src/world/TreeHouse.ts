@@ -151,6 +151,13 @@ export function cabinShell(model: THREE.Object3D, x: number, y: number, z: numbe
   const tri = new THREE.Shape(); tri.moveTo(-half, 0); tri.lineTo(half, 0); tri.lineTo(0, rise); tri.closePath();
   for (const side of [1, -1]) { const gb = new THREE.ShapeGeometry(tri); gb.rotateY(Math.PI / 2); gb.translate(x + side * (A + 0.05), y + H, z); put(plaster, gb); }
   box(wood, -run / 2 - 0.1, run / 2 + 0.1, H + rise, H + rise + 0.2, -0.16, 0.16);
+  // thin timber patches at both ends: a tie beam over the open slit between the gable (5 cm proud) and the wall under it; a sill over the stubs of the model's old window frames that show along the foot of
+  // the wall; and corner boards over the bare plaster ends of the band under the deck
+  for (const e of [1, -1]) {
+    const bx = (a0: number, a1: number, y0: number, y1: number, z0: number, z1: number): void => box(wood, Math.min(e * a0, e * a1), Math.max(e * a0, e * a1), y0, y1, z0, z1);
+    bx(A - 0.02, A + 0.09, H - 0.07, H + 0.05, -2.8, 2.8); bx(A - 0.02, A + 0.2, 0, 0.135, -2.0, 2.0);
+    for (const c of [1, -1]) { bx(3.96, 4.02, -1.08, -0.16, Math.min(c * 2.66, c * 3.33), Math.max(c * 2.66, c * 3.33)); bx(3.86, 4.02, -1.08, -0.16, Math.min(c * 3.26, c * 3.33), Math.max(c * 3.26, c * 3.33)); }
+  }
   for (const [m, list] of parts) {
     const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); list.forEach((q) => q.dispose());
   }
