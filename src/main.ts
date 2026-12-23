@@ -360,6 +360,7 @@ async function main(): Promise<void> {
     (await import('./dev/DevPanel')).installDevPanel(devSecret, {
       world, era, controller, camera, scene, journey, rig, hud, weather: () => weather.id, setWeather: (id) => { setWeather(id); settings.setWeather(id); },
       toHouse: () => { const h = ensureHouse(); controller.place(h.outside.x, h.outside.z, Math.PI / 2); },
+      squash: (kind) => audio.home(kind),
       tier: () => tierName, setQuality: (q) => { settings.sync({ quality: q }); onSetting(settings.state, 'quality'); },
     });
   }

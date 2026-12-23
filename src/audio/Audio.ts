@@ -197,7 +197,7 @@ export class AudioEngine {
   }
 
   /** the house: a switch, a door, a drawer, pouring, a flush, running water, sitting down, a kettle, cloth, a cupboard */
-  home(kind: 'click' | 'door' | 'drawer' | 'pour' | 'flush' | 'water' | 'sit' | 'kettle' | 'cloth' | 'cupboard' | 'slide' | 'wind'): void {
+  home(kind: 'click' | 'door' | 'drawer' | 'pour' | 'flush' | 'water' | 'sit' | 'kettle' | 'cloth' | 'cupboard' | 'slide' | 'wind' | 'squash' | 'pop' | 'groan' | 'knock'): void {
     const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + 0.01;
     if (kind === 'click') { this.burst(t, 2400, 4, 'bandpass', 0.2, 0.02); this.burst(t + 0.05, 1400, 4, 'bandpass', 0.14, 0.03); }
     else if (kind === 'door') { this.burst(t, 260, 1.2, 'lowpass', 0.3, 0.18); this.burst(t + 0.2, 900, 2, 'bandpass', 0.12, 0.05); this.tone(t, 110, 0.08, 0.2); }
@@ -207,6 +207,10 @@ export class AudioEngine {
     else if (kind === 'flush') { for (let i = 0; i < 12; i++) this.burst(t + i * 0.12, 600 + i * 90, 0.7, 'bandpass', 0.13, 0.2); this.burst(t + 1.5, 300, 1, 'lowpass', 0.2, 0.3); }
     else if (kind === 'water') { for (let i = 0; i < 14; i++) this.burst(t + i * 0.1, 3200 + (i % 4) * 600, 0.8, 'highpass', 0.05, 0.14); }
     else if (kind === 'slide') { for (let i = 0; i < 7; i++) this.burst(t + i * 0.06, 400 + i * 60, 0.7, 'bandpass', 0.1, 0.1); this.burst(t + 0.45, 220, 1.5, 'lowpass', 0.22, 0.08); }
+    else if (kind === 'squash') { this.tone(t, 70, 0.22, 0.18); this.burst(t, 240, 0.8, 'lowpass', 0.3, 0.12); for (let i = 0; i < 7; i++) this.tone(t + 0.03 + i * 0.035, 1250 * 0.83 ** i, 0.07, 0.05); }      // the developer's giant: a thud and a falling squeak
+    else if (kind === 'pop') { for (let i = 0; i < 6; i++) this.tone(t + i * 0.03, 260 * 1.24 ** i, 0.08, 0.05); this.burst(t + 0.18, 1500, 2, 'bandpass', 0.2, 0.04); }      // and back into shape
+    else if (kind === 'knock') { this.tone(t, 150, 0.2, 0.09); this.tone(t + 0.01, 420, 0.1, 0.06); this.burst(t, 700, 2, 'bandpass', 0.24, 0.05); for (let i = 0; i < 4; i++) this.tone(t + 0.08 + i * 0.04, 380 * 1.22 ** i, 0.045, 0.05); }      // somebody flown into: a hollow bonk
+    else if (kind === 'groan') { const f = 82 + Math.random() * 40; for (let i = 0; i < 9; i++) { const g = f * (1 + 0.16 * Math.sin(i * 0.42)); this.tone(t + i * 0.11, g, 0.07, 0.16); this.tone(t + i * 0.11, g * 2.02, 0.035, 0.14); this.burst(t + i * 0.11, g * 5, 5, 'bandpass', 0.05, 0.14); } }      // a zombie, somewhere
     else if (kind === 'wind') { for (let i = 0; i < 6; i++) this.burst(t + i * 0.4, 700 + (i % 3) * 300, 0.6, 'bandpass', 0.06, 0.9); }
     else if (kind === 'sit') { this.burst(t, 200, 1, 'lowpass', 0.3, 0.14); this.burst(t + 0.08, 140, 1, 'lowpass', 0.2, 0.2); }
     else if (kind === 'kettle') { for (let i = 0; i < 16; i++) this.burst(t + i * 0.1, 5200 + i * 80, 3, 'bandpass', 0.03 + i * 0.004, 0.12); this.tone(t + 1.2, 1320, 0.05, 0.6); }

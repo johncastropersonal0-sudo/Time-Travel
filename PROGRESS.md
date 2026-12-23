@@ -781,3 +781,13 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - They walk with the distance covered (two steps a turn, backwards too), each foot stands on the ground under it, they bend for a crouch, hang for a jump or flight, and grow and shrink with the size control. Hidden in cutscenes and while the house holds the player still. No shadow, not in water reflections.
 - `Controller.moved`: a hook called right after the camera is set, so the legs do not trail behind it (null for players).
 - Screenshots: claude-kit/site-check/dev-legs.png, dev-legs-walk.png, dev-legs-giant.png.
+
+## 81. Dev panel: a whole body, and zombies to step on and fly into
+- Shows only in an open developer session. Correction to earlier notes: the live `/play/` build does contain the dev panel, loaded as its own file and opened with a passcode (`build-site.mjs`); `/dev/` is only a link to `/play/`.
+- `src/dev/Legs.ts` is now `src/dev/Body.ts` (the "legs" button is "body"): jacket, sash, swinging arms and hands as well as the legs. Key T or "see yourself" puts the camera behind the body; the head and neck are drawn only there.
+- `src/dev/Crowd.ts`: zombies, from +2x up (110, or 220 from 5x), a little over a quarter of the giant's height; the button "zombies at normal size too" brings them out at 1x. They climb out of the ground, shuffle towards the developer with their arms out and stand in rings round the feet.
+- A step presses them into a wide flat pancake with crossed eyes, stars and dust; after 4 to 5 seconds they peel up like paper, pop back into shape, sway and come on again. Flying into them knocks them over: somersaults, others taken down like skittles, a while on the ground with stars, then up again. The panel counts both. Sounds `squash`, `pop`, `groan`, `knock` in `Audio.ts`.
+- Looks: woven, stained and torn cloth (a canvas texture, bump, folds, a muddy ragged hem), blotchy skin, hollow eyes, odd teeth, sewn cuts, ribs, fingers with nails, one sandal lost; one in five each has a straw hat, an arrow in the back or a bandage. About 10,600 triangles each.
+- By the user's last words: comical (a graphic version with blood was built in between and dropped, never committed), then zombies, then more detail.
+- Tested in the game: flying a few seconds knocks over 21 at 2x and 76 at 10x; walks of about 5 seconds squash 5 and 4 at 2x, 20 and 41 at 10x. 61 fps with and without them (low quality, this Mac when idle; it dipped to 42 to 53 while other programs kept the Mac busy). Their own code takes 0.75 ms a frame at 10x. Not measured on a weak computer.
+- Screenshots: claude-kit/site-check/dev-zombies.png, dev-zombies-detail.png, dev-zombies-flown-into.png.

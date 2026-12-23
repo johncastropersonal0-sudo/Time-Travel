@@ -7,7 +7,8 @@ import type { Controller } from '../player/Controller';
 import type { Journey } from '../story/Journey';
 import type { HUD } from '../ui/HUD';
 import { HighView } from './HighView';
-import { Legs } from './Legs';
+import { Body } from './Body';
+import { Crowd } from './Crowd';
 import { Assistant, type Reply } from './Assistant';
 import { buildSkyDeck } from './SkyDeck';
 import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
@@ -24,6 +25,8 @@ export interface DevContext {
   weather: () => WeatherId; setWeather: (id: WeatherId) => void; tier: () => string; setQuality: (q: 'low' | 'medium' | 'high' | 'auto') => void;
   /** puts the player at the door of the playable house (made on first use outside ?world) */
   toHouse: () => void;
+  /** a zombie is stepped flat, pops back into shape, groans or is knocked over */
+  squash: (kind: 'squash' | 'pop' | 'groan' | 'knock') => void;
 }
 const OPENED = 'fushimi.dev';          // this browser tab only: survives a reload, gone when the tab is closed
 
@@ -56,7 +59,7 @@ async function matchesOne(typed: string, secret: string): Promise<boolean> {
 }
 export function installDevPanel(passcode: string, ctx: DevContext): void {
   const { world, era, controller, camera, journey, rig, setWeather, toHouse } = ctx;
-  const high = new HighView(ctx.scene, camera, controller, world), legs = new Legs(ctx.scene, controller, world), keep = (): void => { const on = sessionStorage.getItem(OPENED) === '1'; high.update(on); legs.update(on); requestAnimationFrame(keep); }; keep();
+  const high = new HighView(ctx.scene, camera, controller, world), legs = new Body(ctx.scene, camera, controller, world), crowd = new Crowd(ctx.scene, controller, world, legs, ctx.squash), keep = (): void => { const on = sessionStorage.getItem(OPENED) === '1'; high.update(on); legs.update(on); crowd.update(on); requestAnimationFrame(keep); }; keep();
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const box = document.createElement('div'); box.id = 'dev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Developer panel'); document.body.append(box);
   let timer = 0, instant = false, sync = (): void => { /* no buttons yet */ };
@@ -86,7 +89,10 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     // + makes you that many times bigger, - that many times smaller; both ease there
     const signed = (n: number): string => n === 1 ? 'normal' : `${n > 0 ? '+' : '−'}${Math.abs(n)}×`, factor = (n: number): number => n > 0 ? n : -1 / n, title = row('Size');
     for (const n of [1, 2, 10, 50, 100, 500, 1000, 5000, -2, -10, -50, -100, -500, -1000]) lit(button(title, signed(n), () => { controller.sizeTo = factor(n); sync(); }), () => controller.sizeTo === factor(n));
-    lit(button(title, 'legs', () => { legs.shown = !legs.shown; sync(); }), () => legs.shown);
+    lit(button(title, 'body', () => { legs.shown = !legs.shown; sync(); }), () => legs.shown);
+    lit(button(title, 'see yourself (T)', () => { legs.outside = !legs.outside; sync(); }), () => legs.outside);
+    lit(button(title, 'zombies', () => { crowd.shown = !crowd.shown; sync(); }), () => crowd.shown);
+    lit(button(title, 'zombies at normal size too', () => { crowd.always = !crowd.always; sync(); }), () => crowd.always); el('div', 'zombies come for you when you are big: step on them, or fly into them to knock them over. T shows you from outside').className = 'm';
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
     if (journey && JOURNEY) {
@@ -112,11 +118,12 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     lit(button(show, 'remove fog', () => { rig.noFog = !rig.noFog; rig.reapply(); sync(); }), () => rig.noFog);
     const tall = (m: number): string => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : m >= 1 ? `${m.toFixed(1)} m` : m >= 0.01 ? `${(m * 100).toFixed(1)} cm` : `${(m * 1000).toFixed(1)} mm`;
     el('h3', 'Position'); const at = el('div'); at.className = 'm';
-    clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}\neyes ${tall(controller.eyeY - p.y)} up`; guide.watch(0.25); }, 250);
+    clearInterval(timer); timer = window.setInterval(() => { if (!document.body.classList.contains('dev')) return; const p = controller.pos; at.textContent = `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}\nheight ${p.y.toFixed(1)}  turn ${controller.yaw.toFixed(2)}\neyes ${tall(controller.eyeY - p.y)} up${crowd.stepped ? `\nzombies squashed: ${crowd.stepped}` : ''}${crowd.knocked ? `\nknocked over: ${crowd.knocked}` : ''}`; guide.watch(0.25); }, 250);
     sync(); ask.focus(); journey?.assist(true); guide.hello();
   };
 
   box.addEventListener('keydown', (e) => { if (!(e.ctrlKey && e.shiftKey)) e.stopPropagation(); });      // typing the passcode must not move the player
+  addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && sessionStorage.getItem(OPENED) === '1') { legs.outside = !legs.outside; sync(); } });
   addEventListener('keydown', (e) => {
     if (!(e.ctrlKey && e.shiftKey && e.code === 'KeyD') || e.repeat) return;
     e.preventDefault(); e.stopPropagation();
