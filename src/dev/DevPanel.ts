@@ -9,6 +9,7 @@ import type { HUD } from '../ui/HUD';
 import { HighView } from './HighView';
 import { Body } from './Body';
 import { Crowd } from './Crowd';
+import { WINGS, WING_COLOURS, WING_SIZES, type WingColour, type WingKind } from './Wings';
 import { Assistant, type Reply } from './Assistant';
 import { buildSkyDeck } from './SkyDeck';
 import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
@@ -93,6 +94,12 @@ export function installDevPanel(passcode: string, ctx: DevContext): void {
     lit(button(title, 'see yourself (T)', () => { legs.outside = !legs.outside; sync(); }), () => legs.outside);
     lit(button(title, 'zombies', () => { crowd.shown = !crowd.shown; sync(); }), () => crowd.shown);
     lit(button(title, 'zombies at normal size too', () => { crowd.always = !crowd.always; sync(); }), () => crowd.always); el('div', 'zombies come for you when you are big: step on them, or fly into them to knock them over. T shows you from outside').className = 'm';
+    // wings: kind, colour, size
+    const own = legs.wings, wing = row('Wings'); lit(button(wing, 'none', () => { own.set({ kind: 'none' }); sync(); }), () => own.choice.kind === 'none');
+    for (const [id, w] of Object.entries(WINGS) as [WingKind, { name: string }][]) lit(button(wing, w.name, () => { own.set({ kind: id }); sync(); }), () => own.choice.kind === id);
+    const hue = row('Wing colour'); for (const id of ['own', ...Object.keys(WING_COLOURS)] as WingColour[]) lit(button(hue, id === 'own' ? 'their own' : id, () => { own.set({ colour: id }); sync(); }), () => own.choice.colour === id);
+    const big = row('Wing size'); for (const [n, v] of WING_SIZES) lit(button(big, n, () => { own.set({ size: v }); sync(); }), () => own.choice.size === v);
+    lit(button(big, 'falling feathers', () => { own.set({ shed: !own.choice.shed }); sync(); }), () => own.choice.shed); el('div', 'press T to see your wings; turn on fly and hold Space to beat them').className = 'm';
     const places = row('Go to');
     for (const l of world.landmarks) button(places, l.en.replace(/ \(.*| &.*| Gate.*/g, ''), () => controller.place(l.x, l.z, l.yaw));
     if (journey && JOURNEY) {

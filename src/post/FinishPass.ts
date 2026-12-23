@@ -44,6 +44,8 @@ export class FinishPass extends Pass {
   soft = 0;
   readonly sun = { uv: new THREE.Vector2(0.5, 0.7), tint: new THREE.Color(1, 0.8, 0.52), visible: 1, strength: 0.24 };
   time = 0;
+  /** 0 .. 1: looking into a bright daytime sky; its glow then lies over the whole picture like fog, so the bloom is held back */
+  veil = 0;
   private quad = new FullScreenQuad();
   private shafts = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private levels = KERNELS.map(() => [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })));
@@ -135,7 +137,7 @@ export class FinishPass extends Pass {
         u.tSrc.value = h.texture; u.uStep.value.set(0, 1 / h.height); this.draw(r, m, v);
         src = v; c[`tB${i}`].value = v.texture;
       });
-      c.uBloom.value = soft ? 0 : 0.324;
+      c.uBloom.value = soft ? 0 : 0.324 * (1 - 0.72 * this.veil);
     } else { c.uBloom.value = 0; c.tGlow.value = c.tB0.value = c.tB1.value = c.tB2.value = c.tB3.value = this.black; }
     c.tDiffuse.value = read.texture; c.tShafts.value = shafts; c.uCap.value = cap; c.uGrade.value = this.grade ? 1 : 0; c.toneMappingExposure.value = r.toneMappingExposure;
     this.draw(r, this.combine, this.ldr);

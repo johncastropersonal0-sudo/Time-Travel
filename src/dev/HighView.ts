@@ -13,7 +13,7 @@ export class HighView {
   private readonly ground = new THREE.Mesh(new THREE.PlaneGeometry(400000, 400000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7b8456 }));
   private readonly fog: THREE.FogExp2 | null;
   private readonly roam: number;
-  private density = 0; private raised = false; private base = NEAR_BASE;
+  private density = 0; private wrote = -1; private raised = false; private base = NEAR_BASE;
 
   constructor(scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private controller: Controller, private world: World) {
     this.fog = scene.fog instanceof THREE.FogExp2 ? scene.fog : null; this.roam = controller.roam;
@@ -27,10 +27,11 @@ export class HighView {
     // tiny: the near plane comes closer than the ground under the eye; a giant's moves out, which keeps the far land from flickering
     const k = this.controller.scene ? 1 : this.controller.size, near = k < 1 ? Math.max(0.0002, Math.min(NEAR_BASE, k * 0.25)) : NEAR_BASE * Math.sqrt(k);
     if (near !== this.base) { this.base = near; c.near = near; c.updateProjectionMatrix(); }
-    if (fog && !this.raised) this.density = fog.density;                                      // the fog the weather asks for, while we are low
+    if (fog && (!this.raised || fog.density !== this.wrote)) this.density = fog.density;      // the fog the weather asks for: while we are low, and whenever it changes up here
     if (h > 0) {
       this.raised = true; this.ground.visible = true; this.ground.position.x = c.position.x; this.ground.position.z = c.position.z;
-      if (fog) fog.density = this.density / (1 + h / (giant ? 30 : 150));
+      // the whole part of the density is the amount of height fog in 2126 (HeightFog.ts): only the fraction is the fog itself. Dividing the whole number gave a random, often solid fog
+      if (fog) { const whole = Math.floor(this.density); fog.density = this.wrote = whole + (this.density - whole) / (1 + h / (giant ? 30 : 150)); }
       // flying: the view reaches far over everything; standing on a deck or in the city: far enough for the world below and the skyline, with the near plane close
       const clear = Math.max(0, y - this.world.walkAt(c.position.x, c.position.z)), up = this.controller.grounded ? Math.min(h * 3, 9000) : h * 14;
       c.far = FAR_BASE + up; c.near = this.base + Math.max(0, clear - 60) * 0.004; c.updateProjectionMatrix();

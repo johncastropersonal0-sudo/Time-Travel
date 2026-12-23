@@ -6,6 +6,9 @@ import type { EraProp } from '../world/EraProps';
 import type { Colliders } from '../core/Colliders';
 import { ERA_ORDER, GATE_BUILD, getOpenPack, markKnownGood, openDataPack, packAt, type PackState } from '../packs/registry';
 
+/** the share of the fog written in the era packs and the weathers that is drawn: the owner found the full amount far too thick */
+const CLEAR_AIR = 0.5;
+
 /** Anything that can compact its instances to the gates present in the given era bits. */
 export interface EraGatePresence {
   applyEras?(bits: number): void;
@@ -65,7 +68,7 @@ export class LightingRig {
     this.hemi.intensity = L(A.hemiIntensity, B.hemiIntensity, t) * W.hemiMul * (1 - this.inside * (0.55 - 0.25 * this.ruin)) + (this.noSun ? sunI * 0.5 : 0);   // the light the sun gave comes from the whole sky instead, so nothing goes dark
     const fog = this.scene.fog as THREE.FogExp2;
     this.col(fog.color, A.fogColor, B.fogColor, t); fog.color.lerp(W.fogTint, W.fogTintK);
-    fog.density = this.noFog ? 0 : packFogDensity(L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside) * (1 - 0.7 * this.clear), L(A.heightFog, B.heightFog, t));
+    fog.density = this.noFog ? 0 : packFogDensity(CLEAR_AIR * L(A.fogDensity * (1 + A.mist), B.fogDensity * (1 + B.mist), t) * W.fogMul * (1 - 0.6 * this.inside) * (1 - 0.7 * this.clear), L(A.heightFog, B.heightFog, t));
     this.renderer.toneMappingExposure = L(A.exposure, B.exposure, t) * W.exposureMul * (1 + 0.3 * this.inside);
     this.scene.environmentIntensity = L(A.envIntensity, B.envIntensity, t) * W.envMul * (1 - this.inside * (0.78 - 0.45 * this.ruin));
     this.skyU.turbidity.value = L(A.skyTurbidity, B.skyTurbidity, t) + W.turbAdd;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Controller } from '../player/Controller';
 import type { World } from '../world/World';
+import { Wings } from './Wings';
 
 /**
  * The developer's own body (dev panel only): look down and it is there, in an indigo work jacket and trousers, a red sash, white tabi and straw sandals. It walks with the player, steps on the
@@ -19,10 +20,11 @@ export class Body {
   private active = false;
   /** seen from behind instead of through the eyes */
   outside = false; private view = 0;
+  readonly wings: Wings;
   private torso = new THREE.Group(); private head = new THREE.Group(); private arms: Arm[] = [];
   private shades: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>[] = [];
   private legs: Leg[] = []; private waist = new THREE.Group();
-  private phase = 0; private stride = 0; private air = 0; private low = 0; private last = 0; private px = NaN; private pz = 0;
+  private phase = 0; private stride = 0; private air = 0; private low = 0; private last = 0; private px = NaN; private pz = 0; private py = 0; private prone = 0; private tilt = 0; private bank = 0; private turned = 0; private at = new THREE.Vector3();
 
   constructor(scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private c: Controller, private world: World) {
     const mat = (color: number, roughness = 0.9): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness, emissive: color, emissiveIntensity: 0.22 });
@@ -66,29 +68,38 @@ export class Body {
       for (const e of [-1, 1]) { const s = add(foot, new THREE.CylinderGeometry(0.0075, 0.0075, 0.105, 8), strap, e * 0.024, -0.02, -0.098); s.rotation.set(1.18, 0, e * 0.5); }
       knee.position.y = -THIGH; hip.add(knee); this.group.add(hip, foot); this.legs.push({ side, hip, knee, foot, ground: 0 });
     }
+    this.wings = new Wings(scene); t.add(this.wings.group);
     this.group.visible = false; this.group.name = 'dev-body'; scene.add(this.group); c.moved = () => this.pose();
   }
 
   /** every frame, `on`: a developer session is open */
   update(on: boolean): void {
-    this.active = on && !this.c.scene && !this.c.hold; this.group.visible = this.active && this.shown; }
+    this.active = on && !this.c.scene && !this.c.hold; this.group.visible = this.active && this.shown; if (!this.group.visible) this.wings.hide(); }
 
   /** called by the controller as soon as it has moved the camera, so the body never trails behind it */
   private pose(): void {
     if (!this.active) { this.px = NaN; return; }
     const { c, world } = this, now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000), k = c.size, p = c.pos; this.last = now;
-    const dx = Number.isNaN(this.px) ? 0 : (p.x - this.px) / k, dz = Number.isNaN(this.px) ? 0 : (p.z - this.pz) / k, gone = Math.hypot(dx, dz), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); this.px = p.x; this.pz = p.z;
+    const dx = Number.isNaN(this.px) ? 0 : (p.x - this.px) / k, dz = Number.isNaN(this.px) ? 0 : (p.z - this.pz) / k, dy = Number.isNaN(this.px) ? 0 : (p.y - this.py) / k, gone = Math.hypot(dx, dz), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); this.px = p.x; this.py = p.y; this.pz = p.z;
     const flying = c.fly || !c.grounded, ease = 1 - Math.exp(-9 * dt);
     if (gone > 0 && gone < 1.5 && !flying) this.phase += (gone / (4 * STEP)) * Math.PI * 2 * (-dx * sn - dz * cs < -0.3 * gone ? -1 : 1);      // two steps a turn; backwards when walking backwards
     this.stride += ((!flying && gone > 1e-4 ? 1 : 0) - this.stride) * ease; this.air += ((flying ? 1 : 0) - this.air) * ease; this.low += ((c.crouch && !c.fly ? 1 : 0) - this.low) * ease;
-    this.group.position.set(p.x, c.eyeY - (1.7 - 0.8 * this.low) * k, p.z); this.group.rotation.y = c.yaw; this.group.scale.setScalar(k);     // hung from the eyes: they ease up a step, and the body with them
+    this.group.rotation.set(0, c.yaw, 0, 'YXZ'); this.group.position.set(p.x, c.eyeY - (1.7 - 0.8 * this.low) * k, p.z); this.group.scale.setScalar(k);     // hung from the eyes: they ease up a step, and the body with them
     const drop = (p.y - this.group.position.y) / k, hipY = HIP - 0.5 * this.low - 0.07 * this.stride + 0.018 * this.stride * Math.cos(this.phase * 2), out = (this.view += ((this.outside ? 1 : 0) - this.view) * (1 - Math.exp(-6 * dt))), hipZ = (BACK + 0.1 * this.low) * (1 - out) + (0.02 + 0.16 * this.low) * out;
     this.waist.position.set(0, hipY + 0.03, hipZ); this.waist.rotation.set(-0.25 * this.low, 0.07 * this.stride * Math.sin(this.phase), 0);
     this.head.visible = out > 0.5; this.torso.position.set(0, hipY, hipZ); this.torso.rotation.set(-(0.05 * this.stride + 0.5 * this.low) * out + 0.08 * this.low * (1 - out), -0.09 * this.stride * Math.sin(this.phase), 0);
-    for (const m of this.arms) { const w = Math.cos(this.phase + (m.side > 0 ? Math.PI : 0)) * 0.55 * this.stride * (1 - this.air); m.top.rotation.set(w + 0.06 + 0.35 * this.low + 0.25 * this.air, 0, m.side * (0.1 + 0.75 * this.air)); m.low.rotation.set(0.22 + 0.3 * this.stride + Math.max(0, w) * 0.5 + 0.5 * this.low, 0, 0); }
+    // flying forwards one lies in the air: flat along the way, the head up; tipped up for a climb, down for a dive, over to the side in a turn. Hovering stands nearly upright
+    const pace = Math.min(1, k ** -0.25);
+    if (dt > 0) {
+      const v = gone / dt / pace, u = dy / dt / pace, ahead = -(dx * sn + dz * cs) / dt / pace, to = c.fly ? Math.min(1, Math.max(0, (v - 0.35) / 1.6)) * (ahead < -0.2 * v ? 0.25 : 1) : 0, spin = Math.atan2(Math.sin(c.yaw - this.turned), Math.cos(c.yaw - this.turned)) / dt, side = (dx * cs - dz * sn) / dt / pace; this.turned = c.yaw; const slow = 1 - Math.exp(-3.2 * dt);
+      this.prone += (to - this.prone) * slow; this.tilt += ((c.fly ? 0.1 + this.prone * (1.36 - 0.75 * Math.atan2(u, Math.max(0.8, v))) : 0) - this.tilt) * (1 - Math.exp(-4.5 * dt)); this.bank += (this.prone * Math.max(-0.95, Math.min(0.95, spin * 0.42 - side * 0.16)) - this.bank) * slow;
+    }
+    if (dt > 0) { this.wings.fallYaw = c.yaw; this.wings.update(dt, c.fly, flying, dy / dt / pace, gone / dt / pace, k, out < 0.5, this.at.set(p.x, this.group.position.y + (hipY + 0.45) * k, p.z), this.group.visible, this.prone); }
+    this.head.rotation.x = this.tilt * 0.72;
+    for (const m of this.arms) { const w = Math.cos(this.phase + (m.side > 0 ? Math.PI : 0)) * 0.55 * this.stride * (1 - this.air); m.top.rotation.set(w + 0.06 + 0.35 * this.low + 0.25 * this.air * (1 - 1.9 * this.prone), 0, m.side * (0.1 + 0.75 * this.air * (1 - 0.8 * this.prone))); m.low.rotation.set(0.22 + 0.3 * this.stride + Math.max(0, w) * 0.5 + 0.5 * this.low, 0, 0); }
     for (const l of this.legs) {
       const a = this.phase + (l.side > 0 ? Math.PI : 0), x = l.side * SIDE, swing = Math.max(0, Math.sin(a));
-      let z = (-0.05 + 0.05 * this.stride) * (1 - out) + 0.03 * out + STEP * this.stride * Math.cos(a) * (1 - this.air) + (0.16 + l.side * 0.07) * this.air - 0.1 * this.low * l.side * (1 - this.stride), lift = 0.11 * swing * this.stride + (0.06 + 0.05 * l.side) * this.air;
+      let z = (-0.05 + 0.05 * this.stride) * (1 - out) + 0.03 * out + STEP * this.stride * Math.cos(a) * (1 - this.air) + (0.16 + l.side * 0.07) * this.air * (1 - this.prone) - 0.1 * this.low * l.side * (1 - this.stride), lift = 0.11 * swing * this.stride + (0.06 + 0.05 * l.side) * this.air * (1 - this.prone) + 0.02 * this.prone * Math.sin(this.last * 0.004 + l.side);
       // the ground under this very foot (a step, a slope), at most a step up or down from where the body stands
       let g = 0; if (!flying) { const wx = p.x + (x * cs + z * sn) * k, wz = p.z + (-x * sn + z * cs) * k; g = Math.max(-0.28, Math.min(0.28, (world.walkAt(wx, wz, p.y) - p.y) / k)); }
       l.ground += (g - l.ground) * (1 - Math.exp(-16 * dt)); lift += l.ground;
@@ -97,10 +108,12 @@ export class Body {
       // two bones: the hip aims at the ankle and leans forward by the angle of the triangle, the knee bends back
       const aim = Math.atan2(-rz, -ry), A = Math.acos(Math.max(-1, Math.min(1, (THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d)))), B = Math.acos(Math.max(-1, Math.min(1, (THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN))));
       l.hip.position.set(x, hipY, hipZ); l.hip.rotation.x = aim + A; l.knee.rotation.x = -(Math.PI - B);
-      l.foot.position.set(x, y, z); l.foot.rotation.set((0.35 * this.stride * (Math.sin(a) > 0 ? -swing * Math.cos(a * 0.5) : 0)) - 0.45 * this.air, -l.side * 0.09, 0);
+      l.foot.position.set(x, y, z); l.foot.rotation.set((0.35 * this.stride * (Math.sin(a) > 0 ? -swing * Math.cos(a * 0.5) : 0)) - (0.45 + 0.65 * this.prone) * this.air, -l.side * 0.09, 0);
     }
+    // hung from the eyes, which stay where they are
+    if (this.tilt > 0.002 || Math.abs(this.bank) > 0.002) { const high = c.eyeY - this.group.position.y; this.group.rotation.set(-this.tilt, c.yaw, this.bank, 'YXZ'); this.at.set(0, -high, 0).applyEuler(this.group.rotation); this.group.position.set(p.x + this.at.x, c.eyeY + this.at.y + this.wings.bob * k * out, p.z + this.at.z); }
     if (out > 0.002) {       // the outside view: behind the head and a little to the right, turning with the mouse; never under the ground
-      const cam = this.camera, cp = Math.cos(c.pitch), d = 4.1 * k * out, side = 0.55 * k * out, y = c.eyeY - 0.25 * k * out;
+      const cam = this.camera, cp = Math.cos(c.pitch), d = (4.1 + 0.9 * this.wings.reach + 1.3 * this.prone) * k * out, side = 0.55 * k * out, y = c.eyeY + (-0.25 + 1.65 * this.prone) * k * out;
       cam.position.set(p.x + sn * cp * d + cs * side, y - Math.sin(c.pitch) * d, p.z + cs * cp * d - sn * side);
       cam.position.y = Math.max(cam.position.y, world.terrainAt(cam.position.x, cam.position.z) + 0.35 * k * out);
     }
