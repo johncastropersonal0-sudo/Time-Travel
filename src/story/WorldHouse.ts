@@ -93,7 +93,7 @@ export class WorldHouse {
 
   /** the supplied tree house stands on the ground at the middle of the room, its main floor at the height of the room's floor; the walls inside the room's volume are cut away so the room is its inner chamber */
   private async treeHouse(): Promise<void> {
-    const { loadTreeHouse, carveRoom, removeDeck, walkableParts, cabinShell, clipOutside, findWindows } = await import('../world/TreeHouse');
+    const { loadTreeHouse, carveRoom, removeDeck, walkableParts, cabinShell, clipOutside, findWindows, railRuns } = await import('../world/TreeHouse');
     const model = await loadTreeHouse(), { x, y, z } = this.at, w = this.world, k = this.kitchenAt;
     model.position.set(x, k.y - 5.81, z); model.updateMatrixWorld(true);
     carveRoom(model, new THREE.Box3(new THREE.Vector3(x - 5.8, y + 0.12, z - 3.1), new THREE.Vector3(x + 5.8, y + 5.0, z + 3.1)), false, ['Fence']);   // the model's top storey (a tent too low for the room) goes; cabinShell replaces it
@@ -107,6 +107,7 @@ export class WorldHouse {
     removeDeck(model, y - 0.15, y + 0.15);                                                         // the model's balcony floor: HomeFloors builds its own, with a stairwell
     this.windows = findWindows(model, x, z, k.y + 0.3, k.y + LEVEL3 - 0.4);
     this.group.add(model); model.traverse((o) => o.layers.disable(1));
+    const rail = railRuns(model, x, y, z); if (rail) this.group.add(rail);                          // the red railing along the long sides, where the invisible wall of HomeFloors stands
     this.floors = new HomeFloors(w, x, z, k.y, this.tier); this.group.add(this.floors.group);
     const parts = walkableParts(model);
     // the stairwell of the spiral stair: its top treads rise through the platform, so the platform has no floor there (else nobody could walk down: the highest floor within a step always won)

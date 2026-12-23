@@ -245,3 +245,32 @@ export function findWindows(model: THREE.Object3D, hx: number, hz: number, y0: n
   }
   return out;
 }
+
+/** the red railing along the two long sides of the balcony (deck height `y`, house middle x, z). The model has it only round the two ends: one bay of it (a post with its knob and the lattice panel beside it, on the
+ *  east end) is copied, stretched a little to fit, six times per side between the model's own corner posts. The model itself is not changed; one mesh, the model's own material */
+export function railRuns(model: THREE.Object3D, x: number, y: number, z: number): THREE.Mesh | null {
+  const BAY = 1.215, MID = 5.265, END = 3.98, SIDE = 2.595, N = 6, step = (2 * END) / N;
+  type P = [number, number, number, number, number, number, number, number];                                   // along the rail, height, outward, the normal in the same axes, u, v
+  const post: P[] = [], span: P[] = []; let mat: THREE.Material | null = null; const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
+  model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return; const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.Material[], g = m.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index;
+    nm.getNormalMatrix(m.matrixWorld);
+    for (const q of g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }]) {
+      const mt = mats[q.materialIndex ?? 0]!; if (mt.name !== 'Fence') continue;
+      for (let i = q.start; i < q.start + q.count; i += 3) {
+        const t: P[] = []; for (let k = 0; k < 3; k++) { const j = idx ? idx.getX(i + k) : i + k; v.fromBufferAttribute(pos, j).applyMatrix4(m.matrixWorld); n.fromBufferAttribute(nor, j).applyMatrix3(nm).normalize(); t.push([v.z - z, v.y - y, v.x - x - MID, n.z, n.y, n.x, uv.getX(j), uv.getY(j)]); }
+        if (!t.every((c) => Math.abs(c[2]) < 0.1 && c[1] > -0.2 && c[1] < 1 && c[0] > -0.09 && c[0] < BAY + 0.09)) continue;
+        if (t.every((c) => c[0] < 0.09)) post.push(...t); else if (!t.every((c) => c[0] > BAY - 0.09)) span.push(...t);
+        mat = mt;
+      }
+    }
+  });
+  if (!mat || !post.length || !span.length) return null;
+  const A: number[] = [], B: number[] = [], C: number[] = [];
+  for (const s of [1, -1]) for (let i = 0; i < N; i++) {                                                          // south: along -x, outward +z; north: along +x, outward -z (both plain turns, so the faces keep their front)
+    const put = (list: P[], k: number): void => { for (const c of list) { const a = -END + i * step + c[0] * k; A.push(x - s * a, y + c[1], z + s * (SIDE + c[2])); n.set(-s * c[3] / k, c[4], s * c[5]).normalize(); B.push(n.x, n.y, n.z); C.push(c[6], c[7]); } };
+    if (i > 0) put(post, 1); put(span, step / BAY);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(C, 2));
+  const mesh = new THREE.Mesh(g, mat as THREE.Material); mesh.name = 'balcony-rail'; mesh.castShadow = mesh.receiveShadow = true; mesh.layers.disable(1); return mesh;
+}
