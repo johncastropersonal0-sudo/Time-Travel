@@ -807,3 +807,12 @@ Walked round the outside (8 bearings, three levels, from below) and through ever
 - **T** now goes round: through the eyes, from behind, from the front (new button "from the front"), for people and birds.
 - About 173,000 to 190,000 triangles a bird. Medium quality on this Mac: person 62 fps, Phoenix 62, Snowy Owl 61, Phoenix at 10x among zombies 62. Not measured on a weak computer.
 - Screenshots: claude-kit/site-check/dev-birds.jpg, dev-birds-front.jpg, dev-birds-game.jpg.
+
+## 84. The birds in finer detail
+- Developer session only (`Birds.ts`, `Wings.ts`); from the user's "even more detailed", worked out from pictures at a few centimetres.
+- **Feathers:** about twice as many small ones, each picked from four differently frayed drawings, with relief in the barbs and shafts (wings of people too), and ruffled by the wind in flight. The neck feathers follow the swelling of the neck; before, their dark roots showed.
+- **Heads:** beaks of grained horn that open now and then on a tongue and throat; warty bare skin; the rows of tiny feathers on the macaw's face; short plush on the peacock's white stripes and the crane's red crown; fine bristles round the owl's beak.
+- **Legs:** toes closed at the end, scales in relief, layered feathers on the thighs. A soft shadow under a standing bird.
+- **Closed wings:** smooth along the body; the arm, the lining and the feathers of its front edge are only drawn once the wing opens.
+- About 223,000 to 247,000 triangles a bird (before: 173,000 to 190,000). Medium quality on this Mac: Phoenix, Golden Eagle and Snowy Owl 62 fps, Phoenix at 10x among zombies 62; while the Mac was short of memory everything, the person too, fell to a few frames for a while. Not measured on a weak computer.
+- Screenshots: claude-kit/site-check/dev-birds-close.jpg, dev-birds.jpg, dev-birds-front.jpg.
