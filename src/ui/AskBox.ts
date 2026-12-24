@@ -1,0 +1,17 @@
+import type { Text } from '../packs/schema';
+
+/** a small box that asks for one line of text; the line stays in this browser. The mouse is let go while it is open */
+export class AskBox {
+  private root = document.createElement('div'); private input = document.createElement('input'); private h = document.createElement('h2'); private p = document.createElement('p'); private done: ((v: string | null) => void) | null = null; open = false;
+  constructor(private closed: () => void) {
+    const st = document.createElement('style'); st.textContent = '#ask{position:fixed;inset:0;z-index:61;display:none;align-items:center;justify-content:center;background:rgba(5,6,8,.5);font:15px/1.6 ui-serif,Georgia,serif;color:#f7ead0}#ask.open{display:flex}#ask form{width:min(440px,90vw);background:rgba(24,18,13,.96);border:1px solid rgba(240,200,140,.35);border-radius:12px;padding:18px 22px}#ask h2{margin:0 0 4px;font-size:19px}#ask p{margin:0 0 10px;opacity:.8;font-size:13.5px}#ask input{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:7px;border:1px solid rgba(240,200,140,.45);background:#120d09;color:inherit}#ask .b{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}#ask button{font:inherit;padding:6px 16px;border-radius:8px;border:1px solid rgba(240,200,140,.45);background:rgba(240,200,140,.12);color:inherit;cursor:pointer}#ask :focus-visible{outline:2px solid #ffd696;outline-offset:1px}.hi-contrast #ask form{background:#000;border-color:#fff;color:#fff}.large-text #ask{font-size:19px}'; document.head.append(st);
+    const f = document.createElement('form'), b = document.createElement('div'), ok = document.createElement('button'), no = document.createElement('button'); b.className = 'b'; ok.type = 'submit'; ok.textContent = 'Write · 書く'; no.type = 'button'; no.textContent = 'Cancel · やめる'; b.append(no, ok); f.append(this.h, this.p, this.input, b); this.root.append(f); this.root.id = 'ask';
+    this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true'); this.h.id = 'ask-h'; this.root.setAttribute('aria-labelledby', 'ask-h'); this.input.setAttribute('aria-labelledby', 'ask-h'); this.input.autocomplete = 'off'; document.body.append(this.root);
+    f.addEventListener('submit', (e) => { e.preventDefault(); this.close(this.input.value); }); no.addEventListener('click', () => this.close(null));
+    this.root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') this.close(null); else if (e.key === 'Tab') { const all = [this.input, no, ok], i = all.indexOf(document.activeElement as HTMLInputElement); e.preventDefault(); all[(i + (e.shiftKey ? 2 : 1)) % 3].focus(); } }); for (const ev of ['keyup', 'mousedown', 'click'] as const) this.root.addEventListener(ev, (e) => e.stopPropagation());
+  }
+  ask(title: Text, hint: Text, value: string, max: number, done: (v: string | null) => void): void {
+    this.open = true; this.done = done; this.h.textContent = `${title.en} · ${title.ja}`; this.p.textContent = `${hint.en} · ${hint.ja}`; this.input.maxLength = max; this.input.value = value; this.root.classList.add('open'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => this.input.focus(), 30);
+  }
+  private close(v: string | null): void { if (!this.open) return; this.root.classList.remove('open'); this.input.blur(); const d = this.done; this.done = null; d?.(v === null ? null : [...v].filter((c) => c >= ' ' && !'<>{}'.includes(c)).join('').trim()); this.closed(); this.open = false; }
+}

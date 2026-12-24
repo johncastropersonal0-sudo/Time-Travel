@@ -17,7 +17,7 @@ export interface SettingsState {
   /** slow sway of the view while standing and walking */ cameraSway: boolean;
   /** no flashes, no pulsing, no quick flicker */ flashLimit: boolean;
   /** the head moves with the footfalls */ headBob: boolean; /** no puzzles, slow sky */ calm: boolean; tips: boolean; haptics: boolean;
-  /** each era brings its own weather */ eraWeather: boolean; lensFlare: boolean; filmGrain: boolean;
+  /** each era brings its own weather */ eraWeather: boolean; /** cherry blossom and red leaves by today's date, or always */ season: 'auto' | 'off' | 'sakura' | 'autumn'; lensFlare: boolean; filmGrain: boolean;
 }
 export type SettingKey = keyof SettingsState;
 export interface SettingsHooks {
@@ -39,6 +39,7 @@ const SECTIONS: Section[] = [
     { key: 'batterySaver', label: ['Battery saver', '省電力'], hint: ['Low graphics, a smaller picture and fewer frames.', '低画質・低解像度・少ないフレーム数。'], options: [['off', 'Off', 'オフ'], ['60', '60 fps', '60 fps'], ['30', '30 fps', '30 fps']] },
     { key: 'fpsCap', label: ['Frame limit', 'フレーム上限'], options: [['off', 'None (display speed)', 'なし'], ['60', '60 fps', '60 fps'], ['30', '30 fps', '30 fps']] },
     { key: 'eraWeather', label: ['Weather follows the era', '時代ごとの天気'], hint: ['Thin mist in Edo, showers in Meiji, clear today, drifting spores in 2126.', '江戸は薄い霧、明治はにわか雨、現代は晴れ、2126年は漂う胞子。'], check: true },
+    { key: 'season', label: ['Season', '季節'], hint: ['By date: cherry blossom from 20 March to 15 April, red leaves from 10 November to 12 December.', '日付に合わせて：3月20日〜4月15日は桜、11月10日〜12月12日は紅葉。'], options: [['auto', 'By today\'s date', '日付に合わせる'], ['sakura', 'Cherry blossom', '桜'], ['autumn', 'Red leaves', '紅葉'], ['off', 'None', 'なし']] },
     { key: 'lensFlare', label: ['Lens flare', 'レンズフレア'], check: true },
     { key: 'filmGrain', label: ['Film grain', 'フィルムの粒子'], check: true },
     { key: 'reflection', label: ['Water reflections (F)', '水面の反射'], options: [['planar', 'Real-time mirror', '鏡面'], ['ssr', 'Screen-space (needs AO)', '画面空間'], ['env', 'Environment map (cheaper)', '環境マップ']] },
@@ -102,7 +103,7 @@ const CSS = `
 
 const DEFAULTS: SettingsState = {
   quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, music: 0.5, muted: false, reducedMotion: false, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false,
-  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, headBob: true, calm: false, tips: true, haptics: true, eraWeather: true, lensFlare: true, filmGrain: false,
+  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, headBob: true, calm: false, tips: true, haptics: true, season: 'auto', eraWeather: true, lensFlare: true, filmGrain: false,
 };
 
 export class SettingsPanel {

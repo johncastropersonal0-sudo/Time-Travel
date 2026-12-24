@@ -23,7 +23,7 @@ Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens 
 - Step 3a sky, time of day, weather, wetness: DONE
 - Step 3b wind, particles, surface detail: DONE
 - Step 4 movement and feel: DONE
-- Step 5 charm and collectables: PENDING
+- Step 5 charm and collectables: DONE
 - Step 6 world mode, house, photo mode: PENDING
 - Step 7 story and ending polish: PENDING
 - Step 8 accessibility: PENDING
@@ -41,7 +41,87 @@ Commit 4d39357, Apple A18 Pro (Metal), 1920 x 1080, modern era, golden hour, dyn
 `tsc` clean and `test:packs` 659 checks at the baseline. `verify:world` failed at the baseline in 2 places (it still expected the one-storey house that has since become the tree house); the check was corrected, not the game.
 
 ## New Story Text
-(every new bilingual story, fortune, poem, letter and guardian line of this upgrade)
+All of it is in `src/data/charmText.ts` (step 5), `src/data/yardText.ts` (step 6) and `src/data/plusText.ts` (step 7). Nothing in the packs was changed.
+
+**Step 5: fortunes (omikuji)**
+- *Great blessing 大吉* The path you doubt is the one that climbs. Keep walking; the view is already waiting. · 迷う道こそ登る道。歩みを止めなければ、景色はもう待っています。
+- *Great blessing 大吉* Something you gave away long ago is on its way back, a little larger than before. · 昔手放したものが、少し大きくなって戻ってきます。
+- *Middle blessing 中吉* Ask the question you have been carrying. The answer is shorter than your worry. · 抱えてきた問いを口にしましょう。答えは心配より短いものです。
+- *Middle blessing 中吉* A small repair today saves a large one next year. Start with the hinge that squeaks. · 今日の小さな手入れが、来年の大仕事を減らします。きしむ蝶番から始めましょう。
+- *Small blessing 小吉* Travel light. Two pockets are enough for what matters. · 荷は軽く。大切なものは、ふところ二つに収まります。
+- *Small blessing 小吉* A fox has noticed you. Be kind to the next stranger, just in case. · 狐があなたに気づきました。念のため、次に会う人に親切に。
+- *Blessing 吉* Rain first, then colour. Do not leave before the second part. · まず雨、それから彩り。後半を見ずに帰らないように。
+- *Blessing 吉* Someone keeps a lamp lit for you. Let them know you have seen it. · 誰かがあなたのために灯をともしています。気づいたと伝えましょう。
+- *Blessing to come 末吉* Not yet, but closer than it looks from here. Sit down for one breath, then go on. · まだです。でも、ここから見えるより近い。一息ついて、また進みましょう。
+- *Blessing to come 末吉* What you lost is not lost; it is resting. Look where you last laughed. · 失くしたのではなく、休んでいるだけ。最後に笑った場所を探して。
+- *Misfortune, gently 凶* A slow day. Tie this slip to the rack and leave the slowness here. · ゆっくりな一日。このくじを結んで、重さはここに置いていきましょう。
+- *Misfortune, gently 凶* Check the knot, the lock and the last sentence. Then sleep well. · 結び目と、鍵と、最後の一文をもう一度。それからよく眠ること。
+
+**Step 5: the poem on six gates**
+- gate 108: One gate is a promise somebody kept. · 一つの鳥居は　誰かの守った約束
+- gate 262: Two gates are a door the wind may use. · 二つ並べば　風の通う戸
+- gate 410: A hundred, and the light learns to walk in steps. · 百を数えて　光も段を踏む
+- gate 575: Moss reads the names when nobody is reading. · 読む人なき名を　苔が読んでいる
+- gate 733: The mountain counts in foxes, never in years. · 山が数えるは　年ではなく狐
+- gate 888: Go through. What you were looking for looks back. · くぐれば　探しものがふり返る
+
+**Step 5: the low gates and the thousandth gate**
+- You bowed low to come this far. Small gates remember that best. · ここまで身を低くして来ましたね。小さな鳥居は、それをいちばんよく覚えています。
+- The thousandth gate · 千本目の鳥居
+- A thousand times somebody hoped, and built something to walk through. For a moment every one of them is standing here with you. · 千の願いが、千の門になりました。いま、そのひとりひとりが、あなたと並んで立っています。
+
+**Step 5: the visit checklist**
+- Bow at a gate · 鳥居で一礼; Wash your hands · 手水で清める; Toss a coin · お賽銭; Ring the bell · 鈴を鳴らす; Light a lantern · 灯籠に火を灯す; Draw a fortune · おみくじを引く; Write a wish · 絵馬に願いを書く; Find the low gates · 低い鳥居を見つける; Find the six lines of the poem · 六つの詩の行を見つける; Find the hidden foxes · 隠れた狐を見つける; Pass the thousandth gate · 千本目の鳥居をくぐる
+
+**Step 6: the guardian's letters**
+- Modern: You left the light on. I did not put it out; I sat beside it. Come by when your feet are tired. The mountain keeps no visiting hours. · 灯がつけっぱなしだったよ。消さずに、そばに座っていた。足が疲れたら、寄っていって。この山に、閉門の時刻はないんだ。
+- Edo: The carpenters went home at dusk and left one gate without a name. I am minding it for you. Bring a brush, or only your hand. · 大工たちは日暮れに帰って、名のない鳥居をひとつ残していった。きみのために預かっているよ。筆を、なければその手だけを持っておいで。
+- Meiji: The wire over the valley hummed all night. I think it was trying to say your name and had only two sounds to do it with. It managed. · 谷を渡る電線が、一晩じゅう鳴っていた。音は二つしかないのに、きみの名を言おうとしていたんだと思う。ちゃんと言えていたよ。
+- 2126: Nobody sweeps the steps any more, so the leaves have learned to do it themselves. Your house is still here. So am I. · もう石段を掃く人はいない。だから葉っぱが、自分で掃くことを覚えた。きみの家は、まだここにあるよ。わたしも。
+
+**Step 6: house and yard**
+- A letter from the guardian · 守り手からの手紙
+- What you found · 見つけたもの
+- An empty shelf, dusted and waiting. What you find on the mountain will stand here. · 埃をはらわれて、待っている空の棚。山で見つけたものが、ここに並びます。
+- e.g. 5 of 12 little foxes, a fortune slip folded small, and a copy of your wish. · 小さな狐が12匹のうち5匹、小さく折ったおみくじ、あなたの願いの写し。
+- Guest book · 芳名帳
+- The first line is a paw print. The second line is empty, and somebody has sharpened the pencil. · 一行目は、足あと。二行目は空いていて、鉛筆が削ってあります。
+- After the paw print: (name), (date). · 足あとの次に、(name)　(date)。
+- The little fox leans into your hand. · 小さな狐が、手に寄りかかってきます。
+- It closes its eyes. You have been chosen. · 目を閉じました。どうやら選ばれたようです。
+- It smells of leaves and warm stone. · 葉っぱと、日なたの石のにおい。
+- Four koi, one cloud. The cloud is the slow one. · 鯉が四匹、雲がひとつ。ゆっくりなのは雲のほう。
+- You slept until dawn. · 夜明けまで眠りました。
+
+**Step 7: the guardian about the weather**
+- rain: Rain. I do not melt, but I do complain. · 雨だ。溶けはしないけど、文句は言うよ。
+- snow: Snow! Every step you take is a signature. · 雪だ！一歩ごとに、きみの署名が残るね。
+- mist: Mist. The gates come one at a time now, the way they were built. · 霧だね。鳥居がひとつずつ現れる。建てられたときと同じように。
+- night: Dark enough to see me properly, at last. · やっと、わたしがちゃんと見える暗さになった。
+- clear: A clear sky. I am nearly invisible and entirely happy. · 晴れたね。わたしはほとんど見えないけど、すごくいい気分。
+
+**Step 7: New Game+, the echoes**
+- The same mountain, a second time. Four golden flames are hidden on it, one in each era. · 同じ山を、もう一度。四つの時代にひとつずつ、金色の炎が隠れている。
+- An echo · こだま
+- Modern: You came back. The mountain noticed. It moved one stone, so that you would have something new to find. · 帰ってきたね。山は気づいたよ。新しく見つけるものがあるように、石をひとつ動かしておいたんだ。
+- Edo: The first carpenter measured with his arm and a length of rope. The gates are all one arm apart, and it is always his. · 最初の大工は、自分の腕と一本の縄で測った。鳥居の間は、どれも腕ひとつ分。いつまでも、その人の腕だ。
+- Meiji: Every night the wire carries the same two words over the valley. Still here. Still here. · 電線は毎晩、同じ言葉を谷の向こうへ運ぶ。まだここに。まだここに。
+- 2126: Nothing here was lost. It was only waiting to be read a second time. · ここでは何も失われていない。もう一度読まれるのを、待っていただけ。
+- all four: Four echoes, one voice. It was yours the first time, too. · 四つのこだま、ひとつの声。初めから、きみの声だった。
+
+**Step 7: around the credits, menus**
+- Fushimi Inari Taisha · Time Travel · 伏見稲荷大社・時の旅
+- The chapters · 章
+- What you did on the way · 道すがら、あなたがしたこと
+- For everyone who ever put up a gate · 鳥居を奉納した、すべての人に
+- The last gate carries your name · 最後の鳥居に、あなたの名を
+- Any key: back · 何かキーを押すと戻ります
+- Credits · クレジット
+- Chapters · 章をえらぶ
+- Your place in the story moves to the chapter you choose. · 物語の続きは、選んだ章からになります。
+- Memories · 記憶をたどる
+- Watch a memory again. Your place in the story stays. · 取り戻した記憶をもう一度。物語の進みは変わりません。
+- not reached yet · まだたどり着いていない
 
 ## Upgrade log
 
@@ -68,6 +148,13 @@ Gamepad and touch (two sticks and round buttons) with vibration for steps and be
 - Decision: `Things.ts` is one list of small usable things, asked after the story and the house, so nothing gets in the way of the five stages.
 **Frame time, baseline -> steps 1 to 4:** medium 19.40 -> 19.40 ms (+0.00; senbon -0.5, honden +0.7, yotsutsuji -0.2).
 **Checks:** tsc, `verify:journey` (all five stages, travel, reachability; its only complaints were 404s of texture names inside the tree house model, which the baseline has too and `vite preview` hides; fixed in step 6), `verify:world`, new parts `sky` and `feel` in `verify-upgrade`; pictures of eleven light and weather states next to the baseline.
+
+### 4. Step 5, charm and collectables
+A rack with fortune slips by the main hall (twelve fortunes; the drawn slip is tied to the rack), a wish board whose one line stays in this browser, stone foxes that nod when one comes close, six poem lines on the backs of six gates, a gate counter ("gate 312 of 1000", English and Japanese), a moment at the thousandth gate, distant visitors (one instanced mesh, no collision), a visit checklist in the journal (J), and cherry blossom or red leaves by today's date (setting: by date, always, never). The hidden foxes were already there in every era; the checklist now counts them.
+- Decision: the counter speaks in numbers "of 1000", as asked; the number of gates that are really drawn is unchanged.
+- Decision: the rack and the board stand beside the hall, not in front of it, and the ferns around them are cleared.
+- Checks: `node scripts/verify-upgrade.mjs --only=charm`.
+**Frame time** (steps 1 to 5 together against the baseline): high 21.23 to 21.93 ms (+0.70 over five steps), low 13.13 to 13.20 ms (+0.07).
 
 ---
 

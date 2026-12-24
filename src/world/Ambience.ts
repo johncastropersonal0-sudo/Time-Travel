@@ -15,7 +15,7 @@ import type { ValleySites } from './FarLand';
  */
 export class Ambience {
   readonly group = new THREE.Group();
-  private leaves: LeafFall;
+  readonly leaves: LeafFall;
   private motes = new Motes();
   private valley: ValleyLife;
   private clock = 0;

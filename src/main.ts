@@ -15,6 +15,9 @@ import { Tour, type TourNow } from './ui/Tour';
 import { Rites } from './story/Rites';
 import { Haptics, TouchControls } from './player/Touch';
 import { LowGates } from './world/LowGates';
+import { Visitors } from './world/Visitors';
+import { Charm, seasonOf } from './story/Charm';
+import { AskBox } from './ui/AskBox';
 import { KoiSchool } from './world/Koi';
 import { Wildlife, MAX_BIRDS, MAX_BUTTERFLIES } from './world/Wildlife';
 import { PlanarReflection } from './world/Water';
@@ -179,7 +182,7 @@ async function main(): Promise<void> {
   const spot = (k: number, lat: number): { x: number; y: number; z: number } => { const f = world.frame(world.path.total * k, lat); return { x: f.x, y: hy(f.x, f.z), z: f.z }; };
   const sparrows = new GroundBirds(([[0.035, 1.2], [0.1, -1.5], [0.17, 2], [0.3, -0.6], [0.45, 0.7], [0.58, -1.6], [0.7, 0.8], [0.86, -0.9]] as const).map(([k, l]) => spot(k, l)), hy), prints = new StepPrints(), breath = new Breath();
   const mist = new ValleyMist(Array.from({ length: 16 }, (_, i) => { const s = spot((i + 0.5) / 16, (i % 2 ? 1 : -1) * (95 + (i * 37) % 120)); return { ...s, y: s.y + 7, w: 150 + (i * 53) % 90, h: 24 + (i * 17) % 16 }; }));
-  const lifeGroup = new THREE.Group(); lifeGroup.name = 'path-life'; lifeGroup.add(sparrows.mesh, prints.mesh, breath.points, mist.mesh); scene.add(lifeGroup); const birdLight = new THREE.Color(); let mistAmt = 0, cold = 0;
+  const lifeGroup = new THREE.Group(); lifeGroup.name = 'path-life'; const visitors = new Visitors(world); lifeGroup.add(visitors.mesh, sparrows.mesh, prints.mesh, breath.points, mist.mesh); scene.add(lifeGroup); const birdLight = new THREE.Color(); let mistAmt = 0, cold = 0;
   const refl = new PlanarReflection(innerWidth * pr, innerHeight * pr);
   water.u.uReflTex.value = refl.target.texture;
   const audio = new AudioEngine();
@@ -258,7 +261,8 @@ async function main(): Promise<void> {
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
-  controller.onLockChange = (l) => menu(!l && !journey?.asking);
+  const ask = new AskBox(() => controller.enter());
+  controller.onLockChange = (l) => menu(!l && !journey?.asking && !ask.open);
   info.addEventListener('click', () => controller.enter());
   menu(true);
   const photo = new PhotoMode(renderer.domElement, () => `${document.querySelector('#era, .era')?.textContent?.trim() || document.title}  ·  ${new Date().toISOString().slice(0, 10)}`, (t) => toast(t));
@@ -320,6 +324,8 @@ async function main(): Promise<void> {
   };
   // reduced motion (settings panel / prefers-reduced-motion): far fewer falling leaves and specks in the air
   const applyMotion = (): void => { sharedUniforms.uGust.value = settings.state.reducedMotion ? 0 : 1; ambience.setScale(tier.particles, settings.state.reducedMotion); };
+  /** cherry blossom week or red leaves, by the date or as chosen */
+  const applySeason = (): void => { const s = seasonOf(settings.state.season); seasonTint.set(s === 'autumn' ? 0xff7a3a : 0xffffff); ambience.leaves.setSeason(s === 'sakura' ? [0xf6c8d6, 0xf3b4c6, 0xfbe2ea, 0xf0a8bc] : s === 'autumn' ? [0xc9301f, 0xe0702a, 0xd9a02e, 0x9e2a22] : null, s === 'none' ? 1 : 1.6); };
   let detail: StaticDetail | null = null;      // built once the world is complete
   let warmed = false;                          // nothing is skipped until everything has been drawn once
   let reflAuto = true;      // false after the auto-fallback to the environment map (frame time over 20 ms near the pond)
@@ -333,7 +339,7 @@ async function main(): Promise<void> {
     setLodScale(tier.lod); world.forest.markDirty(); world.countryReach = 260 * tier.lod;
     applyMotion();
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
-    weather.streaks.setScale(tier.particles); weather.flakes.setScale(tier.particles); sparrows.setScale(tier.particles);
+    weather.streaks.setScale(tier.particles); weather.flakes.setScale(tier.particles); sparrows.setScale(tier.particles); visitors.setScale(tier.particles);
     sharedUniforms.uPuddle.value = tierName === 'high' ? 1 : 0;
     sharedUniforms.uCarpet.value = tierName === 'high' ? 1 : 0;
     world.blossoms.setScale(tier.particles); houseTrees?.setTier(name);
@@ -368,6 +374,7 @@ async function main(): Promise<void> {
       try { if (saved) localStorage.setItem('fushimi.beforeSaver', JSON.stringify(saved)); else localStorage.removeItem('fushimi.beforeSaver'); } catch { /* storage may be unavailable */ }
       onSetting(settings.state, 'quality'); onSetting(settings.state, 'fpsCap'); onSetting(settings.state, 'renderScale'); toast(on !== 'off' ? `Battery saver on (${on} fps) · 省電力オン` : 'Battery saver off · 省電力オフ');
     }
+    else if (k === 'season') applySeason();
     else if (k === 'eraWeather') { weather.followEra = st.eraWeather; weather.settling = true; }
     else if (k === 'renderScale') applyRes();
     else if (k === 'fpsCap') { adaptive.refreshMs = st.fpsCap === 'off' ? displayMs : 1000 / Number(st.fpsCap); adaptive.reset(); }
@@ -379,7 +386,7 @@ async function main(): Promise<void> {
   if (DEVTOOLS && new URLSearchParams(location.search).has('test')) {
     (await import('./dev/testHook')).installTestHook({
       world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive,
-      journey, house, onSetting, applyShadowPreset, setAO, frame: () => composer.render(), live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
+      journey, house, get charm() { return charm; }, get things() { return things; }, get rites() { return rites; }, visitors, onSetting, applyShadowPreset, setAO, frame: () => composer.render(), live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
     });
   }
 
@@ -412,12 +419,14 @@ async function main(): Promise<void> {
   const tierText = (): string => `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
   audio.setAmbience(settings.state.ambience); audio.setEffects(settings.state.effects); audio.setMusic(settings.state.music);
   controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY; applyComfort(); showKeys();
-  const foxes = new Foxes(world, (m) => toast(m, 3), () => audio.cue('solved')); scene.add(foxes.group); foxes.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));
+  const foxes = new Foxes(world, (m) => { toast(m, 3); if (foxes.tally[0] >= foxes.tally[1]) charm.mark('foxes'); }, () => audio.cue('solved')); scene.add(foxes.group); foxes.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));
   // ---- small things to do on the mountain: E (or a click) at something under the crosshair ----
   const things = new Things([foxes]); interact.charm = things;
   const haptics = new Haptics(); haptics.on = settings.state.haptics;
   const rites = new Rites(things, { basin: world.shrine.basin!, halls: world.shrine.halls, gate: world.shrine.gate }, audio, () => { if (!settings.state.reducedMotion) controller.bow(); if (journey && !journey.calm) journey.guardian.feel('happy', 3); }, camera.position);
   scene.add(rites.group); interact.onLantern = (lit) => { if (lit) { audio.rite('light'); rites.onDone?.('lantern'); } };
+  const charm = new Charm(world, things, ask, { read: (t, s, x) => interact.read(t, s, x), toast, sound: (k) => audio.rite(k), chime: () => audio.cue('solved'), bilingual, figures: visitors.u.uMap.value!, foxes: () => foxes.tally });
+  scene.add(charm.group); rites.onDone = (r) => charm.mark(r); applySeason();
   addEventListener('keydown', (e) => { if (e.code === 'KeyU' && !e.repeat && !e.metaKey && !e.ctrlKey && controller.locked && !controller.scene) rites.bowNow(); });
   { const stepSound = audio.onStep; audio.onStep = (s) => { stepSound?.(s); haptics.pulse(s === 'stone' || s === 'wood' ? 0.16 : 0.09, 28); }; audio.onBell = (k) => haptics.pulse(Math.min(1, 0.4 + 0.6 * k), 260); }
   const lowGates = (() => {                       // seven knee-high gates beside the path, where the ground is even and nothing stands
@@ -428,7 +437,7 @@ async function main(): Promise<void> {
       world.colliders.setEra(era.era); const c = hi - lo + Math.abs(ds) * 0.004; if (free && c < best.c) best = { c, x: f.x, z: f.z, dx, dz };
     }
     return new LowGates(world, best);
-  })(); scene.add(lowGates.group);
+  })(); scene.add(lowGates.group); things.add({ at: lowGates.end, reach: 2.6, text: { en: 'Read the stone', ja: '石の言葉を読む' }, use: () => charm.lowGates() });
   const touch = new TouchControls(() => { controller.touch = haptics.touch = true; controller.enter(); }, () => controller.leave());
   controller.guide = () => {                      // walking by itself: towards a point of the path a few metres ahead, in the direction the player faces
     if (near.d > near.hw + 6) return null; const f = world.frame(near.s), fwd = -Math.sin(controller.yaw) * f.tx - Math.cos(controller.yaw) * f.tz, t = world.frame(near.s + (fwd >= 0 ? 5 : -5)); return Math.atan2(controller.pos.x - t.x, controller.pos.z - t.z);
@@ -445,6 +454,7 @@ async function main(): Promise<void> {
   onCalm = setCalm; if (!worldMode) addEventListener('keydown', (e) => { const i = calmOn && !e.repeat ? ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code) : -1; if (i >= 0 && !era.active) era.travelTo(([1, 2, 0, 3] as const)[i], camera.position); });
   const minimap = new Minimap(world, worldMode);
   const journal = new Journal(() => bilingual());
+  journal.visit = () => charm.list();
   if (journey) journey.speech.onHeard = (l) => journal.add(l);
   audio.onCaption = (en, ja) => { if (settings.state.captions) captions.show(bilingual() ? `${en}  ${ja}` : en); };
   const gamepad = new GamepadInput(); controller.pad = gamepad; let zoom = 0, zoomKey = false, lastZoomT = 0;
@@ -565,6 +575,7 @@ async function main(): Promise<void> {
       const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw || world.trail.top(cp.x, cp.z) > -Infinity ? 'stone' : near.d < near.hw + 1.4 ? 'earth' : 'grass';
       const inHouse = !!house && Math.abs(cp.x - house.kitchenAt.x) < 5.2 && Math.abs(cp.z - house.kitchenAt.z) < 5.5 && cp.y > house.kitchenAt.y - 0.6 ? 1 : 0; houseIn += (inHouse - houseIn) * Math.min(1, dt * 2.5);
       audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), inHouse || inNow ? 'wood' : surf, inHouse || inNow ? 0 : weather.wet);
+      charm.update(dt, era.era, era.active, cp, near.s, near.d, settings.state.reducedMotion); visitors.update(dt, era.active && era.progress > 0.5 ? era.target : era.era, (1 - night) * (1 - weather.mod.dark) * (era.active ? Math.abs(1 - 2 * era.progress) : 1) * (controller.scene ? 0 : 1), birdLight.copy(sun.color).lerp(hemi.color, 0.5).multiplyScalar(0.3 + 0.6 * Math.min(1, weather.mod.sunMul)), scene.fog as THREE.FogExp2);
       sparrows.update(dt, cp, mv / Math.max(dt, 1e-3), (1 - night) * (1 - Math.max(weather.rain, weather.snow)), birdLight.copy(sun.color).lerp(hemi.color, 0.5).multiplyScalar(0.35 + 0.65 * Math.min(1, weather.mod.sunMul)));
       const coldNow = Math.max(weather.lying, weather.snow, weather.mod.dark * 0.75, weather.id === 'dawn' ? 0.85 : weather.id === 'morning' ? 0.5 : 0) * (1 - Math.max(inside, houseIn)); cold += (coldNow - cold) * Math.min(1, dt); breath.update(dt, cold, camera.position, camera.getWorldDirection(viewDir), mv / Math.max(dt, 1e-3), renderer.domElement.height);
       const mistNow = tierName === 'low' ? 0 : weather.id === 'dawn' ? 1 : weather.id === 'morning' ? 0.7 : weather.sky === 'mist' ? 0.6 : 0; mistAmt += (mistNow - mistAmt) * Math.min(1, dt * 0.5); mist.update(mistAmt * (rig.noFog ? 0 : 1), (scene.fog as THREE.FogExp2).color);
@@ -689,7 +700,7 @@ async function main(): Promise<void> {
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });
-  for (const g of [ambience.group, lifeGroup, rites.group, lowGates.group, pools.group, weather.flakes.points, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
+  for (const g of [ambience.group, lifeGroup, rites.group, lowGates.group, charm.group, pools.group, weather.flakes.points, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
   applyShading();

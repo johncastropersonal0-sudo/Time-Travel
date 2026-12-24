@@ -56,6 +56,8 @@ export class World {
   lanternOff!: THREE.InstancedBufferAttribute;
   readonly lamps: THREE.Vector3[] = [];
   /** the water pavilion, the three halls and the middle of the great gate, for what visitors do there (story/Rites.ts) */
+  /** every gate of the line in the order they were laid out: place along the path, right and forward directions, eras (bits) */
+  readonly gateLine: { s: number; x: number; y: number; z: number; rx: number; rz: number; tx: number; tz: number; mask: number }[] = [];
   readonly shrine = { basin: null as THREE.Object3D | null, halls: [] as THREE.Object3D[], gate: new THREE.Vector3() };
   eraProps: EraProp[] = [];
   blossoms!: Blossoms;
@@ -294,6 +296,7 @@ export class World {
         for (let e = 0; e < ERA_COUNT; e++) { const kp = packs[e].gates.keep; if (kp === 'all' || (kp === 'every3rd' ? gi % 3 === 0 : gi % 3 !== 1)) mask |= 1 << e; }
         gi++;
         if (!mask) continue;
+        this.gateLine.push({ s, x: f.x, y, z: f.z, rx: f.rx, rz: f.rz, tx: f.tx, tz: f.tz, mask });
         if (mask & 8) slots.push({ x: f.x, y, z: f.z, yaw, mask, spacing }); else gates.push({ x: f.x, y, z: f.z, yaw, mask });
         for (const side of [-1, 1]) if (mask & 7) this.colliders.addCircle(f.x + f.rx * side * 1.45, f.z + f.rz * side * 1.45, 0.2, mask & 7);
         for (const side of [-1, 1]) if (mask & 7) pillars.push({ x: f.x + f.rx * side * 1.45, z: f.z + f.rz * side * 1.45, y, yaw, mask: mask & 7 });

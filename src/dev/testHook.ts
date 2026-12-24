@@ -14,6 +14,10 @@ import type { AudioEngine } from '../audio/Audio';
 import type { SettingsPanel, SettingsState } from '../ui/Settings';
 import type { HUD } from '../ui/HUD';
 import type { Journey } from '../story/Journey';
+import type { Charm } from '../story/Charm';
+import type { Rites } from '../story/Rites';
+import type { Things } from '../ui/Things';
+import type { Visitors } from '../world/Visitors';
 import type { FinishPass } from '../post/FinishPass';
 import type { makeWaterSSR } from '../post/WaterSSR';
 import { VARIANTS } from '../world/GateRuins';
@@ -27,7 +31,7 @@ type ShadowPreset = 'minimal' | 'low' | 'medium' | 'high';
 export interface TestContext {
   world: World; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controller: Controller; era: EraTransitionManager; wildlife: Wildlife; koi: KoiSchool; garden: Garden;
   audio: AudioEngine; weather: Weather; rig: LightingRig; settings: SettingsPanel; sun: THREE.DirectionalLight; finish: FinishPass; renderer: THREE.WebGLRenderer; hud: HUD;
-  journey: Journey | null;
+  journey: Journey | null; charm: Charm; things: Things; rites: Rites; visitors: Visitors;
   house: { at: THREE.Vector3; outside: THREE.Vector3 } | null;
   water: Garden['water']; ssr: ReturnType<typeof makeWaterSSR>; adaptive: AdaptiveQuality;
   onSetting: (s: SettingsState, k: keyof SettingsState) => void; applyShadowPreset: (n: ShadowPreset) => void; setAO: (on: boolean) => void;
@@ -51,6 +55,8 @@ export interface TestHook {
   flyProbe: () => { meshes: string[]; centers: number[][]; now: number[][]; amt: number };
   nearTrees: (x: number, z: number, n?: number) => { x: number; y: number; z: number; d: number }[];
   show: (name: string, on: boolean) => number;
+  /** the small things of the visit: what is done, and every place where E does something */
+  charm: () => ReturnType<Charm['probe']>; things: () => { at: number[]; text: string; mask: number }[]; useThing: (i: number) => void; visitors: () => number[][];
   /** where the first visible object of that name is now */
   where: (name: string) => number[] | null;
   shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
@@ -133,6 +139,8 @@ export function installTestHook(ctx: TestContext): void {
     pinFlies: (x, y, z, on = true) => wildlife.pin(x, y, z, on),
     nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
     show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { if (!on) o.userData.was ??= o.visible; o.visible = on && (o.userData.was ?? true); if (on) delete o.userData.was; n++; } }); return n; },
+    charm: () => ctx.charm.probe(), things: () => ctx.things.all.map((t) => ({ at: t.at.toArray(), text: (typeof t.text === 'function' ? t.text() : t.text)?.en ?? '', mask: t.mask ?? 15 })), useThing: (i) => ctx.things.all[i]?.use(),
+    visitors: () => { const m = new THREE.Matrix4(), p = new THREE.Vector3(); return Array.from({ length: ctx.visitors.mesh.count }, (_, i) => { ctx.visitors.mesh.getMatrixAt(i, m); return p.setFromMatrixPosition(m).toArray(); }); },
     where: (name) => { let at: number[] | null = null; scene.traverseVisible((o) => { if (!at && o.name === name) at = o.getWorldPosition(new THREE.Vector3()).toArray(); }); return at; },
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: live().tierName, scale: adaptive.scale, why: live().tierWhy }; },
