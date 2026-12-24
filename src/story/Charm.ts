@@ -21,6 +21,7 @@ export class Charm {
   private kept: Kept = { done: [], slips: 0, wish: '', lines: [] };
   private slips!: THREE.InstancedMesh; private plaque = document.createElement('canvas'); private plaqueTex = new THREE.CanvasTexture(this.plaque);
   private line: { s: number; x: number; y: number; z: number; rx: number; rz: number; tx: number; tz: number }[][] = [[], [], [], []];
+  /** where the rack and the board stand: nothing grows there */ readonly clear: { x: number; z: number; r: number }[] = [];
   private poemAt = POEM.map(() => new THREE.Vector3(0, -999, 0)); private paper: THREE.InstancedMesh; private poemEra = -1;
   private el = document.createElement('div'); private shown = -1; private elT = 0; private passed = false;
   private throng: THREE.InstancedMesh; private throngT = -1; private throngU = { uMap: { value: null as THREE.Texture | null }, uK: { value: 0 }, uTime: sharedUniforms.uTime };
@@ -74,7 +75,7 @@ for (int i = 0; i < 2; i++) if (uNod[i].w > 0.0 && distance(modelMatrix[3].xz, u
     }
     W.colliders.setEra(sharedUniforms.uEraA.value); if (bc > 1e8) console.warn('[charm] no free spot'); return best;
   }
-  private stand(g: THREE.Group, at: { x: number; z: number; yaw: number }, hx: number, hz: number): void { g.position.set(at.x, this.world.groundAt(at.x, at.z), at.z); g.rotation.y = at.yaw; g.updateMatrixWorld(true); this.group.add(g); this.world.colliders.addObb(at.x, at.z, hx, hz, at.yaw); }
+  private stand(g: THREE.Group, at: { x: number; z: number; yaw: number }, hx: number, hz: number): void { g.position.set(at.x, this.world.groundAt(at.x, at.z), at.z); g.rotation.y = at.yaw; g.updateMatrixWorld(true); this.clear.push({ x: at.x + Math.sin(at.yaw) * 0.5, z: at.z + Math.cos(at.yaw) * 0.5, r: 2.1 }); this.group.add(g); this.world.colliders.addObb(at.x, at.z, hx, hz, at.yaw); }
   private canvas(w: number, hh: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Texture { const c = document.createElement('canvas'); c.width = w; c.height = hh; draw(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   private slipTex(): THREE.Texture { return this.canvas(32, 128, (g) => { g.fillStyle = '#efe6cf'; g.fillRect(0, 0, 32, 128); g.strokeStyle = '#3a2c22'; g.lineWidth = 2.4; for (let y = 14; y < 112; y += 11) { g.beginPath(); g.moveTo(10, y); g.quadraticCurveTo(18, y - 4, 22, y + 3); g.moveTo(16, y - 3); g.lineTo(15, y + 6); g.stroke(); } g.fillStyle = '#c8321f'; g.fillRect(9, 115, 13, 9); }); }
   private others(): THREE.Texture { return this.canvas(128, 96, (g) => { g.fillStyle = '#c99e66'; g.fillRect(0, 0, 128, 96); g.strokeStyle = 'rgba(90,55,25,.28)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(0, i * 11 + 4); g.bezierCurveTo(40, i * 11, 80, i * 11 + 9, 128, i * 11 + 3); g.stroke(); } g.fillStyle = '#f3ead8'; g.beginPath(); g.moveTo(36, 72); g.lineTo(52, 30); g.lineTo(60, 44); g.lineTo(68, 44); g.lineTo(76, 30); g.lineTo(92, 72); g.closePath(); g.fill(); g.strokeStyle = '#c8321f'; g.lineWidth = 4; g.beginPath(); g.moveTo(52, 58); g.lineTo(58, 55); g.moveTo(76, 58); g.lineTo(70, 55); g.stroke(); }); }

@@ -28,7 +28,7 @@ export class Journal {
     this.list.push({ en: l.en, ja: l.ja, who: l.mom ? 'm' : 'g' }); if (this.list.length > MAX) this.list.shift();
     try { localStorage.setItem(KEY, JSON.stringify(this.list)); } catch { /* storage may be unavailable */ }
   }
-  private toggle(): void { if (this.open) this.close(); else { document.exitPointerLock?.(); this.draw(); this.root.classList.add('open'); } }
+  toggle(): void { if (this.open) this.close(); else { document.exitPointerLock?.(); this.draw(); this.root.classList.add('open'); } }
   private close(): void { this.root.classList.remove('open'); }
   private draw(): void {
     this.body.textContent = '';

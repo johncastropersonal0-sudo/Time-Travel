@@ -24,7 +24,7 @@ Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens 
 - Step 3b wind, particles, surface detail: DONE
 - Step 4 movement and feel: DONE
 - Step 5 charm and collectables: DONE
-- Step 6 world mode, house, photo mode: PENDING
+- Step 6 world mode, house, photo mode: DONE
 - Step 7 story and ending polish: PENDING
 - Step 8 accessibility: PENDING
 - Final Checks: PENDING
@@ -155,6 +155,15 @@ A rack with fortune slips by the main hall (twelve fortunes; the drawn slip is t
 - Decision: the rack and the board stand beside the hall, not in front of it, and the ferns around them are cleared.
 - Checks: `node scripts/verify-upgrade.mjs --only=charm`.
 **Frame time** (steps 1 to 5 together against the baseline): high 21.23 to 21.93 ms (+0.70 over five steps), low 13.13 to 13.20 ms (+0.07).
+
+### 5. Step 6, world mode, house, photo mode
+**World.** The round map (N) has a compass ring and shows the gates of the era, the way stones, the lookouts and the house. Way stones at the lookouts carry one from place to place (E, then a list that works with the keyboard). After dusk a trail of lanterns leads to the house. The B key, the beam and the pointer are unchanged.
+**House.** A vermilion gate frame round the door, a shelf for what was found, a guest book, a letter box with a letter from the guardian for each era, a small garden with azaleas and a pond with four koi, a small fox that wanders and can be stroked. Sleeping in the futon now lasts until dawn. Tea, futon, books and a window that follows era and time were already there.
+**Photo mode (K).** Free camera, hidden interface, depth of field, looks (Edo sepia, Meiji film, ink), a PNG postcard with era and date, a gallery of the newest 40 pictures in IndexedDB, share and full screen buttons.
+- Decision: the look keys belong to photo mode only while it is open; the camera may go 32 m from where one stood.
+- Fixed on the way: the tree house model asked for textures of its author that do not exist (four 404 messages at every start, also at the baseline).
+- Fixed on the way: leaf edges were white in saved postcards (half transparent pixels); they are now laid on black as on the page. The fix is in the commit of step 8.
+- Checks: `--only=photo,yard`.
 
 ---
 

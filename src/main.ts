@@ -55,7 +55,14 @@ import { GamepadInput } from './player/Gamepad';
 import { Foxes } from './world/Foxes';
 import { Minimap } from './ui/Minimap';
 import { Journal } from './ui/Journal';
-import { PhotoMode } from './ui/PhotoMode';
+import { PhotoMode, fullscreen, shareGame } from './ui/PhotoMode';
+import { Gallery } from './ui/Gallery';
+import { ListBox } from './ui/ListBox';
+import { menuBar } from './ui/MenuBar';
+import { WayStones } from './world/WayStones';
+import { clearCover } from './world/Spots';
+import { HouseYard } from './story/HouseYard';
+import { makeDepthBlur } from './post/DepthBlur';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
 import { HouseBlossoms } from './world/HouseBlossoms';
@@ -237,7 +244,7 @@ async function main(): Promise<void> {
     if (!house) { house = new WorldHouse(world, { x: 20, z: 60 }, tierName); scene.add(house.group); house.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); }
     if (!houseTrees && house.raised) { houseTrees = new HouseBlossoms(world, house.kitchenAt.x, house.kitchenAt.z, house.at.y + 1.7, house.outside, tierName); house.group.add(houseTrees.mesh); }
     if (JOURNEY) PlayerName.configure(JOURNEY.name);
-    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), JOURNEY?.home.spots ?? [], (l) => PlayerName.fill(l), audio, (x, z, yaw) => controller.place(x, z, yaw), { audio, ctl: controller, tier: tierName, bi: bilingual }); interact.home = life; }
+    if (!life) { life = new HomeLife(house, (t, s, x) => interact.read(t, s, x), JOURNEY?.home.spots ?? [], (l) => PlayerName.fill(l), audio, (x, z, yaw) => controller.place(x, z, yaw), { audio, ctl: controller, tier: tierName, bi: bilingual, dawn: () => { weather.setHour(5.7, true); if (journey?.over && !worldMode) weather.flow = SLOW_DAY; rig.reapply(); return true; } }); interact.home = life; }
     return house;
   }
   if (worldMode) {
@@ -262,10 +269,12 @@ async function main(): Promise<void> {
   const info = document.getElementById('info')!;
   const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
   const ask = new AskBox(() => controller.enter());
-  controller.onLockChange = (l) => menu(!l && !journey?.asking && !ask.open);
+  const picks = new ListBox(bilingual, () => controller.enter()), gallery = new Gallery(() => { if (!photo.on) menu(!controller.locked); });
+  controller.onLockChange = (l) => menu(!l && !journey?.asking && !ask.open && !picks.open && !gallery.open && !photo.on);
   info.addEventListener('click', () => controller.enter());
   menu(true);
-  const photo = new PhotoMode(renderer.domElement, () => `${document.querySelector('#era, .era')?.textContent?.trim() || document.title}  ·  ${new Date().toISOString().slice(0, 10)}`, (t) => toast(t));
+  const photo = new PhotoMode(renderer.domElement, controller, () => `${eraLabel(era.era, true)}  ·  ${new Date().toISOString().slice(0, 10)}`, () => ['Modern', 'Edo', 'Meiji', '2126'][era.era], (t) => toast(t), gallery, () => !controller.scene && !controller.hold && !era.active && !settings.isOpen && !ask.open && !picks.open);
+  photo.onToggle = (on) => { if (on) { menu(false); controller.enter(); } else if (!controller.locked) menu(true); };
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && !e.repeat) { weather.next(); setWeather(weather.id); settings.setWeather(weather.id); }   // weather / light cycle
     if (e.code === 'KeyF' && !e.repeat) { const cur = settings.state.reflection, m = cur === 'planar' ? 'ssr' : cur === 'ssr' ? 'env' : 'planar'; settings.sync({ reflection: m }); reflAuto = true; toast(`Water reflections: ${m === 'planar' ? 'Planar (real-time mirror)' : m === 'ssr' ? (aoOn ? 'Screen-space (SSR)' : 'Screen-space (SSR) — needs AO (Q), using the environment map for now') : 'Environment map'}`); }
@@ -292,6 +301,7 @@ async function main(): Promise<void> {
   composer.addPass(ao);
   const ssr = makeWaterSSR();                  // screen-space water reflections (enabled only near the pond, only with AO's depth)
   composer.addPass(ssr.pass);
+  const depthBlur = makeDepthBlur(); composer.addPass(depthBlur.pass);      // photo mode only
   const finish = new FinishPass();             // god rays + bloom + tone mapping + grade + SMAA
   composer.addPass(finish);
   if (journey) { journey.ending.house = ensureHouse; journey.opening.onBlur = (v) => { finish.soft = v; }; journey.ending.onClear = (k) => { rig.clear = k; rig.reapply(); };
@@ -429,6 +439,7 @@ async function main(): Promise<void> {
   scene.add(charm.group); rites.onDone = (r) => charm.mark(r); applySeason();
   addEventListener('keydown', (e) => { if (e.code === 'KeyU' && !e.repeat && !e.metaKey && !e.ctrlKey && controller.locked && !controller.scene) rites.bowNow(); });
   { const stepSound = audio.onStep; audio.onStep = (s) => { stepSound?.(s); haptics.pulse(s === 'stone' || s === 'wood' ? 0.16 : 0.09, 28); }; audio.onBell = (k) => haptics.pulse(Math.min(1, 0.4 + 0.6 * k), 260); }
+  let calmOn = false;
   const lowGates = (() => {                       // seven knee-high gates beside the path, where the ground is even and nothing stands
     const s0 = lm('okusha').s; let best = { c: 1e9, x: 0, z: 0, dx: 1, dz: 0 };
     for (let ds = -60; ds <= 60; ds += 3) for (const side of [-1, 1]) for (let l = 5; l <= 13; l += 2) {
@@ -438,6 +449,14 @@ async function main(): Promise<void> {
     }
     return new LowGates(world, best);
   })(); scene.add(lowGates.group); things.add({ at: lowGates.end, reach: 2.6, text: { en: 'Read the stone', ja: '石の言葉を読む' }, use: () => charm.lowGates() });
+  // ---- the yard of the little house and the way stones: both only where the mountain is walked freely ----
+  let yard: HouseYard | null = null, stones: WayStones | null = null; const wildOff: { x: number; z: number; r: number }[] = [...charm.clear];
+  const roam = (): boolean => worldMode || !!journey?.over || calmOn;
+  const buildYard = (h: WorldHouse): void => {
+    if (yard) return; yard = new HouseYard(world, h, things, ask, { read: (t, s, x) => interact.read(t, s, x), sound: (k) => audio.rite(k), paper: () => audio.cue('read'), bilingual, name: () => PlayerName.get(), found: () => { const p = charm.probe(); return { foxes: foxes.tally, slip: p.slips > 0, wish: !!p.wish }; } });
+    h.group.add(yard.group); clearCover(scene, yard.clear); void yard.koi?.loadModel(import.meta.env.BASE_URL + 'models/koi/').then(() => yard!.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER))).catch(() => undefined);
+  };
+  const buildStones = (): void => { if (stones) return; stones = new WayStones(world, things, picks, (x, z, yaw) => controller.place(x, z, yaw), () => (house ? { x: house.outside.x, z: house.outside.z } : null), () => audio.rite('light')); scene.add(stones.group); stones.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); clearCover(scene, stones.spots.map((s) => ({ x: s.x, z: s.z, r: 0.75 }))); minimap.stones = stones.spots; };
   const touch = new TouchControls(() => { controller.touch = haptics.touch = true; controller.enter(); }, () => controller.leave());
   controller.guide = () => {                      // walking by itself: towards a point of the path a few metres ahead, in the direction the player faces
     if (near.d > near.hw + 6) return null; const f = world.frame(near.s), fwd = -Math.sin(controller.yaw) * f.tx - Math.cos(controller.yaw) * f.tz, t = world.frame(near.s + (fwd >= 0 ? 5 : -5)); return Math.atan2(controller.pos.x - t.x, controller.pos.z - t.z);
@@ -445,7 +464,6 @@ async function main(): Promise<void> {
   controller.onAuto = (on) => { if (on) toast(bilingual() ? 'Walking by itself. Any step or Y stops it.  ·  自動歩行中：動かすか Y で止まります' : 'Walking by itself. Any step or Y stops it.', 3); };
   const tour = new Tour(settings.state.tips && !/[?&]test\b/.test(location.search)), tourNow: TourNow = { x: 0, z: 0, yaw: 0, ready: false, bilingual: true, touch: false, story: !!journey }, nowForTour = (): TourNow => { const t = tourNow; t.x = controller.pos.x; t.z = controller.pos.z; t.yaw = controller.yaw; t.ready = controller.locked && !controller.scene && !controller.hold && !journey?.busy && !era.active && !settings.isOpen; t.bilingual = bilingual(); t.touch = controller.touch; return t; };
   /** calm mode: the story rests, the sky moves, and 1 to 4 travel through time */
-  let calmOn = false;
   function setCalm(on: boolean): void {
     if (on === calmOn) return; if (journey && !journey.rest(on)) { if (on) toast('Calm mode begins when this scene is over  ·  この場面のあとで始まります', 4); return; }
     calmOn = on; if (on) { if (weather.hour === null) weather.setHour(HOUR_OF[weather.id] ?? 16.6); weather.flow = SLOW_DAY; toast('Calm mode: no puzzles, a slow sky. 1 to 4 travel through time  ·  おだやかモード：1〜4で時代を旅します', 6); }
@@ -454,6 +472,7 @@ async function main(): Promise<void> {
   onCalm = setCalm; if (!worldMode) addEventListener('keydown', (e) => { const i = calmOn && !e.repeat ? ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code) : -1; if (i >= 0 && !era.active) era.travelTo(([1, 2, 0, 3] as const)[i], camera.position); });
   const minimap = new Minimap(world, worldMode);
   const journal = new Journal(() => bilingual());
+  menuBar(info, [['settings', 'Settings · 設定', () => settings.toggle()], ['journal', 'Journal · 日記', () => journal.toggle()], ['gallery', 'Gallery · アルバム', () => gallery.show()], ['photo', 'Photo mode · 写真', () => photo.set(true)], ['full', 'Full screen · 全画面', () => fullscreen()], ['share', 'Share · 共有', () => shareGame((s) => toast(s, 4))]]);
   journal.visit = () => charm.list();
   if (journey) journey.speech.onHeard = (l) => journal.add(l);
   audio.onCaption = (en, ja) => { if (settings.state.captions) captions.show(bilingual() ? `${en}  ${ja}` : en); };
@@ -475,7 +494,8 @@ async function main(): Promise<void> {
     // nobody has touched anything for a minute and nothing is happening: half the frames are enough for leaves and clouds
     if (idleOn && controller.locked && !controller.scene && !era.active && !journey?.speech.busy && tFrame0 - lastInput > 60000) { if (tFrame0 - idleDraw < 1000 / 30 - 2) return; idleDraw = tFrame0; }
     gamepad.poll(); if (gamepad.busy) lastInput = tFrame0; if (touch.active && (touch.mx || touch.my || touch.lx || touch.ly)) lastInput = tFrame0; controller.pad = touch.active && !gamepad.busy ? touch : gamepad; things.setEra(era.era);
-    if (settings.state.calm !== calmOn && (calmWait += 1) > 60) { calmWait = 0; if (window.__READY__) setCalm(settings.state.calm); } if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active);
+    if (settings.state.calm !== calmOn && (calmWait += 1) > 60) { calmWait = 0; if (window.__READY__) setCalm(settings.state.calm); } if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active); photo.update(1 / 60); minimap.era = era.active && era.progress > 0.5 ? era.target : era.era;
+    if (roam() && !stones && window.__READY__) buildStones(); if (house && !yard && window.__READY__ && !controller.scene) void house.ready.then(() => { if (house) buildYard(house); });
     { const want = zoomKey && controller.locked ? 1 : 0; if (zoom !== want) { zoom += Math.sign(want - zoom) * Math.min(Math.abs(want - zoom), Math.min(0.05, (tFrame0 - lastZoomT) / 1000) * 5); camera.fov = 70 - 40 * zoom * zoom * (3 - 2 * zoom); camera.updateProjectionMatrix(); } lastZoomT = tFrame0; }          // hold Z to look closely at a detail
     clock.update();
     const rawDt = clock.getDelta();
@@ -604,6 +624,7 @@ async function main(): Promise<void> {
     finish.time = clock.getElapsed() % 1; finish.tone.lo.copy(rig.grade.lo); finish.tone.hi.copy(rig.grade.hi); finish.tone.sat = rig.grade.sat;
     finish.flare = settings.state.lensFlare && tierName !== 'low' ? (1 - weather.mod.cloud) * (1 - weather.mod.dark) * (1 - inside) : 0; finish.grain = settings.state.filmGrain ? 1 : 0;
     { const h = finish.haze; h.w = 0; if (tierName !== 'low' && !settings.state.reducedMotion && bestI[0] >= 0 && bestD[0] < 49) { sunNdc.copy(lights[0].position); sunNdc.y += 0.35; const d = sunNdc.distanceTo(camera.position); sunNdc.project(camera); if (sunNdc.z < 1 && d > 0.8) h.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5, 0.3 / (d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 2), 1 - THREE.MathUtils.smoothstep(d, 4, 7)); finish.hazeTime = clock.getElapsed(); } }
+    photo.tint(finish);
     finish.split = era.active && !settings.state.reducedMotion && !settings.state.flashLimit ? 0.011 * Math.sin(Math.PI * era.progress) : 0;
     finish.sun.tint.copy(sun.color).lerp(goldTint, 0.5);
     // static-shadow policy: re-render the sun's shadow map only when it can have changed (see shadowDirty), while a transition or a hall is animating, or every 0.6 s as a safety net
@@ -644,6 +665,7 @@ async function main(): Promise<void> {
       const ssrOn = near && rmode === 'ssr' && aoOn && !!aoDepth;
       ssr.pass.enabled = ssrOn;
       if (ssrOn) ssr.update(camera, garden.pondCenter, water.u.uRadius.value, sharedUniforms.uTime.value, rig.wind, aoDepth);
+      depthBlur.pass.enabled = photo.on && photo.blur && aoOn && !!aoDepth; if (depthBlur.pass.enabled) depthBlur.update(camera, aoDepth, camera.aspect);
       water.u.uPlanar.value = planar ? 1 : 0;
       world.forest.cull(camera, planar ? garden.pondCenter.y : null);
       if (warmed) detail?.update(camera.position, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), tier.coarse);
@@ -662,7 +684,8 @@ async function main(): Promise<void> {
     houseTrees?.look(weather.mod.dark, seasonTint); world.blossoms.look(weather.mod.dark, seasonTint);
     houseTrees?.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
     world.blossoms.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
-    house?.update(dt); house?.point(camera, era.active); life?.update(dt, camera.position);
+    yard?.update(dt, camera.position, era.active && era.progress > 0.5 ? era.target : era.era, THREE.MathUtils.clamp((weather.mod.lampMul - 1.3) / 1.4, 0, 1), settings.state.reducedMotion); stones?.update(clock.getElapsed(), weather.mod.dark, roam(), settings.state.reducedMotion);
+    house?.update(dt); house?.point(camera, era.active || photo.on); life?.update(dt, camera.position);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     if (hud.tick(rawDt)) {                       // everything that builds text: four times a second
@@ -686,6 +709,7 @@ async function main(): Promise<void> {
   document.addEventListener('visibilitychange', () => { adaptive.cool = 3; adaptive.over = adaptive.under = 0; shadowDirty = true; });   // a hidden tab pauses rAF; do not mistake the gap for slowness
   // pre-compile every shader variant (all four eras, rain, wildlife) into the composer's target format, so the first time travel or first rain does not hitch
   // the rigged monarch replaces the built-in butterfly (kept if the files are missing)
+  if (house) { await Promise.race([house.ready.catch(() => undefined), new Promise((r) => setTimeout(r, 15000))]); buildYard(house); } if (roam()) buildStones(); clearCover(scene, wildOff);
   try { await wildlife.loadModel(import.meta.env.BASE_URL + 'models/butterfly/'); } catch (err) { console.info('butterfly model not loaded, using the built-in one:', err); }
   // the sculpted koi replace the built-in fish (kept if the files are missing)
   try { await koi.loadModel(import.meta.env.BASE_URL + 'models/koi/'); } catch (err) { console.info('koi model not loaded, using the built-in fish:', err); }
