@@ -7,7 +7,7 @@ import type { World } from '../world/World';
 import type { Garden } from '../world/Garden';
 import type { KoiSchool } from '../world/Koi';
 import type { Wildlife } from '../world/Wildlife';
-import type { Weather, WeatherId } from '../world/Weather';
+import type { SkyId, Weather, WeatherId } from '../world/Weather';
 import type { Controller } from '../player/Controller';
 import type { EraTransitionManager, LightingRig } from '../era/Era';
 import type { AudioEngine } from '../audio/Audio';
@@ -58,6 +58,8 @@ export interface TestHook {
   /** freeze or release the dynamic resolution (for timing runs) */
   adaptive: (on: boolean) => void;
   shadowStats: () => { renders: number; frames: number };
+  /** what is in the air, and the hour of the day; both at once and at full strength */
+  sky: (id: SkyId) => void; hour: (h: number, flow?: number) => void;
   weather: (id?: WeatherId) => { id: WeatherId; wet: number; rain: number };
   reflection: (mode?: 'planar' | 'ssr' | 'env') => { mode: 'planar' | 'ssr' | 'env'; active: boolean; ssr: boolean };
   garden: () => { x: number; y: number; z: number; r: number; rot: number; koi: number; walkY: number };
@@ -135,6 +137,7 @@ export function installTestHook(ctx: TestContext): void {
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: live().tierName, scale: adaptive.scale, why: live().tierWhy }; },
     adaptive: (on) => { adaptive.enabled = on; },
+    sky: (id) => { weather.setSky(id, true); rig.reapply(); }, hour: (h, flow = 0) => { weather.setHour(h, true); weather.flow = flow; rig.reapply(); },
     weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },
     reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); resetReflection(); } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },

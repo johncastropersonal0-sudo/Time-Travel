@@ -20,8 +20,8 @@ Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens 
 ## Status Tracker
 - Step 1 settings, auto performance, safety: DONE
 - Step 2 sound: DONE
-- Step 3a sky, time of day, weather, wetness: IN_PROGRESS
-- Step 3b wind, particles, surface detail: PENDING
+- Step 3a sky, time of day, weather, wetness: DONE
+- Step 3b wind, particles, surface detail: DONE
 - Step 4 movement and feel: PENDING
 - Step 5 charm and collectables: PENDING
 - Step 6 world mode, house, photo mode: PENDING
@@ -55,6 +55,13 @@ Commit 4d39357, Apple A18 Pro (Metal), 1920 x 1080, modern era, golden hour, dyn
 
 **Frame time, both steps together** (baseline -> now): high 20.13 -> 20.37 ms (+0.23), medium 19.27 -> 18.90 ms (-0.37, noise), low 12.57 -> 12.63 ms (+0.07).
 **Checks:** tsc, 659 pack checks, `verify-upgrade --only=settings,sound` (new), `verify:world`, `verify:journey`; trees 1900 in every era.
+
+### 2. Steps 3a and 3b (one commit: both live in the same shaders)
+**3a, sky, time of day, weather, wetness.** `Weather.ts` has an hour track: sun, sky, fog, lamps and grade move together from dawn to night, with a row in world mode (slider, "let time pass", weather). Each era has its grade (`GRADES` in `Era.ts`) and its weather (thin mist in Edo, showers in Meiji, clear today, drifting spores in 2126; a setting). Night: moon, stars and, in 2126, a faint band (`NightSky.ts`); lanterns light the ground with draped pools and halos in two draw calls (`LightPools.ts`), no new real lights. Rain rings, puddles with lamp streaks, lying snow, moss that grows with the age of the era, bluish far air, lens flare, optional film grain, colour fringes only during time travel.
+**3b, wind, particles, surface.** Gusts travel visibly over grass, ferns and leaves (one field in the vertex shaders); sparrows that scatter when one runs near; footprints in mud and snow; breath in the cold; valley mist at dawn; cloud shadows in every era (medium and high); heat haze over near lanterns. Falling leaves, petals, fireflies and contact shadows existed as instanced meshes and now follow the wind and the light.
+- Decision: cloud shadows, haze, flare and valley mist are off on low; puddles stay a high-only feature.
+- Decision: fog stays light everywhere (the owner found it too thick), so mist is air colour and valley banks, not a wall.
+**Frame time:** measured together with step 4, below.
 
 ---
 

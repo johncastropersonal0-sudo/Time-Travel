@@ -31,13 +31,13 @@ export class Ambience {
   setScale(k: number, calm: boolean): void { this.calm = calm; const n = calm ? k * 0.3 : k; this.leaves.setScale(n); this.motes.setScale(n); this.valley.setScale(Math.max(0.35, k)); }
 
   /** `night` 0 day .. 1 dark; `height` of the drawing buffer in pixels */
-  update(dt: number, era: EraTransitionManager, cam: THREE.Vector3, night: number, height: number): void {
+  update(dt: number, era: EraTransitionManager, cam: THREE.Vector3, night: number, height: number, drift = 0): void {
     const p = era.active ? era.progress : 0, b = era.active ? era.target : era.era, A = packAt(era.era).ambience, B = packAt(b).ambience, L = THREE.MathUtils.lerp;
     this.clock += dt * (era.active && !this.calm ? 1 + (era.heading * 7 - 1) * Math.sin(Math.PI * p) : 1);
     this.leaves.blend(A.leaves, B.leaves, p); this.leaves.update(cam, this.clock);
     // one kind of speck at a time: the old one thins out in the first half of the timelapse, the new one gathers in the second
     const M = p < 0.5 ? A.motes : B.motes, same = A.motes.kind === B.motes.kind;
-    this.motes.update(cam, M.kind, L(M.day, M.night, night), same ? 1 : Math.abs(1 - 2 * p), this.clock);
+    this.motes.update(cam, M.kind, L(M.day, M.night, night) * (1 + 0.7 * drift), same ? 1 : Math.abs(1 - 2 * p), this.clock);
     this.valley.update(era.era, b, p, night, height / 900);
     setFlame(L(A.flicker.depth, B.flicker.depth, p), dt * L(A.flicker.speed, B.flicker.speed, p));
     flameUniforms.uSway.value = L(A.sway, B.sway, p);

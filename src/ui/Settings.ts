@@ -16,6 +16,7 @@ export interface SettingsState {
   /** 'both': Japanese beside the English (key L) */ language: 'both' | 'en';
   /** slow sway of the view while standing and walking */ cameraSway: boolean;
   /** no flashes, no pulsing, no quick flicker */ flashLimit: boolean;
+  /** each era brings its own weather */ eraWeather: boolean; lensFlare: boolean; filmGrain: boolean;
 }
 export type SettingKey = keyof SettingsState;
 export interface SettingsHooks {
@@ -36,6 +37,9 @@ const SECTIONS: Section[] = [
     { key: 'dynRes', label: ['Adapt while playing', '自動調整'], hint: ['Lowers the resolution when frames run long, raises it again when there is room.', '重いときに解像度を下げ、余裕があれば戻します。'], check: true },
     { key: 'batterySaver', label: ['Battery saver', '省電力'], hint: ['Low graphics, a smaller picture and fewer frames.', '低画質・低解像度・少ないフレーム数。'], options: [['off', 'Off', 'オフ'], ['60', '60 fps', '60 fps'], ['30', '30 fps', '30 fps']] },
     { key: 'fpsCap', label: ['Frame limit', 'フレーム上限'], options: [['off', 'None (display speed)', 'なし'], ['60', '60 fps', '60 fps'], ['30', '30 fps', '30 fps']] },
+    { key: 'eraWeather', label: ['Weather follows the era', '時代ごとの天気'], hint: ['Thin mist in Edo, showers in Meiji, clear today, drifting spores in 2126.', '江戸は薄い霧、明治はにわか雨、現代は晴れ、2126年は漂う胞子。'], check: true },
+    { key: 'lensFlare', label: ['Lens flare', 'レンズフレア'], check: true },
+    { key: 'filmGrain', label: ['Film grain', 'フィルムの粒子'], check: true },
     { key: 'reflection', label: ['Water reflections (F)', '水面の反射'], options: [['planar', 'Real-time mirror', '鏡面'], ['ssr', 'Screen-space (needs AO)', '画面空間'], ['env', 'Environment map (cheaper)', '環境マップ']] },
   ] },
   { id: 'sound', title: ['Sound', '音'], rows: [
@@ -93,7 +97,7 @@ const CSS = `
 
 const DEFAULTS: SettingsState = {
   quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, music: 0.5, muted: false, reducedMotion: false, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false,
-  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false,
+  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, eraWeather: true, lensFlare: true, filmGrain: false,
 };
 
 export class SettingsPanel {

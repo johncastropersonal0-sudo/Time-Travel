@@ -10,12 +10,18 @@ export const ALL_ERAS = 15;
 /** Uniforms shared by every patched material. */
 export const sharedUniforms = {
   uWetness: { value: 0 },
+  /** rain falling right now (rings in the puddles) and snow lying on the ground, 0..1 */
+  uRain: { value: 0 }, uSnow: { value: 0 },
+  /** the pooled lamp lights (world position, brightness) for their streaks in wet puddles, and their colour */
+  uLamp: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uLampCol: { value: new THREE.Color(1, 0.6, 0.28) },
   /** share of the distance at which ferns, grass, moss and vines have faded out (quality tier) */
   uCover: { value: 1 },
   uCarpet: { value: 1 },       // 1 on the high tier: a carpet of small leaves over the ground, as in photo 01 of the reference set
   uPuddle: { value: 1 },       // 1 on the high tier: standing water on flat ground in rain; 0 elsewhere
   uTime: { value: 0 },
   uWind: { value: 0.6 },
+  /** strength of the gusts that travel over grass, ferns and trees (0 with reduced motion) */
+  uGust: { value: 1 },
   // --- Era timelapse: 0 = fully the `from` era, 1 = fully the `to` era (switches stagger per ~8 m cell) ---
   uEraMix: { value: 0 },
   /** where the timelapse started (player position) and the distance to the farthest world corner */
@@ -196,10 +202,10 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   const u = mkU(o.mask ?? ALL_ERAS);
   eraRegistry.push({ u, params: o.era ?? [IDENT, IDENT, IDENT, IDENT] });
   mat.userData.eraU = u; mat.userData.worldUV = !o.ownUV;
-  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${!!o.carpet}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl3`;
+  mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${!!o.carpet}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl5`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uWetness: sharedUniforms.uWetness, uPuddle: sharedUniforms.uPuddle, uCarpet: sharedUniforms.uCarpet, uCover: sharedUniforms.uCover, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
+      uWetness: sharedUniforms.uWetness, uRain: sharedUniforms.uRain, uSnow: sharedUniforms.uSnow, uLamp: sharedUniforms.uLamp, uLampCol: sharedUniforms.uLampCol, uPuddle: sharedUniforms.uPuddle, uCarpet: sharedUniforms.uCarpet, uCover: sharedUniforms.uCover, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind, uGust: sharedUniforms.uGust,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
       uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, uGateBuild: gateBuildUniform, ...u,
     });
@@ -219,7 +225,10 @@ varying vec2 vWxUv;
 varying vec3 vLP;
 #endif
 uniform float uTime;
-uniform float uWind; uniform float uCover;
+uniform float uWind; uniform float uCover; uniform float uGust;
+float wxGust(vec2 p) { // broad fronts that walk over the mountain: 0 between two gusts, 1 in the middle of one
+  float a = dot(p, vec2(0.094, 0.056)) - uTime * 1.05, b = dot(p, vec2(-0.031, 0.067)) - uTime * 0.43, f = 0.5 + 0.5 * sin(a + 1.4 * sin(b)); return f * f * f * uGust;
+}
 uniform vec4 uDecay;
 uniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;
 #ifdef WX_TOPPLE
@@ -296,13 +305,16 @@ vLP += vec3(aWeathering * 37.0, aWeathering * 11.0, aWeathering * 53.0);
   vec3 wxB = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   #endif
   float ph = uTime * 1.35 + wxB.x * 0.31 + wxB.z * 0.23;
-  float amp = uWind * wxh * wxh * WX_WINDK;
+  float wxGu = wxGust(wxB.xz), amp = uWind * wxh * wxh * WX_WINDK * (0.8 + 1.1 * wxGu);
   transformed.x += sin(ph + wxh * 0.12) * amp * (1.0 + 0.5 * sin(uTime * 0.37 + wxB.x));
   transformed.z += cos(ph * 0.83 + wxh * 0.09) * amp * 0.6;
+  #if defined(WX_FADE0) && defined(USE_INSTANCING)
+  { vec3 wxD = normalize((vec4(0.86, 0.0, 0.5, 0.0) * instanceMatrix).xyz); float wxLe = wxGu * uWind * 0.32 * wxh * min(1.0, wxh * 2.0); transformed.xz += wxD.xz * wxLe; transformed.y -= wxLe * 0.3; }   // the whole meadow bows the same way
+  #endif
   #ifdef WX_FLUTTER
   {
     float tt = uTime * 2.2 + aLeaf.x * 6.2831 + wxB.x * 0.21 + wxB.z * 0.17;
-    float gust = 0.6 + 0.4 * sin(uTime * 0.31 + wxB.x * 0.05);
+    float gust = 0.6 + 0.4 * sin(uTime * 0.31 + wxB.x * 0.05) + 0.7 * wxGu;
     transformed += aLeaf.y * uWind * gust * vec3(sin(tt) * 0.26, cos(tt * 1.37) * 0.14, cos(tt * 0.91) * 0.26);
   }
   #endif
@@ -350,7 +362,7 @@ varying vec2 vWxUv;
 #ifdef WX_PEEL
 varying vec3 vLP;
 #endif
-uniform float uWetness; uniform float uPuddle; uniform float uCarpet; uniform float uTime;
+uniform float uWetness; uniform float uRain; uniform float uSnow; uniform vec4 uLamp[4]; uniform vec3 uLampCol; uniform float uPuddle; uniform float uCarpet; uniform float uTime;
 uniform float uCloud; uniform float uDapple; uniform sampler2D uCloudTex; uniform sampler2D uDappleTex; uniform float uFarDim;
 uniform vec3 uSunView; uniform vec3 uSunColor;
 uniform vec3 uTintA; uniform vec3 uTintB; uniform vec4 uParA; uniform vec4 uParB; uniform float uMask;
@@ -358,7 +370,16 @@ uniform vec3 uTintA; uniform vec3 uTintB; uniform vec4 uParA; uniform vec4 uParB
 varying float vEraMask;
 #endif
 ${WAVE_UNIFORMS}
-float wxMoss;
+float wxMoss; float wxPm = 0.0;           // wxPm: how much of this pixel is standing water
+vec2 wxRings(vec2 p) {                    // rings of raindrops: one drop per cell and beat, two layers
+  vec2 sum = vec2(0.0);
+  for (int k = 0; k < 2; k++) {
+    vec2 q = p * (k == 0 ? 2.6 : 4.1) + float(k) * 7.7, id = floor(q); float h = fract(sin(dot(id, vec2(127.1, 311.7)) + float(k)) * 43758.5453);
+    float t = fract(uTime * 0.9 + h); vec2 d = fract(q) - 0.5 - 0.22 * vec2(sin(h * 40.0), cos(h * 31.0)); float r = length(d);
+    sum += d / max(r, 0.01) * sin((r - t * 0.5) * 60.0) * smoothstep(0.09, 0.0, abs(r - t * 0.5)) * (1.0 - t);
+  }
+  return sum;
+}
 uniform sampler2D uLattice;
 float wxN(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -430,6 +451,11 @@ if (uCarpet > 0.0) { // leaf carpet: nearest-of-nine feature points make oval le
   }
 }
 #endif
+float wxSn = 0.0;
+if (uSnow > 0.0) { // snow settles on whatever looks up, first in patches
+  wxSn = smoothstep(0.35, 0.75, vWN.y + (wxNoise - 0.5) * 0.5) * smoothstep(0.0, 0.35, uSnow - 0.55 * wxN(vWP.xz * 0.9 + 3.7));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93) * (0.9 + 0.1 * wxNoise), wxSn * 0.93);
+}
 #ifdef WX_CRACK
 { // Reclaimed Future paving: patchy voronoi cracks, dark in the crack and green where plants have crept in
   float cf = mix(step(2.5, uEraA), step(2.5, uEraB), wxBlend) * smoothstep(0.55, 0.9, vWN.y) * WX_CRACK;
@@ -446,7 +472,7 @@ if (uCarpet > 0.0) { // leaf carpet: nearest-of-nine feature points make oval le
 #endif
 if (uCloud + uDapple > 0.0) { // Reclaimed Future light: slow cloud shadows over the whole mountain and a dappled canopy pattern on upward surfaces
   float cl = texture2D(uCloudTex, vWP.xz * 0.0045 + vec2(uTime * 0.012, uTime * 0.005)).r;
-  float dp = texture2D(uDappleTex, vWP.xz * 0.11 + vec2(uTime * 0.02, -uTime * 0.015)).r;
+  float dp = uDapple > 0.0 ? texture2D(uDappleTex, vWP.xz * 0.11 + vec2(uTime * 0.02, -uTime * 0.015)).r : 1.0;
   diffuseColor.rgb *= 1.0 - uCloud * 0.42 * (1.0 - cl) - uDapple * 0.34 * (1.0 - dp) * smoothstep(0.35, 0.8, vWN.y);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -460,17 +486,32 @@ if (vEraMask < 0.999) { // bare timber until the lacquer has been brushed on
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor *= wxPar.x;
 roughnessFactor = mix(roughnessFactor, 0.92, wxMoss);
-roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0.04, 1.0);
+roughnessFactor = mix(clamp(mix(roughnessFactor, roughnessFactor * 0.5, uWetness), 0.04, 1.0), 0.85, wxSn);
 { // puddles: flat ground only, mirror-smooth and darker, so the sky and the sun glint in them
   float wxPd = uPuddle * smoothstep(0.55, 0.85, uWetness);
   if (wxPd > 0.0) {
     float wxFlat = smoothstep(0.93, 0.985, abs(normalize(cross(dFdx(vWP), dFdy(vWP))).y));
-    float wxPm = smoothstep(0.5, 0.6, wxN(vWP.xz * 0.55) * 0.6 + wxN(vWP.xz * 1.9) * 0.4) * wxFlat * wxPd * (1.0 - wxMoss);
+    wxPm = smoothstep(0.5, 0.6, wxN(vWP.xz * 0.55) * 0.6 + wxN(vWP.xz * 1.9) * 0.4) * wxFlat * wxPd * (1.0 - wxMoss) * (1.0 - wxSn);
     roughnessFactor = mix(roughnessFactor, 0.03, wxPm);
     diffuseColor.rgb *= 1.0 - 0.4 * wxPm;
   }
 }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+vec2 wxRip = vec2(0.0);
+if (wxPm > 0.01) { // standing water is level; rain rings and a little wind move it
+  if (uRain > 0.02 && vViewPosition.z < 22.0) wxRip = wxRings(vWP.xz) * uRain * 0.22;
+  wxRip += (vec2(wxN(vWP.xz * 3.0 + uTime * 0.5), wxN(vWP.zx * 3.0 - uTime * 0.4)) - 0.5) * 0.03;
+  normal = normalize(mix(normal, normalize((viewMatrix * vec4(wxRip.x, 1.0, wxRip.y, 0.0)).xyz), wxPm));
+}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (wxPm > 0.01 && uLamp[0].w > 0.0) { // the lamps next to the player stand in the puddles as long shaky streaks
+  vec3 wxR = reflect(normalize(vWP - cameraPosition), normalize(vec3(wxRip.x, 1.0, wxRip.y)));
+  for (int i = 0; i < 4; i++) {
+    vec3 wxL = uLamp[i].xyz - vWP; float dl = length(wxL); wxL /= dl;
+    vec2 a = normalize(wxR.xz + 1e-4), b = normalize(wxL.xz + 1e-4); float side = 1.0 - dot(a, b), up = wxR.y - wxL.y;
+    totalEmissiveRadiance += uLampCol * uLamp[i].w * wxPm * exp(-side * 420.0 - up * up * 16.0) * smoothstep(16.0, 3.0, dl);
+  }
+}
 #ifdef WX_SSS
 {
   vec3 wxV = normalize(vViewPosition);

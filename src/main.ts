@@ -5,6 +5,11 @@ import { flamePhase, flicker, setFlickerLimit } from './materials/Flame';
 import { TIERS, ORDER, requestedTier, detectTier, rememberTier, setCoats, pixelRatio, AdaptiveQuality, type TierName } from './core/Quality';
 import type { Nearest } from './world/MountainPath';
 import { Weather, type WeatherId } from './world/Weather';
+import { LightPools } from './world/LightPools';
+import { GroundBirds } from './world/GroundBirds';
+import { Breath, StepPrints, ValleyMist } from './world/PathLife';
+import { patchSky, skyUniforms } from './world/NightSky';
+import { SkyClock } from './ui/SkyClock';
 import { KoiSchool } from './world/Koi';
 import { Wildlife, MAX_BIRDS, MAX_BUTTERFLIES } from './world/Wildlife';
 import { PlanarReflection } from './world/Water';
@@ -97,13 +102,8 @@ async function main(): Promise<void> {
   scene.fog = new THREE.FogExp2(0xc2b89c, 0.0034);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.12, 3600);
 
-  const skyOvercast = { value: 0 }, skyDusk = { value: 0 };
   const sky = new Sky();
-  // overcast / rain: pull the dome toward a soft grey that follows its own brightness (no sun disc or glare)
-  sky.material.onBeforeCompile = (sh) => {
-    sh.uniforms.uOvercast = skyOvercast; sh.uniforms.uDusk = skyDusk;
-    sh.fragmentShader = 'uniform float uOvercast;\nuniform float uDusk;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'float ovL = dot(texColor, vec3(0.3, 0.55, 0.15)); texColor = mix(texColor, vec3(0.6, 0.65, 0.72) * clamp(ovL * 0.8, 0.0, 0.85), uOvercast);\n\t\t\tfloat duH = clamp(normalize(vWorldPosition - cameraPosition).y, 0.0, 1.0); texColor = max(texColor, uDusk * mix(vec3(0.16, 0.19, 0.42), vec3(0.03, 0.045, 0.15), sqrt(duH)));\n\t\t\tgl_FragColor = vec4( texColor, 1.0 );');
-  };
+  patchSky(sky.material);
   sky.scale.setScalar(1000);
   const su = sky.material.uniforms;
   su.turbidity.value = 8; su.rayleigh.value = 1.7; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.8;
@@ -158,7 +158,7 @@ async function main(): Promise<void> {
   scene.add(ambience.group); const fireflies = new Fireflies(); scene.add(fireflies.points); fireflies.points.layers.disable(PlanarReflection.LAYER);
   // ---- weather (V), garden water + koi, planar reflection, wildlife, audio ----
   const weather = new Weather();
-  scene.add(weather.streaks.mesh);
+  scene.add(weather.streaks.mesh, weather.flakes.points); weather.followEra = settings.state.eraWeather;
   const garden = world.garden, water = garden.water;
   const koi = new KoiSchool(garden.pondLocal, garden.pondRadius, garden.waterY, garden.obstacles, 18);
   garden.group.add(koi.group);
@@ -170,10 +170,17 @@ async function main(): Promise<void> {
     ...['entrance', 'honden', 'senbon', 'okusha', 'yotsutsuji', 'summit'].map((id) => new THREE.Vector3(lm(id).x, hy(lm(id).x, lm(id).z) + 1.1, lm(id).z))];
   const wildlife = new Wildlife(birdCenters, flyCenters);
   scene.add(wildlife.group);
+  // sparrows on the way, footprints in soft ground, breath in the cold, mist in the valley at dawn
+  const spot = (k: number, lat: number): { x: number; y: number; z: number } => { const f = world.frame(world.path.total * k, lat); return { x: f.x, y: hy(f.x, f.z), z: f.z }; };
+  const sparrows = new GroundBirds(([[0.035, 1.2], [0.1, -1.5], [0.17, 2], [0.3, -0.6], [0.45, 0.7], [0.58, -1.6], [0.7, 0.8], [0.86, -0.9]] as const).map(([k, l]) => spot(k, l)), hy), prints = new StepPrints(), breath = new Breath();
+  const mist = new ValleyMist(Array.from({ length: 16 }, (_, i) => { const s = spot((i + 0.5) / 16, (i % 2 ? 1 : -1) * (95 + (i * 37) % 120)); return { ...s, y: s.y + 7, w: 150 + (i * 53) % 90, h: 24 + (i * 17) % 16 }; }));
+  const lifeGroup = new THREE.Group(); lifeGroup.name = 'path-life'; lifeGroup.add(sparrows.mesh, prints.mesh, breath.points, mist.mesh); scene.add(lifeGroup); const birdLight = new THREE.Color(); let mistAmt = 0, cold = 0;
   const refl = new PlanarReflection(innerWidth * pr, innerHeight * pr);
   water.u.uReflTex.value = refl.target.texture;
   const audio = new AudioEngine();
   audio.muted = settings.state.muted; audio.volume = settings.state.volume;
+  sparrows.onScatter = () => audio.rite('birds');
+  audio.onStep = (s) => { const w = weather.wet, soft = weather.lying > 0.3 ? 0.9 : s === 'earth' || s === 'grass' ? w * 0.9 : s === 'gravel' ? w * 0.4 : 0; if (soft > 0.15 && inside < 0.5 && houseIn < 0.5) prints.step(controller.pos.x, controller.pos.z, controller.yaw, soft, hy); };
   world.torii.fx.onKnock = (d, heavy) => audio.knock(d, heavy);
   const audioState: AudioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0, eras: new Float32Array(4), shrine: 999, lantern: 99, house: 0, speaking: false, mood: 'calm' };   // reused every frame (no allocation)
   const kick = (): void => audio.start();                       // browsers only allow audio after a user gesture
@@ -192,6 +199,8 @@ async function main(): Promise<void> {
   const lightPhase = new Float32Array(4);
   const bestD = new Float32Array(4), bestI = new Int16Array(4);
   const lightSources = [...world.lanterns, ...world.lamps];
+  const pools = new LightPools([...world.lanterns.map((at) => ({ at, r: 3.4, mask: 15 })), ...world.lamps.map((at) => ({ at, r: 5, mask: 5 }))], (x, z) => world.groundAt(x, z)); scene.add(pools.group);
+  const lanternGlow = world.group.getObjectByName('lantern-glow') as THREE.InstancedMesh | undefined, glowMat = lanternGlow?.material as THREE.MeshStandardMaterial | undefined, glowBase = glowMat?.emissiveIntensity ?? 1;
 
   // ---- era system ----
   const rig = new LightingRig(scene, sun, hemi, renderer, su as Record<string, { value: number }>, lights, world.mats.glow);
@@ -230,7 +239,7 @@ async function main(): Promise<void> {
     const go = (e: number): void => { if (!era.active && e !== era.era) era.travelTo(e as 0 | 1 | 2 | 3, camera.position); };
     eras.forEach(([name, id], i) => { const b = document.createElement('button'); b.textContent = `${i + 1} ${name}`; b.style.cssText = 'background:rgba(20,16,12,.65);color:inherit;border:1px solid rgba(244,234,216,.35);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer'; b.onclick = (ev) => { ev.stopPropagation(); go(id); }; bar.append(b); });
     const home = document.createElement('span'); home.textContent = 'B  to the house'; home.style.opacity = '.75'; home.style.marginLeft = '10px'; bar.append(home);
-    document.body.append(bar);
+    document.body.append(bar); new SkyClock(weather, bar, () => { rig.reapply(); settings.setWeather(weather.id); });
     // the controls panel talks about the story: here it tells about the world instead
     for (const d of document.querySelectorAll<HTMLElement>('#info .k')) { const row = d.parentElement!; if (d.textContent === 'H') row.remove(); else if (d.textContent === 'R') row.lastChild!.textContent = ' back to the start'; }
     let tt = document.querySelector<HTMLElement>('#info .tt'); if (!tt) { tt = document.createElement('div'); tt.className = 'tt'; document.getElementById('info')?.append(tt); } if (tt) tt.innerHTML = '<div class="tth">🗻 The whole world · 世界をめぐる</div>No story here: walk the whole mountain as you like. Press <b>1 2 3 4</b> (or the buttons below) to travel to Edo, Meiji, today or 2126 and watch the gates being built or taken down. <b>B</b> takes you to the little house, the room you woke up in, which stands on the mountain in every era.';
@@ -305,7 +314,7 @@ async function main(): Promise<void> {
     for (const t of [composer.renderTarget1, composer.renderTarget2]) { if (t.samples !== n) { t.samples = n; t.dispose(); } }
   };
   // reduced motion (settings panel / prefers-reduced-motion): far fewer falling leaves and specks in the air
-  const applyMotion = (): void => ambience.setScale(tier.particles, settings.state.reducedMotion);
+  const applyMotion = (): void => { sharedUniforms.uGust.value = settings.state.reducedMotion ? 0 : 1; ambience.setScale(tier.particles, settings.state.reducedMotion); };
   let detail: StaticDetail | null = null;      // built once the world is complete
   let warmed = false;                          // nothing is skipped until everything has been drawn once
   let reflAuto = true;      // false after the auto-fallback to the environment map (frame time over 20 ms near the pond)
@@ -319,7 +328,7 @@ async function main(): Promise<void> {
     setLodScale(tier.lod); world.forest.markDirty(); world.countryReach = 260 * tier.lod;
     applyMotion();
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
-    weather.streaks.setScale(tier.particles);
+    weather.streaks.setScale(tier.particles); weather.flakes.setScale(tier.particles); sparrows.setScale(tier.particles);
     sharedUniforms.uPuddle.value = tierName === 'high' ? 1 : 0;
     sharedUniforms.uCarpet.value = tierName === 'high' ? 1 : 0;
     world.blossoms.setScale(tier.particles); houseTrees?.setTier(name);
@@ -350,6 +359,7 @@ async function main(): Promise<void> {
       try { if (saved) localStorage.setItem('fushimi.beforeSaver', JSON.stringify(saved)); else localStorage.removeItem('fushimi.beforeSaver'); } catch { /* storage may be unavailable */ }
       onSetting(settings.state, 'quality'); onSetting(settings.state, 'fpsCap'); onSetting(settings.state, 'renderScale'); toast(on !== 'off' ? `Battery saver on (${on} fps) · 省電力オン` : 'Battery saver off · 省電力オフ');
     }
+    else if (k === 'eraWeather') { weather.followEra = st.eraWeather; weather.settling = true; }
     else if (k === 'renderScale') applyRes();
     else if (k === 'fpsCap') { adaptive.refreshMs = st.fpsCap === 'off' ? displayMs : 1000 / Number(st.fpsCap); adaptive.reset(); }
     else if (k === 'mouseSens' || k === 'invertY') { controller.sens = st.mouseSens; controller.invertY = st.invertY; }
@@ -384,7 +394,7 @@ async function main(): Promise<void> {
   const clock = new THREE.Timer();
   const UPV = new THREE.Vector3(0, 1, 0), lr = new THREE.Vector3(), lu = new THREE.Vector3(), snapT = new THREE.Vector3();
   const sunNdc = new THREE.Vector3(), sunFwd = new THREE.Vector3(), goldTint = new THREE.Color(1, 0.78, 0.5);
-  let curElev = 17, curSky = 17, inside = 0, coverAcc = 0, coverBuilt = false, wasActive = false, reflSlow = 0, lastX = controller.pos.x, lastZ = controller.pos.z;
+  let curElev = 17, curSky = 17, curAzim = 158, inside = 0, coverAcc = 0, coverBuilt = false, wasActive = false, reflSlow = 0, lastX = controller.pos.x, lastZ = controller.pos.z;
   const skyDir = new THREE.Vector3(), frustum = new THREE.Frustum(), frustumM = new THREE.Matrix4(), pondSphere = new THREE.Sphere(garden.pondCenter, 9);
   const lampCol = new THREE.Color();
   const fadeS = Math.max(0.1, buildingsData.defaults.transition.fadeSeconds);
@@ -424,6 +434,7 @@ async function main(): Promise<void> {
     minimap.update(dt, controller.pos.x, controller.pos.z, controller.yaw);
     controller.update(dt);
     era.update(dt);
+    weather.setEra(era.era, era.active ? era.target : era.era, era.active ? era.progress : 0);
     if (weather.update(dt)) rig.reapply();                       // weather modifiers are still easing: re-blend lights, fog and sky
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = '0'; }
     if (era.active && !wasActive) audio.bell(era.dir === 1);     // resonant bell + wind shimmer as a time wave starts
@@ -466,10 +477,11 @@ async function main(): Promise<void> {
     if (speaker && bySpeaker && (bestI[slot] < 0 || bestD[slot] > 16)) {       // the guardian's own light swells with its voice
       voiceLight += (1 - voiceLight) * Math.min(1, dt * 3); const l = lights[slot]; l.position.copy(speaker.place); l.color.copy(speaker.light); l.intensity = rig.lampLevel * 0.7 * voiceLight * (0.7 + (settings.state.flashLimit ? 0.1 : 0.6) * speaker.speaking);
     } else if (voiceLight > 0) { voiceLight = 0; lights[slot].color.copy(lights[0].color); lightAcc = 1; }
-    if (Math.abs(rig.sunElev - curElev) > 0.01 || Math.abs(rig.skyElev - curSky) > 0.01) { // era pack + weather set the sun / sky elevation
-      curElev = rig.sunElev; curSky = rig.skyElev;
-      sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - curElev), THREE.MathUtils.degToRad(158));
-      skyDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - curSky), THREE.MathUtils.degToRad(158));
+    const stepA = weather.hour !== null && weather.flow > 0 ? 0.14 : 0.01, azim = weather.mod.azim;          // while the clock runs the sun moves in small steps, so the shadow map is not redrawn every frame
+    if (Math.abs(rig.sunElev - curElev) > stepA || Math.abs(rig.skyElev - curSky) > stepA || Math.abs(azim - curAzim) > stepA) { // era pack + weather set the sun / sky elevation
+      curElev = rig.sunElev; curSky = rig.skyElev; curAzim = azim;
+      sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - curElev), THREE.MathUtils.degToRad(curAzim));
+      skyDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - curSky), THREE.MathUtils.degToRad(curAzim));
       su.sunPosition.value.copy(skyDir); offset.copy(sunDir).multiplyScalar(120);
       shadowDirty = true;
     }
@@ -489,16 +501,23 @@ async function main(): Promise<void> {
       const f = era.active ? THREE.MathUtils.lerp(era.era === 3 ? 1 : 0, era.target === 3 ? 1 : 0, era.progress) : (era.era === 3 ? 1 : 0);
       const pe = SH.perEra, soft = THREE.MathUtils.lerp(pe.modern.radius, pe.future.radius, f);
       sun.shadow.radius = preset.radius * (soft / 3) * Math.min(2, weather.soft);
-      sharedUniforms.uCloud.value = pe.future.cloudShadows ? f : 0;
+      const fair = tierName === 'low' ? 0 : 0.5 * (1 - weather.mod.cloud) * (1 - weather.mod.dark) * THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.3, 0.9);      // by day clouds also cross the mountain in the other eras, more faintly
+      sharedUniforms.uCloud.value = Math.max(pe.future.cloudShadows ? f : 0, fair);
       sharedUniforms.uDapple.value = preset.canopyShadows ? f * pe.future.canopyStrength : 0;
     }
     sky.position.copy(camera.position);
     backdrop.update(camera.position, era.era, era.target, era.progress, (scene.fog as THREE.FogExp2).color);
-    weather.streaks.follow(camera.position);
+    weather.streaks.follow(camera.position); weather.flakes.follow(camera.position, renderer.domElement.height);
     const pondD = camera.position.distanceTo(garden.pondCenter), night = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.05, 0.3);
     hutNight.value = weather.id === 'rain' ? 0 : night;
-    fireflies.update(dt, weather.id === 'rain' ? 0 : night, controller.pos, world.groundAt(controller.pos.x, controller.pos.z), tier.particles, settings.state.reducedMotion);
-    ambience.update(dt, era, camera.position, weather.id === 'rain' ? 0 : night, renderer.domElement.height);
+    fireflies.update(dt, weather.id === 'rain' ? 0 : night * Math.max(0, 1 - 3 * (weather.rain + weather.snow)), controller.pos, world.groundAt(controller.pos.x, controller.pos.z), tier.particles, settings.state.reducedMotion);
+    ambience.update(dt, era, camera.position, weather.id === 'rain' ? 0 : night, renderer.domElement.height, weather.drift);
+    {                                             // after dusk the lanterns are the light: pools and halos, brighter flames, and streaks in the puddles
+      const amt = THREE.MathUtils.clamp((weather.mod.lampMul - 1.3) / 2.1, 0, 1) * (1 - 0.6 * inside);
+      pools.update(amt, lights[0].color, (scene.fog as THREE.FogExp2).density % 1, renderer.domElement.height, world.lanternOff, settings.state.flashLimit || settings.state.reducedMotion);
+      if (glowMat) glowMat.emissiveIntensity = glowBase * (1 + 0.9 * amt);
+      const U = sharedUniforms.uLamp.value; for (let i = 0; i < 4; i++) U[i].set(lights[i].position.x, lights[i].position.y, lights[i].position.z, amt * 1.6); sharedUniforms.uLampCol.value.copy(lights[0].color);
+    }
     {
       wildlife.setAmounts(weather.birds, weather.flies * (1 - night));
       koi.update(dt, pondD);
@@ -507,6 +526,9 @@ async function main(): Promise<void> {
       const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw || world.trail.top(cp.x, cp.z) > -Infinity ? 'stone' : near.d < near.hw + 1.4 ? 'earth' : 'grass';
       const inHouse = !!house && Math.abs(cp.x - house.kitchenAt.x) < 5.2 && Math.abs(cp.z - house.kitchenAt.z) < 5.5 && cp.y > house.kitchenAt.y - 0.6 ? 1 : 0; houseIn += (inHouse - houseIn) * Math.min(1, dt * 2.5);
       audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), inHouse || inNow ? 'wood' : surf, inHouse || inNow ? 0 : weather.wet);
+      sparrows.update(dt, cp, mv / Math.max(dt, 1e-3), (1 - night) * (1 - Math.max(weather.rain, weather.snow)), birdLight.copy(sun.color).lerp(hemi.color, 0.5).multiplyScalar(0.35 + 0.65 * Math.min(1, weather.mod.sunMul)));
+      const coldNow = Math.max(weather.lying, weather.snow, weather.mod.dark * 0.75, weather.id === 'dawn' ? 0.85 : weather.id === 'morning' ? 0.5 : 0) * (1 - Math.max(inside, houseIn)); cold += (coldNow - cold) * Math.min(1, dt); breath.update(dt, cold, camera.position, camera.getWorldDirection(viewDir), mv / Math.max(dt, 1e-3), renderer.domElement.height);
+      const mistNow = tierName === 'low' ? 0 : weather.id === 'dawn' ? 1 : weather.id === 'morning' ? 0.7 : weather.sky === 'mist' ? 0.6 : 0; mistAmt += (mistNow - mistAmt) * Math.min(1, dt * 0.5); mist.update(mistAmt * (rig.noFog ? 0 : 1), (scene.fog as THREE.FogExp2).color);
       audioState.wind = rig.wind; audioState.pondDist = pondD; audioState.rain = weather.rain; audioState.wet = weather.wet; audioState.indoors = inside; audioState.altitude = Math.min(1, Math.max(0, cp.y / 240)); audioState.night = night;
       const E = audioState.eras; E.fill(0); E[era.era] = 1; if (era.active) { E[era.era] = 1 - era.progress; E[era.target] += era.progress; }
       let sd = 1e9, hall = halls[0]; for (const h of halls) { const d = Math.hypot(h.x - cp.x, h.z - cp.z); if (d < sd) { sd = d; hall = h; } } audioState.shrine = sd; if (hall !== nearHall) { nearHall = hall; audio.place('shrine', hall.x, hy(hall.x, hall.z) + 3, hall.z); }
@@ -525,10 +547,14 @@ async function main(): Promise<void> {
     finish.sun.uv.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
     finish.sun.visible = rig.noSun ? 0 : THREE.MathUtils.smoothstep(fwd, -0.15, 0.45); su.showSunDisc.value = rig.noSun ? 0 : 1;
     finish.veil = finish.sun.visible * Math.min(1, weather.mod.sunMul * 1.2);
-    finish.sun.strength = 0.06 + 0.2 * weather.mod.rayAdd;      // more than this lays a milky veil over everything as soon as one looks towards the sun
-    skyDusk.value = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.12, 0.35);   // indigo dusk floor so the dome never goes black
-    skyOvercast.value = weather.mod.cloud; su.cloudCoverage.value = 0.4 + 0.6 * weather.mod.cloud; su.cloudDensity.value = 0.4 + 0.45 * weather.mod.cloud; su.mieDirectionalG.value = 0.8 - 0.45 * weather.mod.cloud;
-    finish.time = clock.getElapsed() % 1;
+    finish.sun.strength = (0.06 + 0.2 * weather.mod.rayAdd) * (1 - 0.8 * weather.mod.dark);      // more than this lays a milky veil over everything as soon as one looks towards the sun
+    skyUniforms.uDusk.value = (1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.12, 0.35)) * (1 - 0.72 * weather.mod.dark);
+    skyUniforms.uNight.value = weather.mod.dark; if (weather.mod.dark > 0) { skyUniforms.uMoon.value.copy(sunDir); skyUniforms.uBand.value = 0.3 + 0.7 * fut; skyUniforms.uSkyTime.value = settings.state.reducedMotion ? 0 : clock.getElapsed(); }   // indigo dusk floor so the dome never goes black
+    skyUniforms.uOvercast.value = weather.mod.cloud * (1 - 0.6 * weather.mod.dark); su.cloudCoverage.value = 0.4 + 0.6 * weather.mod.cloud; su.cloudDensity.value = 0.4 + 0.45 * weather.mod.cloud; su.mieDirectionalG.value = 0.8 - 0.45 * weather.mod.cloud;
+    finish.time = clock.getElapsed() % 1; finish.tone.lo.copy(rig.grade.lo); finish.tone.hi.copy(rig.grade.hi); finish.tone.sat = rig.grade.sat;
+    finish.flare = settings.state.lensFlare && tierName !== 'low' ? (1 - weather.mod.cloud) * (1 - weather.mod.dark) * (1 - inside) : 0; finish.grain = settings.state.filmGrain ? 1 : 0;
+    { const h = finish.haze; h.w = 0; if (tierName !== 'low' && !settings.state.reducedMotion && bestI[0] >= 0 && bestD[0] < 49) { sunNdc.copy(lights[0].position); sunNdc.y += 0.35; const d = sunNdc.distanceTo(camera.position); sunNdc.project(camera); if (sunNdc.z < 1 && d > 0.8) h.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5, 0.3 / (d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 2), 1 - THREE.MathUtils.smoothstep(d, 4, 7)); finish.hazeTime = clock.getElapsed(); } }
+    finish.split = era.active && !settings.state.reducedMotion && !settings.state.flashLimit ? 0.011 * Math.sin(Math.PI * era.progress) : 0;
     finish.sun.tint.copy(sun.color).lerp(goldTint, 0.5);
     // static-shadow policy: re-render the sun's shadow map only when it can have changed (see shadowDirty), while a transition or a hall is animating, or every 0.6 s as a safety net
     shadowFrames++; shadowAge += dt;
@@ -623,13 +649,13 @@ async function main(): Promise<void> {
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });
-  for (const g of [ambience.group, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
+  for (const g of [ambience.group, lifeGroup, pools.group, weather.flakes.points, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
   applyShading();
   setLoad(92, 'Compiling shaders…');
   try {
-    weather.streaks.mesh.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
+    weather.streaks.mesh.visible = weather.flakes.points.visible = true; pools.group.visible = true; wildlife.group.children.forEach((c) => { c.visible = true; });
     renderer.setRenderTarget(composer.renderTarget1);
     for (const e of [3, 1, 2, 0] as const) { era.setImmediate(e); if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); }
     // draw everything that exists once, shadows and pond mirror included, so no first visit, time travel or first rain has to stop for uploads
