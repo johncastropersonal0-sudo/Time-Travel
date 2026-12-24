@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { packAt } from '../packs/registry';
-import { flameUniforms } from '../materials/Flame';
+import { flameUniforms, setFlame } from '../materials/Flame';
 import type { EraTransitionManager } from '../era/Era';
 import { LeafFall } from './LeafFall';
 import { Motes } from './Motes';
@@ -39,8 +39,7 @@ export class Ambience {
     const M = p < 0.5 ? A.motes : B.motes, same = A.motes.kind === B.motes.kind;
     this.motes.update(cam, M.kind, L(M.day, M.night, night), same ? 1 : Math.abs(1 - 2 * p), this.clock);
     this.valley.update(era.era, b, p, night, height / 900);
-    const f = flameUniforms.uFlame.value;
-    f.x = L(A.flicker.depth, B.flicker.depth, p); f.y = (f.y + dt * L(A.flicker.speed, B.flicker.speed, p)) % 6283.1853;
+    setFlame(L(A.flicker.depth, B.flicker.depth, p), dt * L(A.flicker.speed, B.flicker.speed, p));
     flameUniforms.uSway.value = L(A.sway, B.sway, p);
   }
   dispose(): void { this.leaves.dispose(); this.motes.dispose(); this.valley.dispose(); }

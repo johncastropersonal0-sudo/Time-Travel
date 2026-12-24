@@ -10,6 +10,8 @@ export const ALL_ERAS = 15;
 /** Uniforms shared by every patched material. */
 export const sharedUniforms = {
   uWetness: { value: 0 },
+  /** share of the distance at which ferns, grass, moss and vines have faded out (quality tier) */
+  uCover: { value: 1 },
   uCarpet: { value: 1 },       // 1 on the high tier: a carpet of small leaves over the ground, as in photo 01 of the reference set
   uPuddle: { value: 1 },       // 1 on the high tier: standing water on flat ground in rain; 0 elsewhere
   uTime: { value: 0 },
@@ -197,7 +199,7 @@ export function patchWeathering(mat: THREE.MeshStandardMaterial, o: WeatheringOp
   mat.customProgramCacheKey = () => `wx|${o.instanced}|${o.worldUV}|${o.moss}|${o.weather}|${!!o.contact}|${!!o.wind}|${o.windK}|${!!o.eraMask}|${!!o.needle}|${!!o.flutter}|${!!o.ownUV}|${!!o.carpet}|${o.sss ?? 0}|${o.fade?.join(',') ?? ''}|${o.grow ?? ''}|${o.peel ?? 0}|${o.crack ?? 0}|${!!o.topple}|${!!o.farDim}|${!!o.build}|cl3`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uWetness: sharedUniforms.uWetness, uPuddle: sharedUniforms.uPuddle, uCarpet: sharedUniforms.uCarpet, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
+      uWetness: sharedUniforms.uWetness, uPuddle: sharedUniforms.uPuddle, uCarpet: sharedUniforms.uCarpet, uCover: sharedUniforms.uCover, uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind,
       uEraMix: sharedUniforms.uEraMix, uEraOrigin: sharedUniforms.uEraOrigin, uEraReach: sharedUniforms.uEraReach, uEraA: sharedUniforms.uEraA, uEraB: sharedUniforms.uEraB,
       uLattice: sharedUniforms.uLattice, uSunView: sharedUniforms.uSunView, uSunColor: sharedUniforms.uSunColor, uCloud: sharedUniforms.uCloud, uDapple: sharedUniforms.uDapple, uCloudTex: sharedUniforms.uCloudTex, uDappleTex: sharedUniforms.uDappleTex, uDecay: sharedUniforms.uDecay, uFarDim: sharedUniforms.uFarDim, uGateBuild: gateBuildUniform, ...u,
     });
@@ -217,7 +219,7 @@ varying vec2 vWxUv;
 varying vec3 vLP;
 #endif
 uniform float uTime;
-uniform float uWind;
+uniform float uWind; uniform float uCover;
 uniform vec4 uDecay;
 uniform float uEraMix; uniform vec3 uEraOrigin; uniform float uEraReach; uniform float uEraA; uniform float uEraB;
 #ifdef WX_TOPPLE
@@ -282,7 +284,7 @@ vLP += vec3(aWeathering * 37.0, aWeathering * 11.0, aWeathering * 53.0);
   #else
   vec3 wxFB = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   #endif
-  transformed *= 1.0 - smoothstep(WX_FADE0, WX_FADE1, distance(wxFB, cameraPosition));
+  transformed *= 1.0 - smoothstep(WX_FADE0 * uCover, WX_FADE1 * uCover, distance(wxFB, cameraPosition));
 }
 #endif
 #ifdef WX_WIND

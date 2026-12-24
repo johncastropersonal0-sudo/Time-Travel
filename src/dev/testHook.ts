@@ -31,7 +31,7 @@ export interface TestContext {
   house: { at: THREE.Vector3; outside: THREE.Vector3 } | null;
   water: Garden['water']; ssr: ReturnType<typeof makeWaterSSR>; adaptive: AdaptiveQuality;
   onSetting: (s: SettingsState, k: keyof SettingsState) => void; applyShadowPreset: (n: ShadowPreset) => void; setAO: (on: boolean) => void;
-  live: () => { tierName: TierName; tierWhy: string; shadowRenders: number; shadowFrames: number }; resetReflection: () => void;
+  frame: () => void; live: () => { tierName: TierName; tierWhy: string; shadowRenders: number; shadowFrames: number }; resetReflection: () => void;
 }
 export interface TestHook {
   landmarks: () => string[];
@@ -61,7 +61,8 @@ export interface TestHook {
   weather: (id?: WeatherId) => { id: WeatherId; wet: number; rain: number };
   reflection: (mode?: 'planar' | 'ssr' | 'env') => { mode: 'planar' | 'ssr' | 'env'; active: boolean; ssr: boolean };
   garden: () => { x: number; y: number; z: number; r: number; rot: number; koi: number; walkY: number };
-  audio: () => { started: boolean; running: boolean; muted: boolean };
+  audio: () => { started: boolean; running: boolean; muted: boolean; rms: number; peak: number };
+  rite: (kind: Parameters<AudioEngine['rite']>[0]) => void;
   wildlife: () => { birds: number; butterflies: number; koi: number };
   koiProbe: (i: number) => number[];
   settings: (open?: boolean) => SettingsState & { open: boolean };
@@ -98,6 +99,7 @@ export interface TestHook {
   fx: (name: 'rays' | 'bloom' | 'grade' | 'ao' | 'shadow', on: boolean) => void;
   report: () => Record<string, number>;
   texHistogram: () => Record<string, number>;
+  bench: (n: number) => { low: number; mid: number };
   perf: () => { cpuMs: number; renderMs: number; avgMs: number; low1Ms: number; geometries: number; textures: number; textureMB: number; programs: number };
   state: () => { x: number; y: number; z: number; eyeY: number; yaw: number; pitch: number; groundY: number; grounded: boolean };
 }
@@ -136,7 +138,8 @@ export function installTestHook(ctx: TestContext): void {
     weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },
     reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); resetReflection(); } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },
-    audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted }),
+    audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted, ...audio.meter() }),
+    rite: (k) => audio.rite(k),
     koiProbe: (i: number) => koi.probe(i),
     wildlife: () => ({ birds: wildlife.birdCount(), butterflies: wildlife.butterflyCount(), koi: koi.count }),
     settings: (open) => { if (open === true) settings.open(); else if (open === false) settings.close(); return { ...settings.state, open: settings.isOpen }; },
@@ -231,6 +234,11 @@ export function installTestHook(ctx: TestContext): void {
       const seen = new Set<THREE.Texture>(), h: Record<string, number> = {};
       scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const mm of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(mm)) { const t = v as THREE.Texture; if (t && (t as { isTexture?: boolean }).isTexture && !seen.has(t)) { seen.add(t); const im = t.image as { width?: number; height?: number } | null; if (im?.width) { const k = `${im.width}x${im.height}`; h[k] = (h[k] ?? 0) + 1; } } } });
       return h;
+    },
+    bench: (n) => {                                // cost of drawing: draw, wait until the GPU is done (reading one pixel back), n times. Independent of the display
+      const gl = renderer.getContext(), px = new Uint8Array(4), a: number[] = [];
+      for (let i = 0; i < n + 2; i++) { const t = performance.now(); ctx.frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 1) a.push(performance.now() - t); }
+      a.sort((x, y) => x - y); return { low: a[Math.floor(n * 0.1)], mid: a[n >> 1] };
     },
     perf: () => {
       // rough GPU texture memory of every texture reachable from a scene material (RGBA8, +1/3 for mips)

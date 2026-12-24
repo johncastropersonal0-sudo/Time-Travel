@@ -1,14 +1,15 @@
 import './materials/LightCulling';
 import { shadows as SH, shadowPresets } from './config/shadows.js';
 import { Ambience } from './world/Ambience';
-import { flamePhase, flicker } from './materials/Flame';
-import { TIERS, ORDER, requestedTier, detectTier, rememberTier, setCoats, AdaptiveQuality, type TierName } from './core/Quality';
+import { flamePhase, flicker, setFlickerLimit } from './materials/Flame';
+import { TIERS, ORDER, requestedTier, detectTier, rememberTier, setCoats, pixelRatio, AdaptiveQuality, type TierName } from './core/Quality';
 import type { Nearest } from './world/MountainPath';
 import { Weather, type WeatherId } from './world/Weather';
 import { KoiSchool } from './world/Koi';
 import { Wildlife, MAX_BIRDS, MAX_BUTTERFLIES } from './world/Wildlife';
 import { PlanarReflection } from './world/Water';
-import { AudioEngine, type Surface } from './audio/Audio';
+import { AudioEngine, type AudioState, type Surface } from './audio/Audio';
+import { Captions } from './ui/Captions';
 import { SettingsPanel, type SettingsState } from './ui/Settings';
 import { setLodScale } from './world/Forest';
 import { hutNight } from './world/HutMaterial';
@@ -46,6 +47,7 @@ import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
 import { HouseBlossoms } from './world/HouseBlossoms';
 import { StageHUD } from './ui/StageHUD';
+import { showKeys } from './ui/KeyLabels';
 
 declare global { interface Window { __READY__?: boolean } }
 
@@ -63,7 +65,7 @@ async function main(): Promise<void> {
   let tierName: TierName = requested === 'auto' ? detected.tier : requested;
   let tier = TIERS[tierName];
   let tierWhy = requested === 'auto' ? detected.why : 'chosen by you';
-  let pr = Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap);
+  let pr = pixelRatio(tier);
   const dynAllowed = new URLSearchParams(location.search).get('dyn') !== '0';
   const adaptive = new AdaptiveQuality(dynAllowed && settings.state.dynRes); let displayMs = 1000 / 60;
   {                                            // the display's frame interval, for the quality controller: the third shortest of 60 (frames that loading held up are longer)
@@ -173,14 +175,15 @@ async function main(): Promise<void> {
   const audio = new AudioEngine();
   audio.muted = settings.state.muted; audio.volume = settings.state.volume;
   world.torii.fx.onKnock = (d, heavy) => audio.knock(d, heavy);
-  const audioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0, era: 0 };   // reused every frame (no allocation)
+  const audioState: AudioState = { wind: 0, pondDist: 99, rain: 0, wet: 0, indoors: 0, altitude: 0, night: 0, eras: new Float32Array(4), shrine: 999, lantern: 99, house: 0, speaking: false, mood: 'calm' };   // reused every frame (no allocation)
   const kick = (): void => audio.start();                       // browsers only allow audio after a user gesture
-  addEventListener('pointerdown', kick); addEventListener('keydown', kick);
+  for (const ev of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(ev, kick, { passive: true });          // phones unlock the sound only when the finger is lifted; `start` also wakes it again after a call
+  audio.place('water', garden.pondCenter.x, garden.pondCenter.y, garden.pondCenter.z); const halls = ['honden', 'okusha', 'summit'].map((id) => lm(id)); let houseIn = 0, voiceLight = 0, nearHall: Landmark | null = null;
   const toastEl = document.createElement('div');
   toastEl.id = 'toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite');
   toastEl.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);font:13px ui-monospace,Menlo,monospace;padding:6px 14px;border-radius:14px;background:rgba(0,0,0,.55);color:#eee;opacity:0;transition:opacity .25s;pointer-events:none;z-index:40';
   document.body.appendChild(toastEl);
-  let toastT = 0;
+  let toastT = 0; const captions = new Captions();
   const toast = (msg: string, seconds = 2.2): void => { toastEl.textContent = msg; toastEl.style.opacity = '1'; toastT = seconds; };
   // 4 nearest light-source point lights (lanterns + era lamps), pooled and re-targeted at ~2 Hz
   const lights = Array.from({ length: 4 }, () => new THREE.PointLight(0xffa85c, 5, 14, 2));
@@ -203,7 +206,7 @@ async function main(): Promise<void> {
   const controller = new Controller(camera, renderer.domElement, world);
   const start = world.landmarks[0];
   controller.setStart(start.x, start.z, start.yaw);
-  const hud = new HUD();
+  const hud = new HUD(); hud.bilingual = settings.state.language === 'both'; hud.onLanguage = (b) => settings.sync({ language: b ? 'both' : 'en' });
   const bilingual = () => hud.bilingual;
   const yearTicker = new YearTicker(bilingual);
   const interact = new Interactor(world, bilingual);
@@ -308,11 +311,11 @@ async function main(): Promise<void> {
   let reflAuto = true;      // false after the auto-fallback to the environment map (frame time over 20 ms near the pond)
   const applyTier = (name: TierName, why: string): void => {
     tierName = name; tier = TIERS[name]; tierWhy = why;
-    pr = Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap);
+    pr = pixelRatio(tier);
     adaptive.reset();
     applyRes();
     applyShadowPreset(tier.shadow);
-    setAO(tier.ao); finish.rays = tier.rays; finish.bloom = tier.bloom;
+    setAO(tier.ao); finish.setRays(tier.rays, tier.raysDiv); finish.bloom = tier.bloom; sharedUniforms.uCover.value = tier.cover;
     setLodScale(tier.lod); world.forest.markDirty(); world.countryReach = 260 * tier.lod;
     applyMotion();
     wildlife.setCounts(Math.round(MAX_BIRDS * tier.particles), Math.round(MAX_BUTTERFLIES * tier.particles));
@@ -326,19 +329,26 @@ async function main(): Promise<void> {
   addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) setAO(!aoOn); });
 
   let saved: { quality: SettingsState['quality']; fpsCap: SettingsState['fpsCap']; renderScale: number } | null = null;
+  try { saved = JSON.parse(localStorage.getItem('fushimi.beforeSaver') ?? 'null') as typeof saved; } catch { /* storage may be unavailable */ }
+  const applyComfort = (): void => { const st = settings.state; applyMotion(); controller.sway = st.cameraSway && !st.reducedMotion ? 1 : 0; setFlickerLimit(st.flashLimit); if (journey) journey.guardian.voiceGlow = st.flashLimit ? 0.06 : 0.3; };
   function onSetting(st: SettingsState, k: keyof SettingsState): void {
     if (k === 'quality') { rememberTier(null); if (st.quality === 'auto') { const d = detectTier(renderer.getContext()); applyTier(d.tier, d.why); } else applyTier(st.quality, 'chosen by you'); applyShading(); }
     else if (k === 'dynRes') adaptive.enabled = dynAllowed && st.dynRes;
     else if (k === 'reflection') reflAuto = true;
     else if (k === 'volume') audio.setVolume(st.volume);
+    else if (k === 'music') audio.setMusic(st.music);
+    else if (k === 'captions') { if (!st.captions) captions.clear(); }
     else if (k === 'muted') audio.setMuted(st.muted);
     else if (k === 'ambience') audio.setAmbience(st.ambience);
     else if (k === 'effects') audio.setEffects(st.effects);
-    else if (k === 'reducedMotion') applyMotion();
-    else if (k === 'batterySaver') {                       // one switch: low graphics, 30 fps, a smaller picture; the choices made before are put back when it is turned off
-      if (st.batterySaver) { saved = { quality: st.quality, fpsCap: st.fpsCap, renderScale: st.renderScale }; settings.sync({ quality: 'low', fpsCap: '30', renderScale: Math.min(st.renderScale, 0.7) }); }
+    else if (k === 'reducedMotion' || k === 'cameraSway' || k === 'flashLimit') applyComfort();
+    else if (k === 'language') hud.bilingual = st.language === 'both';
+    else if (k === 'batterySaver') {                       // one switch: low graphics, 60 or 30 fps, a smaller picture; the choices made before are put back when it is turned off
+      const on = st.batterySaver;
+      if (on !== 'off') { saved ??= { quality: st.quality, fpsCap: st.fpsCap, renderScale: st.renderScale }; settings.sync({ quality: 'low', fpsCap: on, renderScale: Math.min(saved.renderScale, on === '30' ? 0.7 : 0.8) }); }
       else if (saved) { settings.sync(saved); saved = null; }
-      onSetting(settings.state, 'quality'); onSetting(settings.state, 'fpsCap'); onSetting(settings.state, 'renderScale'); toast(st.batterySaver ? 'Battery saver on · 省電力オン' : 'Battery saver off · 省電力オフ');
+      try { if (saved) localStorage.setItem('fushimi.beforeSaver', JSON.stringify(saved)); else localStorage.removeItem('fushimi.beforeSaver'); } catch { /* storage may be unavailable */ }
+      onSetting(settings.state, 'quality'); onSetting(settings.state, 'fpsCap'); onSetting(settings.state, 'renderScale'); toast(on !== 'off' ? `Battery saver on (${on} fps) · 省電力オン` : 'Battery saver off · 省電力オフ');
     }
     else if (k === 'renderScale') applyRes();
     else if (k === 'fpsCap') { adaptive.refreshMs = st.fpsCap === 'off' ? displayMs : 1000 / Number(st.fpsCap); adaptive.reset(); }
@@ -350,7 +360,7 @@ async function main(): Promise<void> {
   if (DEVTOOLS && new URLSearchParams(location.search).has('test')) {
     (await import('./dev/testHook')).installTestHook({
       world, scene, camera, controller, era, wildlife, koi, garden, audio, weather, rig, settings, sun, finish, renderer, hud, water, ssr, adaptive,
-      journey, house, onSetting, applyShadowPreset, setAO, live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
+      journey, house, onSetting, applyShadowPreset, setAO, frame: () => composer.render(), live: () => ({ tierName, tierWhy, shadowRenders, shadowFrames }), resetReflection: () => { reflAuto = true; },
     });
   }
 
@@ -381,33 +391,32 @@ async function main(): Promise<void> {
   const offset = sunDir.clone().multiplyScalar(120);
   const near: Nearest = { d: 0, s: 0, hw: 0, py: 0, px: 0, pz: 0 };                 // where along the path the player is (reused)
   const tierText = (): string => `${tierName}${adaptive.scale < 1 ? ' · scale ' + adaptive.scale.toFixed(2) : ''}  (shadow renders ${shadowRenders}/${shadowFrames})  water: ${water.u.uPlanar.value > 0.5 ? 'planar' : ssr.pass.enabled ? 'SSR' : 'env'}`;
-  audio.setAmbience(settings.state.ambience); audio.setEffects(settings.state.effects);
-  controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY;
+  audio.setAmbience(settings.state.ambience); audio.setEffects(settings.state.effects); audio.setMusic(settings.state.music);
+  controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY; applyComfort(); showKeys();
   const foxes = new Foxes(world, (m) => toast(m, 3), () => audio.cue('solved')); scene.add(foxes.group); foxes.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));
   interact.charm = foxes;
   const minimap = new Minimap(world, worldMode);
   const journal = new Journal(() => bilingual());
   if (journey) journey.speech.onHeard = (l) => journal.add(l);
-  {                                            // sound captions (settings): a short bilingual line at the bottom, announced politely to screen readers
-    const el = document.createElement('div'); el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); let hide = 0;
-    el.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:5;padding:5px 14px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:600 14px system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;max-width:80vw;text-align:center'; document.body.append(el);
-    audio.onCaption = (en, ja) => { if (!settings.state.captions) return; el.textContent = bilingual() ? `${en}  ${ja}` : en; el.style.opacity = '1'; clearTimeout(hide); hide = window.setTimeout(() => { el.style.opacity = '0'; }, 1800); };
-  }
+  audio.onCaption = (en, ja) => { if (settings.state.captions) captions.show(bilingual() ? `${en}  ${ja}` : en); };
   const gamepad = new GamepadInput(); controller.pad = gamepad; let zoom = 0, zoomKey = false, lastZoomT = 0;
   addEventListener('keydown', (e) => { if (e.code === 'KeyZ' && !e.metaKey && !e.ctrlKey) zoomKey = true; }); addEventListener('keyup', (e) => { if (e.code === 'KeyZ') zoomKey = false; }); addEventListener('blur', () => { zoomKey = false; });
   // PART 14.7: a hint, never an automatic switch. Where the browser reports a battery (Chromium only), ask once per visit when it is low and not charging.
   { type Bat = { level: number; charging: boolean; addEventListener(t: string, f: () => void): void };
     const gb = (navigator as unknown as { getBattery?: () => Promise<Bat> }).getBattery; let told = false;
-    gb?.call(navigator).then((b) => { const check = (): void => { if (!told && b.level <= 0.2 && !b.charging && !settings.state.batterySaver) { told = true; toast('Battery low: Battery Saver is in Settings (O)  ·  電池残量が少ないです。設定(O)で省電力にできます', 9); } }; check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); }).catch(() => { /* no battery information: nothing to suggest */ }); }
+    gb?.call(navigator).then((b) => { const check = (): void => { if (!told && b.level <= 0.2 && !b.charging && settings.state.batterySaver === 'off') { told = true; toast('Battery low: Battery Saver is in Settings (O)  ·  電池残量が少ないです。設定(O)で省電力にできます', 9); } }; check(); b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); }).catch(() => { /* no battery information: nothing to suggest */ }); }
   // PART 14.5: an idle screen costs little. With the pointer free (panel open), nothing pressed for 4 s and no time travel, draw 15 times a second, and full speed again at the first input.
   let lastInput = performance.now(), idleDraw = 0; const idleOn = !/[?&](test|dyn=0)\b/.test(location.search);
   for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true });
   let lastDraw = 0; if (settings.state.fpsCap !== 'off') adaptive.refreshMs = 1000 / Number(settings.state.fpsCap);
   renderer.setAnimationLoop(() => {
+    if (document.hidden) return;                  // browsers stop the loop in a hidden tab; those that only slow it down draw nothing here
     const tFrame0 = performance.now();
     const cap = settings.state.fpsCap; if (cap !== 'off') { const iv = 1000 / Number(cap) - 2; if (tFrame0 - lastDraw < iv) return; lastDraw = tFrame0; }          // the frame limit (battery saver): skip the frame, draw nothing
     if (idleOn && !controller.locked && !era.active && !document.hidden && tFrame0 - lastInput > 4000) { if (tFrame0 - idleDraw < 1000 / 15 - 2) return; idleDraw = tFrame0; }
-    gamepad.poll(); if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active);
+    // nobody has touched anything for a minute and nothing is happening: half the frames are enough for leaves and clouds
+    if (idleOn && controller.locked && !controller.scene && !era.active && !journey?.speech.busy && tFrame0 - lastInput > 60000) { if (tFrame0 - idleDraw < 1000 / 30 - 2) return; idleDraw = tFrame0; }
+    gamepad.poll(); if (gamepad.busy) lastInput = tFrame0; if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active);
     { const want = zoomKey && controller.locked ? 1 : 0; if (zoom !== want) { zoom += Math.sign(want - zoom) * Math.min(Math.abs(want - zoom), Math.min(0.05, (tFrame0 - lastZoomT) / 1000) * 5); camera.fov = 70 - 40 * zoom * zoom * (3 - 2 * zoom); camera.updateProjectionMatrix(); } lastZoomT = tFrame0; }          // hold Z to look closely at a detail
     clock.update();
     const rawDt = clock.getDelta();
@@ -432,6 +441,7 @@ async function main(): Promise<void> {
     }
     sharedUniforms.uTime.value = clock.getElapsed();
     world.update(dt, camera.position);
+    const speaker = journey?.guardian ?? null, bySpeaker = !!speaker?.visible && speaker.place.distanceToSquared(controller.pos) < 196, slot = tier.lamps - 1;
     lightAcc += dt;
     if (lightAcc > 0.5) {
       lightAcc = 0;
@@ -447,10 +457,15 @@ async function main(): Promise<void> {
       }
       for (let i = 0; i < 4; i++) {
         const l = lights[i];
+        if (i === slot && bySpeaker && (bestI[i] < 0 || bestD[i] > 16)) continue;                       // the farthest lamp light is lent to the guardian, so its glow falls on the ground and the gates
+        if (i === 0 && bestI[0] >= 0) { const at = lightSources[bestI[0]]; audio.place('lantern', at.x, at.y, at.z); audioState.lantern = Math.sqrt(bestD[0]); }
         if (bestI[i] >= 0 && bestD[i] < 45 * 45) { const at = lightSources[bestI[i]]; l.position.copy(at); lightPhase[i] = flamePhase(at.x, at.z); } else l.position.set(0, -1e4, 0);   // parked out of range: hiding it would change the light count and recompile every material mid-walk
       }
     }
     for (let i = 0; i < 4; i++) lights[i].intensity = rig.lampLevel * flicker(lightPhase[i]);
+    if (speaker && bySpeaker && (bestI[slot] < 0 || bestD[slot] > 16)) {       // the guardian's own light swells with its voice
+      voiceLight += (1 - voiceLight) * Math.min(1, dt * 3); const l = lights[slot]; l.position.copy(speaker.place); l.color.copy(speaker.light); l.intensity = rig.lampLevel * 0.7 * voiceLight * (0.7 + (settings.state.flashLimit ? 0.1 : 0.6) * speaker.speaking);
+    } else if (voiceLight > 0) { voiceLight = 0; lights[slot].color.copy(lights[0].color); lightAcc = 1; }
     if (Math.abs(rig.sunElev - curElev) > 0.01 || Math.abs(rig.skyElev - curSky) > 0.01) { // era pack + weather set the sun / sky elevation
       curElev = rig.sunElev; curSky = rig.skyElev;
       sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - curElev), THREE.MathUtils.degToRad(158));
@@ -489,10 +504,15 @@ async function main(): Promise<void> {
       koi.update(dt, pondD);
       const cp = controller.pos, mv = Math.sqrt((cp.x - lastX) ** 2 + (cp.z - lastZ) ** 2); lastX = cp.x; lastZ = cp.z;
       world.path.nearest(cp.x, cp.z, near);
-      const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw || world.trail.top(cp.x, cp.z) > -Infinity ? 'stone' : 'earth';
-      audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), surf, weather.wet);
+      const surf: Surface = pondD < 15 ? 'gravel' : near.d < near.hw || world.trail.top(cp.x, cp.z) > -Infinity ? 'stone' : near.d < near.hw + 1.4 ? 'earth' : 'grass';
+      const inHouse = !!house && Math.abs(cp.x - house.kitchenAt.x) < 5.2 && Math.abs(cp.z - house.kitchenAt.z) < 5.5 && cp.y > house.kitchenAt.y - 0.6 ? 1 : 0; houseIn += (inHouse - houseIn) * Math.min(1, dt * 2.5);
+      audio.walk(mv, controller.grounded, mv / Math.max(dt, 1e-3), inHouse || inNow ? 'wood' : surf, inHouse || inNow ? 0 : weather.wet);
       audioState.wind = rig.wind; audioState.pondDist = pondD; audioState.rain = weather.rain; audioState.wet = weather.wet; audioState.indoors = inside; audioState.altitude = Math.min(1, Math.max(0, cp.y / 240)); audioState.night = night;
-      audioState.era = era.era; audio.update(dt, audioState);
+      const E = audioState.eras; E.fill(0); E[era.era] = 1; if (era.active) { E[era.era] = 1 - era.progress; E[era.target] += era.progress; }
+      let sd = 1e9, hall = halls[0]; for (const h of halls) { const d = Math.hypot(h.x - cp.x, h.z - cp.z); if (d < sd) { sd = d; hall = h; } } audioState.shrine = sd; if (hall !== nearHall) { nearHall = hall; audio.place('shrine', hall.x, hy(hall.x, hall.z) + 3, hall.z); }
+      if (house && inHouse) { audio.place('kettle', house.kitchenAt.x - 3.3, house.kitchenAt.y + 1, house.kitchenAt.z - 1.3); audio.place('clock', house.kitchenAt.x + 1.5, house.kitchenAt.y + 1.8, house.kitchenAt.z - 3); }
+      if (speaker?.visible) audio.place('guardian', speaker.place.x, speaker.place.y, speaker.place.z);
+      audioState.house = houseIn; audioState.speaking = !!journey?.speech.busy; audioState.mood = speaker?.visible ? speaker.mood : 'calm'; audio.listen(camera.position.x, camera.position.y, camera.position.z, -Math.sin(controller.yaw), -Math.cos(controller.yaw)); audio.update(dt, audioState);
     }
     fx.update(dt, innerHeight);
     // sun -> view space (leaf translucency) and screen space (god rays)
@@ -512,7 +532,7 @@ async function main(): Promise<void> {
     finish.sun.tint.copy(sun.color).lerp(goldTint, 0.5);
     // static-shadow policy: re-render the sun's shadow map only when it can have changed (see shadowDirty), while a transition or a hall is animating, or every 0.6 s as a safety net
     shadowFrames++; shadowAge += dt;
-    if (shadowDirty || era.active || inside !== inNow || shadowAge > 0.6) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowAge = 0; shadowRenders++; }
+    if (shadowDirty || era.active || inside !== inNow || shadowAge > tier.shadowEvery) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowAge = 0; shadowRenders++; }
     // ground cover that is already faded out is moved off the camera's layer so it costs no draw call (and no vertex work)
     coverAcc += dt;
     if (coverAcc > 0.3 && warmed) {
@@ -575,6 +595,7 @@ async function main(): Promise<void> {
       else if ((controller.pos.x - lookout.x) ** 2 + (controller.pos.z - lookout.z) ** 2 < 144) best = lookout;
       if (!trailTold && !era.active && controller.locked && (controller.pos.x - world.trail.fork.x) ** 2 + (controller.pos.z - world.trail.fork.z) ** 2 < 49) { trailTold = true; toast(hud.bilingual ? 'Side path: Zen Koi Garden and valley lookout  ·  脇道：錦鯉の庭・見晴らし台' : 'Side path: Zen Koi Garden and valley lookout', 5); }
       const cur = packAt(era.era), label = era.active ? `⏳ ${eraLabel(era.era, false)} → ${eraLabel(era.target, false)}  ${(era.progress * 100).toFixed(0)}%` : eraLabel(era.era, hud.bilingual);
+      settings.live(() => `${(1000 / hud.avgMs).toFixed(0)} fps · ${hud.avgMs.toFixed(1)} ms · ${renderer.domElement.width} × ${renderer.domElement.height} · ${tierName}${idleOn && !controller.locked ? '  (15 fps while idle · 待機中)' : ''}`);
       hud.draw(renderer, controller.pos.y, best, label + `  · ${weather.label.en}` + (aoOn ? '' : '  · AO off'), cur.locationLabel, cur.elevationLabel, tierText);
     }
     // adaptive quality: sustained frame time over budget -> render scale down a step; at the floor -> the next lower tier
@@ -622,6 +643,19 @@ async function main(): Promise<void> {
   warmed = true;
   renderer.setRenderTarget(null);
   applyTier(tierName, tierWhy);
+  // auto: measure what a frame really costs here and start at the right tier and resolution instead of finding out while playing
+  if (requested === 'auto' && adaptive.enabled && !document.hidden) {
+    const gl = renderer.getContext(), px = new Uint8Array(4), one = (): number => { const t = performance.now(); composer.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };   // reading a pixel back waits for the GPU
+    const cost = (): number => { one(); one(); let m = 1e9; for (let i = 0; i < 7; i++) m = Math.min(m, one()); return m; };           // the fastest one: what else the computer is doing just now must not decide
+    try {
+      setLoad(98, 'Measuring this device…');
+      let ms = cost(), got = adaptive.startFrom(ms, tier.budgetMs, tier.minScale); const first = tierName, at = ORDER.indexOf(first);
+      if (got === 'higher' && at > 0 && detected.why !== 'mobile device' && !detected.why.startsWith('too slow')) {
+        applyTier(ORDER[at - 1], ''); ms = cost(); if (adaptive.startFrom(ms, tier.budgetMs, tier.minScale) === 'lower' || adaptive.scale < 1) { applyTier(first, tierWhy); adaptive.startFrom(cost(), tier.budgetMs, tier.minScale); }
+      } else for (let n = at + 1; got === 'lower' && n < ORDER.length; n++) { applyTier(ORDER[n], ''); applyShading(); ms = cost(); got = adaptive.startFrom(ms, tier.budgetMs, tier.minScale); }
+      tierWhy = `measured ${ms.toFixed(1)} ms a frame on this device`; applyRes();
+    } catch (err) { console.info('start-up measurement skipped:', err); }
+  }
   journey?.begin();                            // the saved stage, or the first one
   setLoad(100, 'Ready');
   if (loadEl) { loadEl.style.opacity = '0'; setTimeout(() => loadEl.remove(), 600); }

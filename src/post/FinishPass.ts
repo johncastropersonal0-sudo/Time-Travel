@@ -46,6 +46,9 @@ export class FinishPass extends Pass {
   time = 0;
   /** 0 .. 1: looking into a bright daytime sky; its glow then lies over the whole picture like fog, so the bloom is held back */
   veil = 0;
+  /** the sun shafts are drawn at 1/n of the resolution (quality tier) */
+  private raysDiv = 2; private size: [number, number] = [1, 1];
+  setRays(on: boolean, div: number): void { this.rays = on; if (div !== this.raysDiv) { this.raysDiv = div; this.shafts.setSize(Math.max(1, Math.floor(this.size[0] / div)), Math.max(1, Math.floor(this.size[1] / div))); } }
   private quad = new FullScreenQuad();
   private shafts = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private levels = KERNELS.map(() => [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })));
@@ -108,7 +111,7 @@ export class FinishPass extends Pass {
   /** `w`, `h` are drawing-buffer pixels (the composer already applies the pixel ratio) */
   override setSize(w: number, h: number): void {
     this.ldr.setSize(w, h); this.smaa.setSize(w, h);
-    this.shafts.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    this.size = [w, h]; this.shafts.setSize(Math.max(1, Math.floor(w / this.raysDiv)), Math.max(1, Math.floor(h / this.raysDiv)));
     this.levels.forEach((pair, i) => { const k = 4 << i; for (const t of pair) t.setSize(Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k))); });
     this.glow.setSize(this.levels[0][0].width, this.levels[0][0].height);
     this.bright.uniforms.uTexel.value.set(1 / w, 1 / h);

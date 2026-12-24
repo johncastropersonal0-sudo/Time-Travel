@@ -4,6 +4,7 @@ import { ERA_DATA } from '../era/EraData';
 import { packAt } from '../packs/registry';
 import type { LandmarkId, Text } from '../packs/schema';
 import type { EraId } from '../materials/Weathering';
+import { keys } from '../core/Keys';
 
 const LANTERN_REACH = 3.4;   // metres
 const LANTERN_AIM = 0.72;    // cos of aim cone
@@ -51,7 +52,7 @@ export class Interactor {
     if (!ask) { ask = this.home?.aim(cam, fwd) ?? null; home = !!ask; }
     let charm = false; if (!ask) { ask = this.charm?.aim(cam, fwd) ?? null; charm = !!ask; }
     if (ask) {
-      if (ask !== this.asked || this.askedBi !== this.bilingual()) { this.asked = ask; this.askedBi = this.bilingual(); this.askedText = this.askedBi ? `E · ${ask.en}  /  ${ask.ja}` : `E · ${ask.en}`; }
+      if (ask !== this.asked || this.askedBi !== this.bilingual()) { this.asked = ask; this.askedBi = this.bilingual(); this.askedText = this.askedBi ? `${keys.label('interact')} · ${ask.en}  /  ${ask.ja}` : `${keys.label('interact')} · ${ask.en}`; }
       this.action = charm ? 'charm' : home ? 'home' : 'story'; this.setPrompt(this.askedText); this.fadeNote(dt, cam);
       return;
     }
@@ -72,10 +73,10 @@ export class Interactor {
     if (best >= 0) {
       this.action = 'lantern'; this.target = best;
       const lit = off[best] < 0.5;
-      this.setPrompt(lit ? (bi ? 'E · Snuff the lantern  /  火を消す' : 'E · Snuff the lantern') : (bi ? 'E · Light the lantern  /  火を灯す' : 'E · Light the lantern'));
+      this.setPrompt(lit ? (bi ? `${keys.label('interact')} · Snuff the lantern  /  火を消す` : `${keys.label('interact')} · Snuff the lantern`) : (bi ? `${keys.label('interact')} · Light the lantern  /  火を灯す` : `${keys.label('interact')} · Light the lantern`));
     } else if (lm) {
       this.action = 'note'; this.landmark = lm;
-      this.setPrompt(this.noteFor === lm ? '' : (bi ? 'E · Read the note  /  案内を読む' : 'E · Read the note'));
+      this.setPrompt(this.noteFor === lm ? '' : (bi ? `${keys.label('interact')} · Read the note  /  案内を読む` : `${keys.label('interact')} · Read the note`));
     } else { this.action = 'none'; this.setPrompt(''); }
     this.fadeNote(dt, cam);
   }

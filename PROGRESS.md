@@ -1,3 +1,63 @@
+# GAME UPGRADE (branch `feat/game-upgrade`, started 2026-12-24)
+
+Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens in a separate git worktree, `/Users/johnmarkcastro/Time-Travel-Upgrade`, because another session was editing the main folder at the same time; `main` and its uncommitted files are untouched.
+
+## Rules (copy of the task's rules; they never bend)
+- **Git:** never stash, overwrite or discard uncommitted work. Work only on `feat/game-upgrade`; never merge to `main` or push without explicit human approval after the Final Checks.
+- **Resuming:** read this file and `git log -5`; if the tree is dirty, preserve everything, stop and report. When clean, go on from the first step that is not `DONE`.
+- **Priority when things compete:** 1. gameplay stability and 1900 trees. 2. Frame time (at most +0.3 ms per step on `medium`, never a regression on weak devices). 3. Accessibility and bilingual text. 4. Core features before decoration (tier down or defer honestly).
+- **Trees:** 1900 in every era; `npm run verify:visual -- --gpu` must keep proving it.
+- **Performance:** instanced meshes, merged geometry, shared materials, shader tricks; no more than a handful of real-time lights; no per-frame allocations. Everything that costs frame time is gated by the tiers (`src/core/Quality.ts`) and the auto performance mode. Measure before and after. A step over 0.3 ms on medium is optimised, switched off on medium/low, or deferred and logged.
+- **Assets:** everything really created, wired up and included; procedural textures, geometry and Web Audio preferred; no dead paths.
+- **DONE means:** works end to end in the live build, settings persist, respects tiers, reduced motion and EN/JA, and all checks pass. No stubs. What does not fit is deferred honestly.
+- **Visual and story integrity:** no visible downgrade on high. Do not replace the lantern, torii or koi models. Do not edit existing story text or pack data; new text of steps 5 to 7 is logged under `## New Story Text`.
+- **After each step:** `npx tsc --noEmit`, `npm run test:packs`, build, the step's checks; regression of the five stages, era travel, guardian and `?world`; look at the screenshots; mark it `DONE` here with decisions and frame-time delta; commit locally (message ends with `Co-Auth-By: Claude <noreply@anthropic.com>`).
+- **Autonomy:** no questions; pick the sensible default and write it down. Stop only for a real failure that cannot be fixed or a dirty tree.
+- **Concurrency:** never two verify or capture scripts at once; never edit `src/` while one runs against the dev server. Temporary files go to the scratchpad.
+- **Security:** no API key, passcode or `.env.local` content in the repo or build; `/play/` holds only salted hashes; `claude-kit/dev-names.txt` stays out of git.
+- **Accessibility and language:** every new setting is remembered, works with the keyboard and respects prefers-reduced-motion; every new label, caption and text is English and Japanese.
+
+## Status Tracker
+- Step 1 settings, auto performance, safety: DONE
+- Step 2 sound: DONE
+- Step 3a sky, time of day, weather, wetness: IN_PROGRESS
+- Step 3b wind, particles, surface detail: PENDING
+- Step 4 movement and feel: PENDING
+- Step 5 charm and collectables: PENDING
+- Step 6 world mode, house, photo mode: PENDING
+- Step 7 story and ending polish: PENDING
+- Step 8 accessibility: PENDING
+- Final Checks: PENDING
+
+## Baseline numbers
+Commit 4d39357, Apple A18 Pro (Metal), 1920 x 1080, modern era, golden hour, dynamic resolution off. Measured with `claude-kit/scripts/compare-frame.mjs`: draw a frame, wait until the GPU has finished it, fastest tenth of 24 frames, best of 4 rounds. The display was asleep during the night, which lowers the GPU clock, so the absolute numbers are higher than in daytime play; the differences between two builds are what counts. Baseline against itself gives 0.1 to 0.2 ms, which is the accuracy.
+
+| tier | senbon | honden | yotsutsuji | mean |
+|---|---|---|---|---|
+| high | 21.1 ms | 19.8 ms | 19.5 ms | 20.1 ms (50 fps) |
+| medium | 20.5 ms | 19.1 ms | 18.2 ms | 19.3 ms (52 fps) |
+| low | 12.7 ms | 14.0 ms | 11.0 ms | 12.6 ms (80 fps) |
+
+`tsc` clean and `test:packs` 659 checks at the baseline. `verify:world` failed at the baseline in 2 places (it still expected the one-storey house that has since become the tree house); the check was corrected, not the game.
+
+## New Story Text
+(every new bilingual story, fortune, poem, letter and guardian line of this upgrade)
+
+## Upgrade log
+
+### 1. Steps 1 and 2 (one commit: both touch the same files)
+**Step 1, settings and performance.** One data-driven panel (O) with picture, sound, comfort, controls and keys; new: battery saver 60/30 fps, language, camera sway, flash limit, live fps line, rebindable keys (`src/core/Keys.ts`; a clash swaps the two keys and says so, reserved keys are refused, reset to defaults). Auto quality measures real frames while loading and starts at the right tier and resolution, then keeps adapting. Low-tier savers: sun shafts at 1/3 and 1/4 resolution, shadow map redrawn less often, shorter ground cover, lower phone pixel-ratio cap, half the frames after a minute untouched, nothing drawn or heard in a hidden tab.
+- Decision: keys are remapped in one capture listener to the standard codes, so every existing key handler (and `verify:journey`) works unchanged.
+- Decision: AO stays half resolution on high and medium and off on low, as before.
+
+**Step 2, sound.** All made in code (`src/audio/Audio.ts`, `Music.ts`): per-era beds that cross-fade with time travel, cicadas by day and crickets at night, footsteps on stone, gravel, wood, earth, grass, wet and snow, bell with an echo off the mountain, 3D positions for water, lanterns, guardian, kettle, clock and shrine, chant and flute near the halls, muffled sound indoors with rain on the roof, ambience that steps back while the guardian speaks, and quiet music in the scale of the era. The guardian's light swells with its voice, using one of the four existing lamp lights. Captions for 18 kinds of sound, bilingual.
+- Decision: music is on by default at a low level (no measurable frame time) and has its own slider.
+
+**Frame time, both steps together** (baseline -> now): high 20.13 -> 20.37 ms (+0.23), medium 19.27 -> 18.90 ms (-0.37, noise), low 12.57 -> 12.63 ms (+0.07).
+**Checks:** tsc, 659 pack checks, `verify-upgrade --only=settings,sound` (new), `verify:world`, `verify:journey`; trees 1900 in every era.
+
+---
+
 # PROGRESS — Fushimi Inari upgrade
 
 ## How we name things (to avoid confusion)

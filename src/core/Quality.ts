@@ -31,16 +31,25 @@ export interface Tier {
   coats: boolean;
   /** how much earlier the coarser copies of far-away things are used (StaticDetail.ts) */
   coarse: number;
+  /** the sun shafts are drawn at 1/n of the resolution (they are soft by nature) */
+  raysDiv: 2 | 3 | 4;
+  /** seconds after which the sun's shadow map is redrawn even when nothing seems to have changed */
+  shadowEvery: number;
   /** frame time (ms) above which, with the render scale already at its lowest, the next lower tier takes over */
   budgetMs: number;
 }
 
 export const TIERS: Record<TierName, Tier> = {
-  high:   { pixelRatioCap: 1.5, minScale: 0.7,  msaa: 4, shadow: 'medium',   ao: true,  rays: true,  bloom: true,  planar: true,  lod: 1.0,  cover: 1.0,  particles: 1.0,  lamps: 4, coats: true,  coarse: 1,   budgetMs: 16.6 },
-  medium: { pixelRatioCap: 1.0, minScale: 0.6, msaa: 2, shadow: 'low', ao: true,  rays: true,  bloom: true,  planar: true,  lod: 0.8,  cover: 0.9,  particles: 0.7,  lamps: 4, coats: true,  coarse: 1,   budgetMs: 20 },
-  low:    { pixelRatioCap: 1.0, minScale: 0.5,  msaa: 0, shadow: 'minimal',    ao: false, rays: false, bloom: false, planar: false, lod: 0.6,  cover: 0.75, particles: 0.4,  lamps: 2, coats: false, coarse: 1.8, budgetMs: 30 },
+  high:   { pixelRatioCap: 1.5, minScale: 0.7,  msaa: 4, shadow: 'medium',   ao: true,  rays: true,  bloom: true,  planar: true,  lod: 1.0,  cover: 1.0,  particles: 1.0,  lamps: 4, coats: true,  coarse: 1,   raysDiv: 2, shadowEvery: 0.6, budgetMs: 16.6 },
+  medium: { pixelRatioCap: 1.0, minScale: 0.6, msaa: 2, shadow: 'low', ao: true,  rays: true,  bloom: true,  planar: true,  lod: 0.8,  cover: 0.9,  particles: 0.7,  lamps: 4, coats: true,  coarse: 1,   raysDiv: 3, shadowEvery: 0.6, budgetMs: 20 },
+  low:    { pixelRatioCap: 1.0, minScale: 0.5,  msaa: 0, shadow: 'minimal',    ao: false, rays: false, bloom: false, planar: false, lod: 0.6,  cover: 0.75, particles: 0.4,  lamps: 2, coats: false, coarse: 1.8, raysDiv: 4, shadowEvery: 1.5, budgetMs: 30 },
 };
 export const ORDER: TierName[] = ['high', 'medium', 'low'];
+
+/** phones and tablets: small dense screens, a weak and easily heated GPU */
+export const isMobile = (): boolean => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+/** the pixel ratio a tier starts from; lower on phones, whose pixels are too small to see one by one */
+export const pixelRatio = (t: Tier): number => Math.min(window.devicePixelRatio || 1, isMobile() ? Math.min(t.pixelRatioCap * 0.85, 1.2) : t.pixelRatioCap);
 
 /** `?quality=` wins, then the choice stored in the settings panel; 'auto' means "decide from the device" */
 export function requestedTier(stored: string | null): TierName | 'auto' {
@@ -66,9 +75,8 @@ function fromDevice(gl: WebGLRenderingContext | WebGL2RenderingContext): { tier:
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
   const nav = navigator as Navigator & { deviceMemory?: number };
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   if (/SwiftShader|llvmpipe|Software|softpipe/i.test(gpu)) return { tier: 'low', why: `software renderer (${gpu})` };
-  if (mobile) return { tier: 'low', why: 'mobile device' };
+  if (isMobile()) return { tier: 'low', why: 'mobile device' };
   if ((nav.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4) return { tier: 'low', why: 'few cores / little memory' };
   if (/NVIDIA|GeForce|RTX|GTX|Radeon RX|Radeon Pro/i.test(gpu)) return { tier: 'high', why: `discrete GPU (${gpu})` };
   return { tier: 'medium', why: `integrated / unknown GPU (${gpu || 'unknown'})` };
@@ -100,17 +108,19 @@ export class AdaptiveQuality {
   /** frame interval of the display (ms), measured while loading */
   refreshMs = 1000 / 60;
   private wait = 12; private tried = false;
+  /** seconds left of the quick start: right after loading it reacts within a second */
+  private early = 8;
   constructor(public enabled = true) {}
   get scale(): number { return AdaptiveQuality.STEPS[this.stepIdx]; }
   /** returns 'scale' | 'tier' when something should change */
   update(dt: number, avgMs: number, budgetMs: number, minScale: number): 'scale' | 'tier' | null {
     if (!this.enabled) return null;
-    this.cool = Math.max(0, this.cool - dt);
+    this.cool = Math.max(0, this.cool - dt); this.early = Math.max(0, this.early - dt);
     const goal = Math.max(AdaptiveQuality.TARGET_MS, this.refreshMs * 1.02);
     if (avgMs > goal * 1.08) { this.over += dt; this.under = 0; } else { this.over = 0; this.under = avgMs < goal * 1.03 ? this.under + dt : 0; }
     if (this.cool > 0) return null;
-    if (this.over > 2.5) {
-      this.over = 0; this.cool = 3;
+    if (this.over > (this.early > 0 ? 1 : 2.5)) {
+      this.over = 0; this.cool = this.early > 0 ? 1.2 : 3;
       if (this.tried) { this.wait = Math.min(this.wait * 2, 300); this.tried = false; }
       const next = AdaptiveQuality.STEPS[this.stepIdx + 1];
       if (next !== undefined && next >= minScale - 1e-6) { this.stepIdx++; return 'scale'; }
@@ -118,6 +128,15 @@ export class AdaptiveQuality {
     }
     if (this.under > this.wait && this.stepIdx > 0) { this.under = 0; this.cool = 3; this.stepIdx--; this.tried = true; return 'scale'; }
     return null;
+  }
+  /** what one frame costs here (ms, measured while loading) decides where to start: the largest step that should reach the goal, 'lower' when even the smallest is too slow for this tier, 'higher' when there is a lot of room */
+  startFrom(ms: number, budgetMs: number, minScale: number): 'lower' | 'higher' | 'ok' {
+    if (!this.enabled) return 'ok';
+    const goal = Math.max(AdaptiveQuality.TARGET_MS, this.refreshMs), at = (s: number): number => ms * (0.3 + 0.7 * s * s);      // about 70 % of a frame grows with the number of pixels
+    if (ms < goal * 0.42) return 'higher';
+    const steps = AdaptiveQuality.STEPS.filter((s) => s >= minScale - 1e-6), i = steps.findIndex((s) => at(s) <= goal * 0.95);
+    this.stepIdx = i < 0 ? steps.length - 1 : i; this.cool = 1; this.early = 8;
+    return i < 0 && at(steps[steps.length - 1]) > budgetMs * 1.4 ? 'lower' : 'ok';                  // clearly too slow; a close call is left to the control while playing
   }
   reset(): void { this.stepIdx = 0; this.wait = 12; this.tried = false; this.over = this.under = 0; this.cool = 3; }
 }

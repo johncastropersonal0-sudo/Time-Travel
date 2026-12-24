@@ -10,10 +10,13 @@ const WALK = 2.6, BRISK = 4.6, CROUCH_SPEED = 1.3;
 /** (forward, right) offsets in metres sampled for camera clearance */
 const CLEAR_TAPS = [0, 0, 0.35, 0, 0.7, 0, 0.45, 0.4, 0.45, -0.4, 0, 0.45, 0, -0.45, -0.3, 0];
 
+const size1 = (s: number): boolean => s > 0.5 && s < 2;
+
 /** First-person controller: pointer-lock look, WASD, Shift brisk, C crouch; eye = groundY + 1.7 / 0.9 (damped). */
 export class Controller {
   /** analog input from a gamepad (see Gamepad.ts); null without one */ pad: { mx: number; my: number; lx: number; ly: number; active: boolean } | null = null;
   yaw = 0; pitch = 0; sens = 1; invertY = false;
+  /** the view sways a little, like a person who stands or walks (a setting; off with reduced motion) */ sway = 0; private swayT = 0; private swayK = 0; private roll = 0; private nod = 0;
   readonly pos = new THREE.Vector3();   // feet position (y = ground surface)
   eyeY = 0;
   crouch = false;
@@ -133,9 +136,15 @@ export class Controller {
       if (this.pos.y <= g && this.vy <= 0) { this.pos.y = g; this.grounded = true; this.vy = 0; }
     }
 
+    this.swaying(dt);
     const target = this.pos.y + this.eye;
     this.eyeY += (target - this.eyeY) * (1 - Math.exp(-(this.grounded ? 14 : 40) * dt));
     this.apply();
+  }
+
+  private swaying(dt: number): void {
+    this.swayK += ((this.locked && size1(this.size) ? this.sway : 0) - this.swayK) * Math.min(1, dt * 2); if (this.swayK < 0.002) { this.swayK = this.roll = this.nod = 0; return; }
+    this.swayT += dt; const t = this.swayT, k = this.swayK; this.roll = (Math.sin(t * 0.63) * 0.0026 + Math.sin(t * 1.07 + 1.3) * 0.0012) * k; this.nod = (Math.sin(t * 0.81 + 0.7) * 0.0022 + Math.sin(t * 1.9) * 0.0008) * k;
   }
 
   /**
@@ -152,7 +161,7 @@ export class Controller {
   private apply(): void {
     this.eyeY = Math.max(this.eyeY, this.clearance());
     this.camera.position.set(this.pos.x, this.eyeY, this.pos.z);
-    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.camera.rotation.set(this.pitch + this.nod, this.yaw, this.roll);
     this.moved?.();
   }
 }

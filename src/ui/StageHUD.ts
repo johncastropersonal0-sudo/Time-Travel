@@ -1,4 +1,5 @@
 import type { StagePack, Text } from '../packs/schema';
+import { keys } from '../core/Keys';
 
 const CSS = `
 #stage{position:fixed;top:76px;right:14px;width:min(290px,42vw);padding:11px 14px 12px;border-radius:10px;background:rgba(12,10,8,.5);color:#f1e6d0;font-size:12px;line-height:1.5;pointer-events:none;opacity:0;transition:opacity .5s;z-index:20}
@@ -37,7 +38,7 @@ export class StageHUD {
   constructor(private note: (title: Text, sub: string, text: Text) => void) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.box.id = 'stage'; this.cardEl.id = 'card'; this.fadeEl.id = 'fade'; this.box.setAttribute('aria-live', 'polite'); this.cardEl.setAttribute('aria-live', 'polite');
-    document.body.append(this.box, this.cardEl, this.fadeEl);
+    document.body.append(this.box, this.cardEl, this.fadeEl); keys.listeners.push(() => this.draw());
   }
   private el(tag: string, cls: string, text: string, to: HTMLElement): HTMLElement { const e = document.createElement(tag); e.className = cls; e.textContent = text; to.append(e); return e; }
 
@@ -54,7 +55,7 @@ export class StageHUD {
     if (what) this.el('div', '', what.en, w).style.marginTop = '4px';
     this.dist = this.el('div', 'di', '', w); this.lastDist = -2;
     const ks = this.el('div', 'ks', '', b), key = (k: string, what: string): void => { const d = this.el('div', '', '', ks); this.el('b', '', k, d); d.append(what); };
-    key('H', bi ? 'hint ヒント' : 'hint'); key('L', bi ? '日本語 off' : '日本語 on');
+    key(keys.label('hint'), bi ? 'hint ヒント' : 'hint'); key(keys.label('language'), bi ? '日本語 off' : '日本語 on');
   }
   /** the machine is running: nothing to look for */
   working(): void { this.box.classList.remove('on'); }
