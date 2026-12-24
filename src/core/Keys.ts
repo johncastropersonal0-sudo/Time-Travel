@@ -14,6 +14,8 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
   { id: 'crouch', code: 'KeyC', en: 'Crouch', ja: 'しゃがむ', group: 'move' },
   { id: 'interact', code: 'KeyE', en: 'Use / inspect', ja: '使う・調べる', group: 'act' },
   { id: 'hint', code: 'KeyH', en: 'Ask for a hint', ja: 'ヒントを聞く', group: 'act' },
+  { id: 'autowalk', code: 'KeyY', en: 'Walk by itself (hold)', ja: '自動歩行（長押し）', group: 'move' },
+  { id: 'bow', code: 'KeyU', en: 'Bow', ja: 'お辞儀', group: 'act' },
   { id: 'reset', code: 'KeyR', en: 'Back to the stage start', ja: '段の始めに戻る', group: 'act' },
   { id: 'weather', code: 'KeyV', en: 'Weather and light', ja: '天気と光', group: 'view' },
   { id: 'language', code: 'KeyL', en: 'Japanese labels', ja: '日本語表示', group: 'view' },

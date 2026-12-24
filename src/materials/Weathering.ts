@@ -505,11 +505,11 @@ if (wxPm > 0.01) { // standing water is level; rain rings and a little wind move
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (wxPm > 0.01 && uLamp[0].w > 0.0) { // the lamps next to the player stand in the puddles as long shaky streaks
-  vec3 wxR = reflect(normalize(vWP - cameraPosition), normalize(vec3(wxRip.x, 1.0, wxRip.y)));
+  vec3 wxR = reflect(normalize(vWP - cameraPosition), normalize(vec3(wxRip.x * 0.3, 1.0, wxRip.y * 0.3)));
   for (int i = 0; i < 4; i++) {
     vec3 wxL = uLamp[i].xyz - vWP; float dl = length(wxL); wxL /= dl;
     vec2 a = normalize(wxR.xz + 1e-4), b = normalize(wxL.xz + 1e-4); float side = 1.0 - dot(a, b), up = wxR.y - wxL.y;
-    totalEmissiveRadiance += uLampCol * uLamp[i].w * wxPm * exp(-side * 420.0 - up * up * 16.0) * smoothstep(16.0, 3.0, dl);
+    totalEmissiveRadiance += uLampCol * uLamp[i].w * wxPm * exp(-side * 260.0 - up * up * 11.0) * smoothstep(16.0, 3.0, dl);
   }
 }
 #ifdef WX_SSS

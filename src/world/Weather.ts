@@ -87,7 +87,7 @@ interface Over { sun: number; hemi: number; env: number; fog: number; exposure: 
 const O = (o: Partial<Over>): Over => ({ sun: 1, hemi: 1, env: 1, fog: 1, exposure: 1, cloud: 0, tint: 0xffffff, tintK: 0, sat: 1, wet: 0, rain: 0, snow: 0, drift: 0, birds: 1, flies: 1, soft: 1, ...o });
 const OVER: Record<Exclude<SkyId, 'auto' | 'clear'>, Over> = {
   mist: O({ sun: 0.72, fog: 2.1, cloud: 0.3, tint: 0xd8dcd6, tintK: 0.3, sat: 0.94, soft: 1.5, birds: 0.7 }),
-  rain: O({ sun: 0.4, hemi: 1.05, env: 0.75, fog: 1.6, exposure: 1.05, cloud: 0.9, tint: 0x8e99a2, tintK: 0.55, sat: 0.9, wet: 0.9, rain: 1, birds: 0.1, flies: 0, soft: 2.2 }),
+  rain: O({ sun: 0.45, hemi: 1.2, env: 0.95, fog: 1.6, exposure: 1.22, cloud: 0.9, tint: 0x8e99a2, tintK: 0.55, sat: 0.9, wet: 0.9, rain: 1, birds: 0.1, flies: 0, soft: 2.2 }),
   snow: O({ sun: 0.55, hemi: 1.15, env: 1, fog: 1.45, cloud: 0.75, tint: 0xd2dae6, tintK: 0.5, sat: 0.86, snow: 1, birds: 0.4, flies: 0, soft: 1.9 }),
   drift: O({ drift: 1, fog: 1.12 }),
 };

@@ -4,6 +4,9 @@ const KEY = 'fushimi.sky';
 /** hours per second for the moving clock: a whole day in sixteen minutes */
 export const SLOW_DAY = 24 / 960;
 
+/** hours at which the fixed lights belong */
+export const HOUR_OF: Record<string, number> = { dawn: 5.6, morning: 7.5, noon: 12, golden: 16.6, sunset: 18.2, twilight: 19.3, moonlit: 21, overcast: 13, rain: 14, sunbeams: 10, goldenfog: 8, mossruin: 15 };
+
 /**
  * World mode: a small row above the era buttons with the hour of the day (drag it, or let it run) and what is in the air. Kept in the browser.
  * While the clock leads, the light follows it; choosing one of the fixed lights (V or the settings) takes the lead back.
@@ -32,10 +35,8 @@ export class SkyClock {
     s.addEventListener('change', () => s.blur()); setInterval(() => this.show(), 1000); changed();
   }
   private after(): void { this.show(); this.changed(); try { localStorage.setItem(KEY, JSON.stringify({ hour: this.w.hour, flow: this.w.flow > 0, sky: this.w.sky })); } catch { /* storage may be unavailable */ } }
-  /** hours at which the fixed lights belong, for the slider while no clock leads */
-  private static readonly AT: Record<string, number> = { dawn: 5.6, morning: 7.5, noon: 12, golden: 16.6, sunset: 18.2, twilight: 19.3, moonlit: 21, overcast: 13, rain: 14, sunbeams: 10, goldenfog: 8, mossruin: 15 };
   private show(): void {
-    const h = this.w.hour ?? SkyClock.AT[this.w.id] ?? 16.6; if (document.activeElement !== this.slider) this.slider.value = h.toFixed(1);
+    const h = this.w.hour ?? HOUR_OF[this.w.id] ?? 16.6; if (document.activeElement !== this.slider) this.slider.value = h.toFixed(1);
     this.out.textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   }
 }

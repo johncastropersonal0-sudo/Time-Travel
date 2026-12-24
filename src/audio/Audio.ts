@@ -201,12 +201,14 @@ export class AudioEngine {
     a.connect(low); b.connect(low); low.connect(g); g.connect(this.spots.shrine); os[0].onended = () => { for (const x of [...os, a, b, low, g]) x.disconnect(); };
   }
 
+  /** where between two footfalls the walk is, 0..1 (the head moves with it) */ phase = 0;
   /** call once per frame with the distance walked; plays a step each stride while grounded */
   walk(dist: number, grounded: boolean, speed: number, surface: Surface, wet: number): void {
-    if (!this.ctx || !grounded) { this.stride = 0; return; }
+    if (!grounded) { this.stride = this.phase = 0; return; }
     this.stride += dist;
     const len = speed > 4.5 ? 1.9 : speed < 1.6 ? 1.0 : 1.5;
-    if (this.stride >= len) { this.stride = 0; this.step(surface, wet, speed); }
+    if (this.stride >= len) { this.stride = 0; if (this.ctx) this.step(surface, wet, speed); }
+    this.phase = this.stride / len;
   }
 
   private env(g: GainNode, t0: number, peak: number, decay: number): void { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + decay); }

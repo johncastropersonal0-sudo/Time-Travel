@@ -52,7 +52,7 @@ void main() { gl_FragColor = vec4(vC * vL * uLight, 1.0);
   /** body, head, tail, beak and two wings of a sparrow, coloured per vertex: 60-odd triangles */
   private birdGeometry(): THREE.InstancedBufferGeometry {
     const pos: number[] = [], nor: number[] = [], tint: number[] = [], wing: number[] = [], add = (g: THREE.BufferGeometry, c: number, w = 0): void => {
-      const q = g.toNonIndexed(), P = q.attributes.position, N = q.attributes.normal, col = new THREE.Color(c);
+      const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position, N = q.attributes.normal, col = new THREE.Color(c);
       for (let i = 0; i < P.count; i++) { const belly = !w && P.getY(i) < 0.045 ? 1.6 : 1; pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); tint.push(col.r * belly, col.g * belly, col.b * belly); wing.push(w); }
     };
     add(new THREE.SphereGeometry(0.05, 6, 4).scale(0.8, 0.85, 1.35).translate(0, 0.06, 0), 0x7a5a3c); add(new THREE.SphereGeometry(0.03, 5, 4).translate(0, 0.105, 0.062), 0x6b3f22);

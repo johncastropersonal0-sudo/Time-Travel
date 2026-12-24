@@ -105,6 +105,15 @@ export class Journey implements Aimable {
   private serving = false;
   /** the ending is over and the player walks the mountain freely: the puzzles and the guardian are gone, a light shines on the summit */
   private finished = false;
+  /** calm mode: the mountain without puzzles, guardian and hints; the story waits where it was */
+  private resting = false; private get free(): boolean { return this.finished || this.resting; }
+  get calm(): boolean { return this.resting; }
+  /** possible only between two scenes of the story */
+  rest(on: boolean): boolean {
+    if (on === this.resting) return true; if (this.phase !== 'idle' || this.opening.active || this.era.active) return false;
+    this.resting = on; this.speech.stop(); this.hud.hideCard();
+    if (on) { this.titled = false; this.hud.working(); this.guardian.show(false); } else if (!this.finished) this.begin(); return true;
+  }
 
   constructor(pack: JourneyPack, private world: World, private era: EraTransitionManager, private player: Controller, private audio: AudioEngine, private hud: StageHUD) {
     this.group.name = 'journey';
@@ -178,7 +187,7 @@ export class Journey implements Aimable {
 
   // ---------------------------------------------------------------- the fire guardian
   /** H: the rest of what it is saying, or the next, more exact hint */
-  ask(): void { if (this.phase === 'ending' || this.finished || this.hud.hold || this.speech.skip() || this.phase !== 'idle') return; this.tell('calm'); }
+  ask(): void { if (this.phase === 'ending' || this.free || this.hud.hold || this.speech.skip() || this.phase !== 'idle') return; this.tell('calm'); }
   private tell(mood: Mood, first: readonly Say[] = []): void {
     const L = this.logic, c = L.nextClue, m = L.stage.machine, what = c ?? m;
     if (this.helpFor !== what.id) { this.helpFor = what.id; this.helped = 0; }
@@ -247,7 +256,7 @@ export class Journey implements Aimable {
   get busy(): boolean { return this.phase !== 'idle' || this.opening.active; }
   /** what the player is looking at, or null when it is nothing of the journey */
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
-    this.aimed.kind = 'none'; if (this.finished) return null;
+    this.aimed.kind = 'none'; if (this.free) return null;
     let best = -1, bc = AIM_CLUE;
     for (let i = 0; i < this.clues.length; i++) {
       const c = this.clues[i]; if (!c.root.visible || (c.prop.kind === 'relic' && !c.prop.mover.visible)) continue;
@@ -352,13 +361,13 @@ export class Journey implements Aimable {
     this.ending.update(dt, bilingual, talk, cam); this.flash.update(dt, this.speech.busy); this.wakeStep(dt);
     const opening = this.opening.active; this.opening.bilingual = bilingual;
     if (this.titled && !this.speech.busy && !opening) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
-    if (this.phase === 'idle' && !opening && !this.serving && !this.finished) this.watch(dt);
-    this.guardian.show(!this.finished && !this.flash.active && (this.phase === 'idle' || this.phase === 'run' || (this.phase === 'ending' && this.ending.guardianOn)));
+    if (this.phase === 'idle' && !opening && !this.serving && !this.free) this.watch(dt);
+    this.guardian.show(!this.free && !this.flash.active && (this.phase === 'idle' || this.phase === 'run' || (this.phase === 'ending' && this.ending.guardianOn)));
     this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy || opening || this.serving, talk);
     this.hud.update(dt, bilingual, this.phase === 'idle' ? Math.abs(this.targetS - this.walkS) : -1, Math.atan2(this.guide.x - cam.x, cam.z - this.guide.z) + yaw);
   }
   private reveal(s: Stand, a: EraId, b: EraId, out: number, into: number, cam: THREE.Vector3): boolean {
-    if (this.finished) { s.root.visible = false; return false; }
+    if (this.free) { s.root.visible = false; return false; }
     const k = s.era === a ? (a === b ? 1 : out) : s.era === b ? into : 0;
     s.root.visible = k > 0.01 && s.at.distanceToSquared(cam) < SHOW * SHOW;
     if (s.root.visible) s.root.scale.setScalar(k);
@@ -367,9 +376,9 @@ export class Journey implements Aimable {
 
   /** flames over the clues and the machine */
   private flames(px: number): void {
-    const L = this.logic, idle = this.phase === 'idle' && !this.finished, M = this.fire.count - 1, n = L.stage.clues.length; this.fire.resize(px);
+    const L = this.logic, idle = this.phase === 'idle' && !this.free, M = this.fire.count - 1, n = L.stage.clues.length; this.fire.resize(px);
     for (let i = 0; i < M; i++) { const on = i < n && idle, read = on && L.found.has(L.stage.clues[i].id); this.fire.set(i, read ? 0.2 : 0.58, on ? (read ? (L.stage.clues[i].prop === 'relic' ? 0 : 0.4) : 1) : 0, read ? 1 : 0); }
-    this.fire.set(M, 0.34 + 0.5 * this.run + (L.sealed ? 0 : 0.2), this.phase === 'travel' || this.phase === 'fade' || this.phase === 'ending' || this.finished ? 0 : L.sealed ? 0.28 : 1 + this.run, 0);
+    this.fire.set(M, 0.34 + 0.5 * this.run + (L.sealed ? 0 : 0.2), this.phase === 'travel' || this.phase === 'fade' || this.phase === 'ending' || this.free ? 0 : L.sealed ? 0.28 : 1 + this.run, 0);
   }
   /** where the guardian floats: ten metres further along the path towards the next thing, and beside it once the visitor is there */
   private lead(dt: number): void {

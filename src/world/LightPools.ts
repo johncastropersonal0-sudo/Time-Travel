@@ -34,7 +34,7 @@ float shine(float mask, vec3 p) { return aLit * mix(bit(mask, uEraA), bit(mask, 
       blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,       // what is there x (1 + light)
       vertexShader: `${common} attribute vec3 aUv; varying vec2 vP;
 void main() { vP = aUv.xy; vec4 mv = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vK = uAmt * shine(aUv.z, floor(position * 0.2)) * exp(mv.z * uFogK); }`,
-      fragmentShader: 'uniform vec3 uCol; varying vec2 vP; varying float vK; void main() { float d = dot(vP, vP); if (d > 1.0) discard; float f = (1.0 - d); gl_FragColor = vec4(uCol * f * f * vK * 9.0, 1.0); }',
+      fragmentShader: 'uniform vec3 uCol; varying vec2 vP; varying float vK; void main() { float d = dot(vP, vP); if (d > 1.0) discard; float f = (1.0 - d); gl_FragColor = vec4(uCol * f * f * vK * 4.2, 1.0); }',
     }));
     pools.name = 'light-pools'; pools.renderOrder = 3; pools.frustumCulled = false;
     const hp = new Float32Array(n * 3), hm = new Float32Array(n); spots.forEach((s, i) => { hp.set([s.at.x, s.at.y, s.at.z], i * 3); hm[i] = s.mask; });

@@ -26,6 +26,9 @@ export class Interactor {
   private action: 'none' | 'lantern' | 'note' | 'story' | 'home' | 'charm' = 'none';
   /** a note opens: whatever is said at the same place has to stop */
   onNote: (() => void) | null = null;
+  /** a lantern has been lit (or put out) */
+  onLantern: ((lit: boolean) => void) | null = null;
+  /** seconds the note of this place has been on offer: the prompt goes away by itself, E still works */ private offered = 0; private offeredAt = '';
   /** asked before lanterns and notes */
   story: Aimable | null = null;
   /** the playable house: asked after the journey, when the journey has nothing under the crosshair */
@@ -76,8 +79,9 @@ export class Interactor {
       this.setPrompt(lit ? (bi ? `${keys.label('interact')} · Snuff the lantern  /  火を消す` : `${keys.label('interact')} · Snuff the lantern`) : (bi ? `${keys.label('interact')} · Light the lantern  /  火を灯す` : `${keys.label('interact')} · Light the lantern`));
     } else if (lm) {
       this.action = 'note'; this.landmark = lm;
-      this.setPrompt(this.noteFor === lm ? '' : (bi ? `${keys.label('interact')} · Read the note  /  案内を読む` : `${keys.label('interact')} · Read the note`));
-    } else { this.action = 'none'; this.setPrompt(''); }
+      if (this.offeredAt !== lm) { this.offeredAt = lm; this.offered = 0; } this.offered += dt;
+      this.setPrompt(this.noteFor === lm || this.offered > 9 ? '' : (bi ? `${keys.label('interact')} · Read the note  /  案内を読む` : `${keys.label('interact')} · Read the note`));
+    } else { this.action = 'none'; this.offeredAt = ''; this.setPrompt(''); }
     this.fadeNote(dt, cam);
   }
   private fadeNote(dt: number, cam: THREE.Vector3): void {
@@ -93,7 +97,7 @@ export class Interactor {
     else if (this.action === 'charm') this.charm?.use();
     else if (this.action === 'lantern' && this.target >= 0) {
       const a = this.world.lanternOff, v = a.array as Float32Array;
-      v[this.target] = v[this.target] > 0.5 ? 0 : 1; a.needsUpdate = true;
+      v[this.target] = v[this.target] > 0.5 ? 0 : 1; a.needsUpdate = true; this.onLantern?.(v[this.target] < 0.5);
     } else if (this.action === 'note') {
       if (this.noteFor === this.landmark) this.hideNote(); else this.showNote(this.landmark);
     }

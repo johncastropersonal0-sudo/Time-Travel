@@ -16,6 +16,7 @@ export interface SettingsState {
   /** 'both': Japanese beside the English (key L) */ language: 'both' | 'en';
   /** slow sway of the view while standing and walking */ cameraSway: boolean;
   /** no flashes, no pulsing, no quick flicker */ flashLimit: boolean;
+  /** the head moves with the footfalls */ headBob: boolean; /** no puzzles, slow sky */ calm: boolean; tips: boolean; haptics: boolean;
   /** each era brings its own weather */ eraWeather: boolean; lensFlare: boolean; filmGrain: boolean;
 }
 export type SettingKey = keyof SettingsState;
@@ -54,6 +55,9 @@ const SECTIONS: Section[] = [
     { key: 'language', label: ['Language (L)', '言語'], options: [['both', 'English + Japanese', '英語＋日本語'], ['en', 'English only', '英語のみ']] },
     { key: 'reducedMotion', label: ['Reduce motion', '動きを減らす'], hint: ['No sway, fewer leaves and specks, calm time travel.', '揺れをなくし、葉や粒子を減らし、時間旅行も静かに。'], check: true },
     { key: 'cameraSway', label: ['Camera sway', '視点の揺れ'], check: true },
+    { key: 'headBob', label: ['Head moves with the steps', '歩みに合わせた揺れ'], check: true },
+    { key: 'calm', label: ['Calm mode', 'おだやかモード'], hint: ['The mountain without puzzles: the story waits, the sky moves slowly, and keys 1 to 4 travel through time.', '謎解きのない山歩き。物語は待ち、空はゆっくり移り、1〜4キーで時代を旅します。'], check: true },
+    { key: 'tips', label: ['Tips for the first minute', '最初の案内'], hint: ['Switch on to see them again.', 'もう一度見るにはオンにします。'], check: true },
     { key: 'flashLimit', label: ['Limit flashes', '光の点滅を抑える'], hint: ['For photosensitivity: no pulses, no quick flicker, soft fades.', '光に敏感な方へ：点滅やちらつきを抑えます。'], check: true },
     { key: 'highContrast', label: ['High contrast', 'ハイコントラスト'], check: true },
     { key: 'largeText', label: ['Large text', '大きな文字'], check: true },
@@ -61,6 +65,7 @@ const SECTIONS: Section[] = [
   { id: 'controls', title: ['Mouse and stick', '操作'], rows: [
     { key: 'mouseSens', label: ['Look sensitivity', '視点の感度'], range: [0.4, 2.5, 0.1], live: true },
     { key: 'invertY', label: ['Invert vertical look', '上下反転'], check: true },
+    { key: 'haptics', label: ['Vibration', '振動'], hint: ['Gamepads and phones that can: steps and bells.', '対応するゲームパッドとスマートフォン：足音と鐘。'], check: true },
   ] },
 ];
 
@@ -97,7 +102,7 @@ const CSS = `
 
 const DEFAULTS: SettingsState = {
   quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, music: 0.5, muted: false, reducedMotion: false, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false,
-  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, eraWeather: true, lensFlare: true, filmGrain: false,
+  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, headBob: true, calm: false, tips: true, haptics: true, eraWeather: true, lensFlare: true, filmGrain: false,
 };
 
 export class SettingsPanel {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BOUNDS, FAR, type World } from '../world/World';
 
-const EYE_STAND = 1.7, EYE_CROUCH = 0.9;
+const EYE_STAND = 1.7, EYE_CROUCH = 0.9, HEAD_STAND = 1.7, HEAD_CROUCH = 1.02;
 const PLAYER_R = 0.28;
 const ARROW_TURN = 1.9;                                         // radians a second the arrow keys turn the head
 const GRAVITY = 9.8, JUMP_V = 4.6; // ~1.08 m apex
@@ -17,6 +17,10 @@ export class Controller {
   /** analog input from a gamepad (see Gamepad.ts); null without one */ pad: { mx: number; my: number; lx: number; ly: number; active: boolean } | null = null;
   yaw = 0; pitch = 0; sens = 1; invertY = false;
   /** the view sways a little, like a person who stands or walks (a setting; off with reduced motion) */ sway = 0; private swayT = 0; private swayK = 0; private roll = 0; private nod = 0;
+  /** the head moves with the steps: how much (a setting) and where between two footfalls the walk is (0..1, from the sound of the steps) */ bob = 0; step = 0; private bobK = 0; private bobY = 0; private foot = 1; private lastStep = 0;
+  /** a bow: seconds since it began, -1 for none */ private bowT = -1; private bowPitch = 0; private bowY = 0;
+  /** walking by itself; `guide` gives the direction to turn to (or null), used while the player does not look around */ auto = false; guide: (() => number | null) | null = null; private looked = 9; private halted = 0; onAuto: ((on: boolean) => void) | null = null;
+  /** a touch screen has no mouse to capture: the game simply runs */ touch = false; private virtual = false;
   readonly pos = new THREE.Vector3();   // feet position (y = ground surface)
   eyeY = 0;
   crouch = false;
@@ -41,32 +45,39 @@ export class Controller {
   /** a cutscene holds the camera: it is called instead of walking, and the mouse does not turn the head */
   scene: ((dt: number, camera: THREE.PerspectiveCamera) => void) | null = null;
   /** take the mouse (needs a click; the browser refuses right after Esc, then the next click works) */
-  enter(): void { if (!this.locked) Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ }); }
+  enter(): void { if (this.locked) return; if (this.touch || typeof this.dom.requestPointerLock !== 'function') { this.virtual = this.locked = true; this.onLockChange?.(true); return; } Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ }); }
+
+  /** leave the walk without a captured mouse (the touch menu button) */
+  leave(): void { if (document.pointerLockElement) document.exitPointerLock(); else if (this.virtual) { this.virtual = this.locked = false; this.keys.clear(); this.onLockChange?.(false); } }
+  bow(): void { if (this.bowT < 0 && !this.scene && this.sway >= 0) this.bowT = 0; }
+  setAuto(on: boolean): void { if (on === this.auto) return; this.auto = on; this.halted = 0; this.onAuto?.(on); }
 
   constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement, private world: World) {
     camera.rotation.order = 'YXZ';
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (this.locked && e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.code === 'KeyC' && !e.repeat) this.crouch = !this.crouch;
+      if (e.code === 'KeyC' && !e.repeat) { if (this.crouch) { const c = this.world.colliders; c.head = HEAD_STAND; if (c.hit(this.pos.x, this.pos.z, PLAYER_R, this.pos.y) && !this.fly) c.head = HEAD_CROUCH; else this.crouch = false; c.head = HEAD_STAND; } else this.crouch = true; }   // no standing up under a low gate
+      if (e.code === 'KeyY') { if (!e.repeat) { if (this.auto) this.setAuto(false); else if (this.locked) this.held = performance.now(); } }
       if (e.code === 'Space' && !e.repeat && this.locked && this.grounded && !this.crouch) { this.jump(); e.preventDefault(); }
       if (e.code === 'KeyR' && !e.repeat) this.reset();
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyY') this.held = 0; });
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => {
-      if (!this.locked || this.scene) return;
+      if (!this.locked || this.scene) return; this.looked = 0;
       this.yaw -= e.movementX * 0.0022 * this.sens;
       this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - e.movementY * 0.0022 * this.sens * (this.invertY ? -1 : 1)));
     });
     document.addEventListener('pointerlockchange', () => {
-      this.locked = document.pointerLockElement === this.dom;
-      if (!this.locked) this.keys.clear();
+      this.locked = document.pointerLockElement === this.dom || this.virtual;
+      if (!this.locked) { this.keys.clear(); this.setAuto(false); }
       this.onLockChange?.(this.locked);
     });
     dom.addEventListener('click', () => this.enter());
   }
 
+  private held = 0;
   /** test hook: hold exactly these key codes (e.g. ['KeyW','ShiftLeft']) */
   holdKeys(codes: string[]): void { this.keys = new Set(codes); }
 
@@ -97,7 +108,14 @@ export class Controller {
     }
     const pd = this.locked && this.pad?.active ? this.pad : null;
     if (pd) { this.yaw -= pd.lx * dt * 2.6 * this.sens; this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch - pd.ly * dt * 2.0 * this.sens * (this.invertY ? -1 : 1))); }
-    const f = Math.max(-1, Math.min(1, (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + (pd ? pd.my : 0)));
+    if (this.held && performance.now() - this.held > 350 && k.has('KeyY')) { this.held = 0; this.setAuto(true); }
+    if (this.auto) {                              // walks along the path; looking around or a step back takes over again
+      if (k.has('KeyW') || k.has('KeyS') || this.hold || (pd && Math.abs(pd.my) > 0.3)) this.setAuto(false);
+      this.looked += dt; if (pd && (pd.lx || pd.ly)) this.looked = 0; const to = this.looked > 1.2 ? this.guide?.() ?? null : null;
+      if (to !== null) { const d = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw)); this.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * Math.min(0.9, Math.abs(d) * 1.8)); }
+      if (Math.hypot(this.vel.x, this.vel.y) < 0.4) { if ((this.halted += dt) > 2) this.setAuto(false); } else this.halted = 0;
+    }
+    const f = Math.max(-1, Math.min(1, (k.has('KeyW') || this.auto ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + (pd ? pd.my : 0)));
     const r = Math.max(-1, Math.min(1, (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + (pd ? pd.mx : 0)));
     const speed = (this.crouch && !this.fly ? CROUCH_SPEED : (k.has('ShiftLeft') || k.has('ShiftRight')) ? BRISK : WALK) * this.boost * size ** 0.75;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -116,6 +134,7 @@ export class Controller {
     }
     const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     const cur = this.pos.y, lim = giant ? Infinity : this.world.maxStep(), body = PLAYER_R * Math.min(1, size), drop = Math.max(0.45, 0.45 * size);
+    this.world.colliders.head = this.crouch ? HEAD_CROUCH : HEAD_STAND;
     const stuck = giant || this.world.colliders.hit(this.pos.x, this.pos.z, body, cur);
     const ok = (x: number, z: number) => {
       if (x < BOUNDS.x0 - this.roam || x > BOUNDS.x1 + this.roam || z < BOUNDS.z0 - this.roam || z > BOUNDS.z1 + this.roam) return false;
@@ -126,6 +145,7 @@ export class Controller {
     else if (ok(nx, this.pos.z)) { this.pos.x = nx; this.vel.y = 0; }
     else if (ok(this.pos.x, nz)) { this.pos.z = nz; this.vel.x = 0; }
     else this.vel.set(0, 0);
+    this.world.colliders.head = HEAD_STAND;
     const g = this.world.footAt(this.pos.x, this.pos.z, this.pos.y);
     if (this.grounded) {
       if (g < this.pos.y - drop) { this.grounded = false; this.vy = 0; } else this.pos.y = g;
@@ -136,10 +156,18 @@ export class Controller {
       if (this.pos.y <= g && this.vy <= 0) { this.pos.y = g; this.grounded = true; this.vy = 0; }
     }
 
-    this.swaying(dt);
+    this.swaying(dt); this.nodding(dt);
     const target = this.pos.y + this.eye;
     this.eyeY += (target - this.eyeY) * (1 - Math.exp(-(this.grounded ? 14 : 40) * dt));
     this.apply();
+  }
+
+  /** the head sinks a little at every footfall and leans over the foot that carries; a bow bends the view down and up again */
+  private nodding(dt: number): void {
+    const sp = Math.hypot(this.vel.x, this.vel.y), want = this.grounded && this.locked && size1(this.size) ? this.bob * Math.min(1, sp / WALK) * (this.crouch ? 0.5 : 1) : 0; this.bobK += (want - this.bobK) * Math.min(1, dt * 5);
+    if (this.step < this.lastStep - 0.3) this.foot = -this.foot; this.lastStep = this.step;
+    const s = Math.sin(Math.PI * this.step); this.bobY = this.bobK > 0.002 ? this.bobK * 0.026 * (s - 0.62) * (sp > 3.5 ? 1.35 : 1) : 0; if (this.bobK > 0.002) this.roll += this.foot * this.bobK * 0.0024 * s;
+    if (this.bowT >= 0) { this.bowT += dt; const t = this.bowT / 2.1, k = t >= 1 ? 0 : Math.sin(Math.PI * Math.min(1, t)) ** 1.4; this.bowPitch = -0.52 * k; this.bowY = -0.2 * k; if (t >= 1) { this.bowT = -1; this.bowPitch = this.bowY = 0; } }
   }
 
   private swaying(dt: number): void {
@@ -160,8 +188,8 @@ export class Controller {
 
   private apply(): void {
     this.eyeY = Math.max(this.eyeY, this.clearance());
-    this.camera.position.set(this.pos.x, this.eyeY, this.pos.z);
-    this.camera.rotation.set(this.pitch + this.nod, this.yaw, this.roll);
+    this.camera.position.set(this.pos.x, Math.max(this.eyeY + this.bobY + this.bowY, this.pos.y + 0.4), this.pos.z);
+    this.camera.rotation.set(Math.max(-1.55, this.pitch + this.nod + this.bowPitch), this.yaw, this.roll);
     this.moved?.();
   }
 }

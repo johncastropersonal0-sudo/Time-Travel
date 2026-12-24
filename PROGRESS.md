@@ -22,7 +22,7 @@ Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens 
 - Step 2 sound: DONE
 - Step 3a sky, time of day, weather, wetness: DONE
 - Step 3b wind, particles, surface detail: DONE
-- Step 4 movement and feel: PENDING
+- Step 4 movement and feel: DONE
 - Step 5 charm and collectables: PENDING
 - Step 6 world mode, house, photo mode: PENDING
 - Step 7 story and ending polish: PENDING
@@ -62,6 +62,12 @@ Commit 4d39357, Apple A18 Pro (Metal), 1920 x 1080, modern era, golden hour, dyn
 - Decision: cloud shadows, haze, flare and valley mist are off on low; puddles stay a high-only feature.
 - Decision: fog stays light everywhere (the owner found it too thick), so mist is air colour and valley banks, not a wall.
 **Frame time:** measured together with step 4, below.
+
+### 3. Step 4, movement and feel
+Gamepad and touch (two sticks and round buttons) with vibration for steps and bells; hold Z to look closer; hold Y to walk by itself along the path; head bob that follows the sound of the footfalls, and sway (both optional, off with reduced motion); seven low gates near the Okusha that only a crouching visitor passes (`LowGates.ts`); prompts fade when they are not needed; a first-minute tour that only points things out (`Tour.ts`); calm mode (no puzzles, the sky moves slowly, 1 to 4 travel through time). At the shrine (`Rites.ts`): washing the hands, bowing (U), a coin that rings, the bell on its rope, lighting lanterns.
+- Decision: `Things.ts` is one list of small usable things, asked after the story and the house, so nothing gets in the way of the five stages.
+**Frame time, baseline -> steps 1 to 4:** medium 19.40 -> 19.40 ms (+0.00; senbon -0.5, honden +0.7, yotsutsuji -0.2).
+**Checks:** tsc, `verify:journey` (all five stages, travel, reachability; its only complaints were 404s of texture names inside the tree house model, which the baseline has too and `vite preview` hides; fixed in step 6), `verify:world`, new parts `sky` and `feel` in `verify-upgrade`; pictures of eleven light and weather states next to the baseline.
 
 ---
 

@@ -9,7 +9,12 @@ import { LightPools } from './world/LightPools';
 import { GroundBirds } from './world/GroundBirds';
 import { Breath, StepPrints, ValleyMist } from './world/PathLife';
 import { patchSky, skyUniforms } from './world/NightSky';
-import { SkyClock } from './ui/SkyClock';
+import { HOUR_OF, SLOW_DAY, SkyClock } from './ui/SkyClock';
+import { Things } from './ui/Things';
+import { Tour, type TourNow } from './ui/Tour';
+import { Rites } from './story/Rites';
+import { Haptics, TouchControls } from './player/Touch';
+import { LowGates } from './world/LowGates';
 import { KoiSchool } from './world/Koi';
 import { Wildlife, MAX_BIRDS, MAX_BUTTERFLIES } from './world/Wildlife';
 import { PlanarReflection } from './world/Water';
@@ -218,7 +223,7 @@ async function main(): Promise<void> {
   const hud = new HUD(); hud.bilingual = settings.state.language === 'both'; hud.onLanguage = (b) => settings.sync({ language: b ? 'both' : 'en' });
   const bilingual = () => hud.bilingual;
   const yearTicker = new YearTicker(bilingual);
-  const interact = new Interactor(world, bilingual);
+  const interact = new Interactor(world, bilingual), seasonTint = new THREE.Color(1, 1, 1);
   // the journey: stages, clues and machines from the journey pack; without a usable pack the mountain can still be walked
   // ?world: the whole mountain with no story, in any era, and the bedroom of the ending standing on it for good
   const worldMode = new URLSearchParams(location.search).has('world');
@@ -339,7 +344,8 @@ async function main(): Promise<void> {
 
   let saved: { quality: SettingsState['quality']; fpsCap: SettingsState['fpsCap']; renderScale: number } | null = null;
   try { saved = JSON.parse(localStorage.getItem('fushimi.beforeSaver') ?? 'null') as typeof saved; } catch { /* storage may be unavailable */ }
-  const applyComfort = (): void => { const st = settings.state; applyMotion(); controller.sway = st.cameraSway && !st.reducedMotion ? 1 : 0; setFlickerLimit(st.flashLimit); if (journey) journey.guardian.voiceGlow = st.flashLimit ? 0.06 : 0.3; };
+  const applyComfort = (): void => { const st = settings.state; applyMotion(); controller.sway = st.cameraSway && !st.reducedMotion ? 1 : 0; controller.bob = st.headBob && !st.reducedMotion ? 1 : 0; setFlickerLimit(st.flashLimit); if (journey) journey.guardian.voiceGlow = st.flashLimit ? 0.06 : 0.3; };
+  let onCalm: ((on: boolean) => void) | null = null, calmWait = 0;
   function onSetting(st: SettingsState, k: keyof SettingsState): void {
     if (k === 'quality') { rememberTier(null); if (st.quality === 'auto') { const d = detectTier(renderer.getContext()); applyTier(d.tier, d.why); } else applyTier(st.quality, 'chosen by you'); applyShading(); }
     else if (k === 'dynRes') adaptive.enabled = dynAllowed && st.dynRes;
@@ -350,7 +356,10 @@ async function main(): Promise<void> {
     else if (k === 'muted') audio.setMuted(st.muted);
     else if (k === 'ambience') audio.setAmbience(st.ambience);
     else if (k === 'effects') audio.setEffects(st.effects);
-    else if (k === 'reducedMotion' || k === 'cameraSway' || k === 'flashLimit') applyComfort();
+    else if (k === 'calm') onCalm?.(st.calm);
+    else if (k === 'tips') { if (st.tips) tour.again(); else tour.over = true; }
+    else if (k === 'haptics') haptics.on = st.haptics;
+    else if (k === 'reducedMotion' || k === 'headBob' || k === 'cameraSway' || k === 'flashLimit') applyComfort();
     else if (k === 'language') hud.bilingual = st.language === 'both';
     else if (k === 'batterySaver') {                       // one switch: low graphics, 60 or 30 fps, a smaller picture; the choices made before are put back when it is turned off
       const on = st.batterySaver;
@@ -404,7 +413,36 @@ async function main(): Promise<void> {
   audio.setAmbience(settings.state.ambience); audio.setEffects(settings.state.effects); audio.setMusic(settings.state.music);
   controller.sens = settings.state.mouseSens; controller.invertY = settings.state.invertY; applyComfort(); showKeys();
   const foxes = new Foxes(world, (m) => toast(m, 3), () => audio.cue('solved')); scene.add(foxes.group); foxes.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER));
-  interact.charm = foxes;
+  // ---- small things to do on the mountain: E (or a click) at something under the crosshair ----
+  const things = new Things([foxes]); interact.charm = things;
+  const haptics = new Haptics(); haptics.on = settings.state.haptics;
+  const rites = new Rites(things, { basin: world.shrine.basin!, halls: world.shrine.halls, gate: world.shrine.gate }, audio, () => { if (!settings.state.reducedMotion) controller.bow(); if (journey && !journey.calm) journey.guardian.feel('happy', 3); }, camera.position);
+  scene.add(rites.group); interact.onLantern = (lit) => { if (lit) { audio.rite('light'); rites.onDone?.('lantern'); } };
+  addEventListener('keydown', (e) => { if (e.code === 'KeyU' && !e.repeat && !e.metaKey && !e.ctrlKey && controller.locked && !controller.scene) rites.bowNow(); });
+  { const stepSound = audio.onStep; audio.onStep = (s) => { stepSound?.(s); haptics.pulse(s === 'stone' || s === 'wood' ? 0.16 : 0.09, 28); }; audio.onBell = (k) => haptics.pulse(Math.min(1, 0.4 + 0.6 * k), 260); }
+  const lowGates = (() => {                       // seven knee-high gates beside the path, where the ground is even and nothing stands
+    const s0 = lm('okusha').s; let best = { c: 1e9, x: 0, z: 0, dx: 1, dz: 0 };
+    for (let ds = -60; ds <= 60; ds += 3) for (const side of [-1, 1]) for (let l = 5; l <= 13; l += 2) {
+      const f = world.frame(s0 + ds, side * l), dx = f.rx * side, dz = f.rz * side; let lo = 1e9, hi = -1e9, free = true;
+      for (let i = -1; i <= 9 && free; i++) { const x = f.x + dx * i * 0.85, z = f.z + dz * i * 0.85, y = world.terrainAt(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); free = [1, 2, 4, 8].every((b) => { world.colliders.setEra(Math.log2(b)); return !world.colliders.hit(x, z, 0.85, y); }); }
+      world.colliders.setEra(era.era); const c = hi - lo + Math.abs(ds) * 0.004; if (free && c < best.c) best = { c, x: f.x, z: f.z, dx, dz };
+    }
+    return new LowGates(world, best);
+  })(); scene.add(lowGates.group);
+  const touch = new TouchControls(() => { controller.touch = haptics.touch = true; controller.enter(); }, () => controller.leave());
+  controller.guide = () => {                      // walking by itself: towards a point of the path a few metres ahead, in the direction the player faces
+    if (near.d > near.hw + 6) return null; const f = world.frame(near.s), fwd = -Math.sin(controller.yaw) * f.tx - Math.cos(controller.yaw) * f.tz, t = world.frame(near.s + (fwd >= 0 ? 5 : -5)); return Math.atan2(controller.pos.x - t.x, controller.pos.z - t.z);
+  };
+  controller.onAuto = (on) => { if (on) toast(bilingual() ? 'Walking by itself. Any step or Y stops it.  ·  自動歩行中：動かすか Y で止まります' : 'Walking by itself. Any step or Y stops it.', 3); };
+  const tour = new Tour(settings.state.tips && !/[?&]test\b/.test(location.search)), tourNow: TourNow = { x: 0, z: 0, yaw: 0, ready: false, bilingual: true, touch: false, story: !!journey }, nowForTour = (): TourNow => { const t = tourNow; t.x = controller.pos.x; t.z = controller.pos.z; t.yaw = controller.yaw; t.ready = controller.locked && !controller.scene && !controller.hold && !journey?.busy && !era.active && !settings.isOpen; t.bilingual = bilingual(); t.touch = controller.touch; return t; };
+  /** calm mode: the story rests, the sky moves, and 1 to 4 travel through time */
+  let calmOn = false;
+  function setCalm(on: boolean): void {
+    if (on === calmOn) return; if (journey && !journey.rest(on)) { if (on) toast('Calm mode begins when this scene is over  ·  この場面のあとで始まります', 4); return; }
+    calmOn = on; if (on) { if (weather.hour === null) weather.setHour(HOUR_OF[weather.id] ?? 16.6); weather.flow = SLOW_DAY; toast('Calm mode: no puzzles, a slow sky. 1 to 4 travel through time  ·  おだやかモード：1〜4で時代を旅します', 6); }
+    else if (!worldMode) { weather.flow = 0; setWeather('golden'); settings.setWeather('golden'); }
+  }
+  onCalm = setCalm; if (!worldMode) addEventListener('keydown', (e) => { const i = calmOn && !e.repeat ? ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code) : -1; if (i >= 0 && !era.active) era.travelTo(([1, 2, 0, 3] as const)[i], camera.position); });
   const minimap = new Minimap(world, worldMode);
   const journal = new Journal(() => bilingual());
   if (journey) journey.speech.onHeard = (l) => journal.add(l);
@@ -426,13 +464,14 @@ async function main(): Promise<void> {
     if (idleOn && !controller.locked && !era.active && !document.hidden && tFrame0 - lastInput > 4000) { if (tFrame0 - idleDraw < 1000 / 15 - 2) return; idleDraw = tFrame0; }
     // nobody has touched anything for a minute and nothing is happening: half the frames are enough for leaves and clouds
     if (idleOn && controller.locked && !controller.scene && !era.active && !journey?.speech.busy && tFrame0 - lastInput > 60000) { if (tFrame0 - idleDraw < 1000 / 30 - 2) return; idleDraw = tFrame0; }
-    gamepad.poll(); if (gamepad.busy) lastInput = tFrame0; if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active);
+    gamepad.poll(); if (gamepad.busy) lastInput = tFrame0; if (touch.active && (touch.mx || touch.my || touch.lx || touch.ly)) lastInput = tFrame0; controller.pad = touch.active && !gamepad.busy ? touch : gamepad; things.setEra(era.era);
+    if (settings.state.calm !== calmOn && (calmWait += 1) > 60) { calmWait = 0; if (window.__READY__) setCalm(settings.state.calm); } if (house && !minimap.house) minimap.house = { x: house.at.x, z: house.at.z }; foxes.update(era.era, era.active);
     { const want = zoomKey && controller.locked ? 1 : 0; if (zoom !== want) { zoom += Math.sign(want - zoom) * Math.min(Math.abs(want - zoom), Math.min(0.05, (tFrame0 - lastZoomT) / 1000) * 5); camera.fov = 70 - 40 * zoom * zoom * (3 - 2 * zoom); camera.updateProjectionMatrix(); } lastZoomT = tFrame0; }          // hold Z to look closely at a detail
     clock.update();
     const rawDt = clock.getDelta();
     const dt = Math.min(rawDt, 0.05); // simulation step is clamped; the stats HUD gets the real frame time
     minimap.update(dt, controller.pos.x, controller.pos.z, controller.yaw);
-    controller.update(dt);
+    controller.step = audio.phase; controller.update(dt); tour.update(dt, nowForTour); rites.update(dt, era.era, era.active);
     era.update(dt);
     weather.setEra(era.era, era.active ? era.target : era.era, era.active ? era.progress : 0);
     if (weather.update(dt)) rig.reapply();                       // weather modifiers are still easing: re-blend lights, fog and sky
@@ -609,6 +648,7 @@ async function main(): Promise<void> {
     hud.cpuMs = tFrame1 - tFrame0; hud.renderMs = performance.now() - tFrame1;
     camera.getWorldDirection(viewDir);
     journey?.update(dt, camera.position, controller.yaw, hud.bilingual, renderer.domElement.height);
+    houseTrees?.look(weather.mod.dark, seasonTint); world.blossoms.look(weather.mod.dark, seasonTint);
     houseTrees?.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
     world.blossoms.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
     house?.update(dt); house?.point(camera, era.active); life?.update(dt, camera.position);
@@ -649,7 +689,7 @@ async function main(): Promise<void> {
     if (m.isInstancedMesh && Number((m.material as THREE.Material & { defines?: Record<string, string> }).defines?.WX_FADE1)) return;   // ferns, grass, moss, vines
     m.layers.enable(PlanarReflection.LAYER);
   });
-  for (const g of [ambience.group, lifeGroup, pools.group, weather.flakes.points, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
+  for (const g of [ambience.group, lifeGroup, rites.group, lowGates.group, pools.group, weather.flakes.points, journey?.group, house?.group]) g?.traverse((o) => o.layers.disable(PlanarReflection.LAYER));                     // leaves, smoke and trains far off are not worth a second draw
   sky.layers.enable(PlanarReflection.LAYER);
   scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(PlanarReflection.LAYER); });   // without its lights the mirrored world was unlit, and every material swapped shaders twice a frame
   applyShading();
