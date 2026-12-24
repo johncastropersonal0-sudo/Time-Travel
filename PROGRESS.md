@@ -27,7 +27,7 @@ Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens 
 - Step 6 world mode, house, photo mode: DONE
 - Step 7 story and ending polish: DONE
 - Step 8 accessibility: DONE
-- Final Checks: PENDING
+- Final Checks: DONE
 
 ## Baseline numbers
 Commit 4d39357, Apple A18 Pro (Metal), 1920 x 1080, modern era, golden hour, dynamic resolution off. Measured with `claude-kit/scripts/compare-frame.mjs`: draw a frame, wait until the GPU has finished it, fastest tenth of 24 frames, best of 4 rounds. The display was asleep during the night, which lowers the GPU clock, so the absolute numbers are higher than in daytime play; the differences between two builds are what counts. Baseline against itself gives 0.1 to 0.2 ms, which is the accuracy.
@@ -184,10 +184,20 @@ A menu with chapters and memories (a chapter moves the story there, a memory lea
 - Checks: `--only=access`: names, Tab order, focus, walking without a mouse, captions while muted, and 1348 frames of the breaking memory without a flash or a jump.
 **Frame time** (all eight steps against the baseline, medium): 20.03 to 19.97 ms (-0.07; by view -0.60, +0.70, -0.30).
 
-### 8. Final checks (in progress)
-Passed on the final source: `npx tsc --noEmit`, `npm run test:packs` (659 checks), `build-site.mjs` (links, card size, no key or passcode in the build).
-Waiting: `verify:start`, `verify:world`, `verify:journey`, `verify:visual -- --gpu`, `check-dev-edition.mjs` and the frame times of all three tiers. The Mac's lid was closed and it ran on battery, so it slept about 16 minutes out of every 17 and no browser check could finish. They are queued to run when the lid opens. If the queue is gone: run them one after another by hand.
-Until they pass, the branch is **not** ready to merge. Steps 5 to 8 passed their own checks (`node scripts/verify-upgrade.mjs`, 1900 trees in every era).
+### 8. Final checks
+All passed on the final source, one after another: `tsc`, `test:packs` (659 checks), `verify:start`, `verify:world`, `verify:journey` (five stages with the keyboard, nothing leaks), `verify:visual -- --gpu` (1900 trees in every era), `check-dev-edition.mjs`, `build-site.mjs --url=https://github.io`, and all ten parts of `scripts/verify-upgrade.mjs`.
+**Frame time, baseline against all eight steps:**
+
+| tier | baseline | final | difference |
+|---|---|---|---|
+| high | 21.40 ms (47 fps) | 21.53 ms (46 fps) | +0.13 ms |
+| medium | 20.93 ms (48 fps) | 20.77 ms (48 fps) | -0.17 ms (8 rounds) |
+| low | 13.87 ms (72 fps) | 13.83 ms (72 fps) | -0.03 ms |
+
+Medium was measured three times: -0.07, +1.30 and, with twice the rounds, -0.17 ms. The +1.30 did not repeat and is taken for noise. Not measured: the frame time beside the house in `?world`, and per-step numbers for steps 6, 7 and 8 alone.
+- Fixed during the final checks: a quick tap on W, A, S or D did not always stop auto-walk (it was only looked for once per frame).
+- `verify:start` uses the GPU now (`--software` for the old way); it made the same checks in 3 minutes instead of about 45.
+- Known and not changed: `claude-kit/dev-names.txt` has been in git and on origin/main since 54b33f9 (2026-12-19), although `.gitignore` names it.
 
 ---
 

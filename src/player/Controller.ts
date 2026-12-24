@@ -59,6 +59,7 @@ export class Controller {
       this.keys.add(e.code); if (e.code === 'Escape' && this.virtual && !this.touch) this.leave();
       if (this.locked && e.code.startsWith('Arrow')) e.preventDefault();
       if (e.code === 'KeyC' && !e.repeat) { if (this.crouch) { const c = this.world.colliders; c.head = HEAD_STAND; if (c.hit(this.pos.x, this.pos.z, PLAYER_R, this.pos.y) && !this.fly) c.head = HEAD_CROUCH; else this.crouch = false; c.head = HEAD_STAND; } else this.crouch = true; }   // no standing up under a low gate
+      if (this.auto && /^Key[WASD]$/.test(e.code)) this.setAuto(false);                  // here and not only in update(): a quick tap can begin and end between two frames
       if (e.code === 'KeyY') { if (!e.repeat) { if (this.auto) this.setAuto(false); else if (this.locked) this.held = performance.now(); } }
       if (e.code === 'Space' && !e.repeat && this.locked && this.grounded && !this.crouch) { this.jump(); e.preventDefault(); }
       if (e.code === 'KeyR' && !e.repeat) this.reset();

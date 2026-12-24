@@ -69,7 +69,7 @@ parts.feel = async () => {                        // auto-walk, bowing, crouchin
   await page.keyboard.down('KeyY'); await wait(900); await page.keyboard.up('KeyY'); await wait(2500); const b = await D('state'); ok(Math.hypot(a.x - b.x, a.z - b.z) > 3, `holding Y walks by itself (${Math.hypot(a.x - b.x, a.z - b.z).toFixed(1)} m)`);
   await page.keyboard.press('KeyS'); await wait(700); const c = await D('state'); await wait(900); const d = await D('state'); ok(Math.hypot(c.x - d.x, c.z - d.z) < 0.4, 'any step stops it');
   const t = await D('things'); for (const w of ['Wash', 'coin', 'bell']) ok(t.some((x) => x.text.toLowerCase().includes(w.toLowerCase())), `there is something to do: ${w}`);
-  await page.keyboard.press('KeyU'); await wait(300); ok((await D('state')).pitch < d.pitch + 0.5, 'U bows');
+  await page.keyboard.press('KeyU'); await wait(300); ok((await D('state')).pitch < d.pitch + 0.5, 'U bows'); await wait(2300);      // stand up again before the next part
 };
 
 parts.charm = async () => {                       // fortunes, wish, poem, counter, thousandth gate, foxes, visitors, season
