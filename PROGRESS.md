@@ -184,6 +184,11 @@ A menu with chapters and memories (a chapter moves the story there, a memory lea
 - Checks: `--only=access`: names, Tab order, focus, walking without a mouse, captions while muted, and 1348 frames of the breaking memory without a flash or a jump.
 **Frame time** (all eight steps against the baseline, medium): 20.03 to 19.97 ms (-0.07; by view -0.60, +0.70, -0.30).
 
+### 8. Final checks (in progress)
+Passed on the final source: `npx tsc --noEmit`, `npm run test:packs` (659 checks), `build-site.mjs` (links, card size, no key or passcode in the build).
+Waiting: `verify:start`, `verify:world`, `verify:journey`, `verify:visual -- --gpu`, `check-dev-edition.mjs` and the frame times of all three tiers. The Mac's lid was closed and it ran on battery, so it slept about 16 minutes out of every 17 and no browser check could finish. They are queued to run when the lid opens. If the queue is gone: run them one after another by hand.
+Until they pass, the branch is **not** ready to merge. Steps 5 to 8 passed their own checks (`node scripts/verify-upgrade.mjs`, 1900 trees in every era).
+
 ---
 
 # PROGRESS — Fushimi Inari upgrade
