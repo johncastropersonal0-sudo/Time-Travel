@@ -1,5 +1,6 @@
 import type { EndingPack, Text } from '../packs/schema';
 import { PlayerName } from './PlayerName';
+import { ROLL } from '../data/plusText';
 
 /**
  * The last screen: the lit summit stays softly visible behind a sky that slowly turns to deep night with drifting embers; the title, the closing
@@ -47,7 +48,7 @@ export class EndScreen {
   private ctx = this.canvas.getContext('2d')!; private t = -1; private seen = new Set<string>(); private cw = 0; private ch = 0;
   private ex: Float32Array; private N: number;
   /** a button was pressed */
-  onChoose: ((what: 'walk' | 'again') => void) | null = null;
+  onChoose: ((what: 'walk' | 'again') => void) | null = null; /** the credits roll was asked for, or nobody has pressed anything for a while */ onCredits: (() => void) | null = null;
 
   private caps: HTMLElement[] = []; private mem: Text[] = []; private bi: (t: Text) => string = () => '';
   constructor(pack: EndingPack) {
@@ -61,6 +62,7 @@ export class EndScreen {
     this.parts.credits = el('div', 'credits', this.col, pack.credits.map(bi).map((s) => `<div>${s}</div>`).join(''));
     const b = el('div', 'btns', this.col); this.parts.btns = b;
     for (const [k, t] of [['walk', pack.walk], ['again', pack.again]] as const) { const x = el('button', '', b, bi(t)); x.type = 'button'; x.addEventListener('click', () => this.onChoose?.(k)); }
+    { const x = el('button', '', b, bi(ROLL.open)); x.type = 'button'; x.addEventListener('click', () => { this.seen.add('roll'); this.onCredits?.(); }); }
     document.body.append(this.root);
     this.N = document.documentElement.classList.contains('reduce-motion') ? 18 : 64; this.ex = new Float32Array(this.N * 6);
     for (let i = 0; i < this.N; i++) this.spawn(i, true);
@@ -94,6 +96,7 @@ export class EndScreen {
     this.lanterns.forEach((l, i) => this.once(`l${i}`, AT.lanterns + i * AT.step, () => l.classList.add('lit')));
     this.once('name', AT.name, () => this.parts.name.classList.add('in')); this.once('credits', AT.credits, () => this.parts.credits.classList.add('in'));
     this.once('btns', AT.buttons, () => { this.parts.btns.classList.add('in'); (this.parts.btns.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true }); });
+    this.once('roll', AT.buttons + 18, () => this.onCredits?.());
     // embers: warm dots drifting up and sideways, fading near the top
     const g = this.ctx, w = this.cw, h = this.ch, e = this.ex; g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < this.N; i++) {

@@ -9,7 +9,7 @@ canvas{display:block}
 #info{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;background:rgba(0,0,0,.55);padding:22px 30px;border-radius:10px;cursor:pointer;line-height:1.7}
 #info{max-width:560px;z-index:29}
 #info h1{margin:0 0 6px;font-size:20px;font-weight:600}
-#info .go{margin-bottom:12px;opacity:.9}
+#info .go{margin-bottom:12px;opacity:.9;border-radius:6px}#info .go:focus-visible{outline:2px solid #ffd696;outline-offset:4px}
 #info .keys{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;text-align:left;font-size:12px;margin:0 auto 14px}
 #info .k{display:inline-block;min-width:18px;padding:1px 6px;margin-right:3px;border:1px solid rgba(255,255,255,.45);border-bottom-width:2px;border-radius:4px;background:rgba(255,255,255,.08);font-size:11px;text-align:center}
 #info .tt{border-top:1px solid rgba(255,255,255,.2);padding-top:10px;font-size:12px;line-height:1.6;text-align:left}
@@ -47,8 +47,8 @@ canvas{display:block}
 @keyframes numPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 </style></head><body>
 <div id="loading" role="status" aria-live="polite"><h1>伏見稲荷大社</h1><div class="sub">Fushimi Inari Taisha · Time Travel</div><div class="bar"><div id="loadbar"></div></div><div class="sub" id="loadmsg">Loading…</div></div>
-<div id="clock"><div class="vig"></div><div class="ring"></div><div class="ring r2"></div><div class="scan"></div><div class="dig"><div id="cnum"></div><div id="csub"></div></div></div><div id="prompt"></div><div id="note"></div><div id="hud"></div><div id="cross"></div><div id="loc"></div>
-<div id="info"><div class="go">Click to enter</div>
+<div id="clock"><div class="vig"></div><div class="ring"></div><div class="ring r2"></div><div class="scan"></div><div class="dig"><div id="cnum"></div><div id="csub"></div></div></div><div id="prompt" role="status" aria-live="polite"></div><div id="note" role="status" aria-live="polite"></div><div id="hud"></div><div id="cross" aria-hidden="true"></div><div id="loc"></div>
+<div id="info" role="dialog" aria-label="Game menu · ゲームメニュー"><div class="go" role="button" tabindex="0">Click or press Enter to walk · クリックか Enter で歩き出す</div>
 <div class="keys">
 <div><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> move</div>
 <div><span class="k">←</span><span class="k">↑</span><span class="k">↓</span><span class="k">→</span> look around</div>

@@ -25,8 +25,8 @@ Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens 
 - Step 4 movement and feel: DONE
 - Step 5 charm and collectables: DONE
 - Step 6 world mode, house, photo mode: DONE
-- Step 7 story and ending polish: PENDING
-- Step 8 accessibility: PENDING
+- Step 7 story and ending polish: DONE
+- Step 8 accessibility: DONE
 - Final Checks: PENDING
 
 ## Baseline numbers
@@ -164,6 +164,25 @@ A rack with fortune slips by the main hall (twelve fortunes; the drawn slip is t
 - Fixed on the way: the tree house model asked for textures of its author that do not exist (four 404 messages at every start, also at the baseline).
 - Fixed on the way: leaf edges were white in saved postcards (half transparent pixels); they are now laid on black as on the page. The fix is in the commit of step 8.
 - Checks: `--only=photo,yard`.
+
+### 6. Step 7, story and ending
+A menu with chapters and memories (a chapter moves the story there, a memory leaves it where it is), a journal with the name of the speaker on every line, subtitles that name the speaker, New Game+ (the same mountain with one golden flame hidden in each era), a guardian whose mood follows the weather with one remark for each kind, and a credits roll that ends at the last gate with the player's name carved in it.
+- Decision: chapters open as they are reached; finishing the story opens all of them.
+- Decision: New Game+ starts with "Begin again" on the last screen. The credits come from their own button there, or by themselves 18 seconds after the buttons.
+- Decision: with reduced motion the credits stand still and are scrolled by hand.
+- Checks: `--only=story`.
+
+### 7. Step 8, accessibility
+- **Reduce motion** (also set by the browser's own preference): no sway, no shaking, eyes open once and slowly instead of blinking, no picture that jumps, and every jump to another place fades in from the dark (`src/core/Comfort.ts`).
+- **Limit flashes:** no flash and no stutter in the memories, a dim light instead of a white one at the portal, steady flames, no rings or colour fringes during time travel, no blinking fireflies. There is no lightning in the game.
+- **Markers:** the map uses a shape for each kind of place (square, peak, ring, dot, diamond, house). New setting "Colour-blind-safe markers": blue, yellow and white on the map, and a ring where a flame has been dealt with. High contrast makes the flames larger, on a dark disc, and the map black and white.
+- **Large text and high contrast** now cover every panel that this upgrade added.
+- **Sound captions** also appear while the sound is muted, and when the browser has not started the sound yet.
+- **Keyboard only:** Tab and Enter work in the menu, Enter walks in (even when the browser refuses to take the mouse), arrow keys look, E uses. Tab stays inside every open dialog; Esc closes it and gives the focus back.
+- **Screen readers:** every dialog, toolbar and control has a name in English and Japanese; prompts, notes, speech and captions are announced.
+- Decision: in the story the map (N) moved to the lower right corner; it was hidden behind the stage panel. In `?world` it stays at the top.
+- Checks: `--only=access`: names, Tab order, focus, walking without a mouse, captions while muted, and 1348 frames of the breaking memory without a flash or a jump.
+**Frame time** (all eight steps against the baseline, medium): 20.03 to 19.97 ms (-0.07; by view -0.60, +0.70, -0.30).
 
 ---
 

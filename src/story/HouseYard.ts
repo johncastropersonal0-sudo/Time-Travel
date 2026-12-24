@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/noise';
 import { sharedUniforms, type EraId } from '../materials/Weathering';
 import type { Text } from '../packs/schema';
@@ -15,6 +15,8 @@ import * as X from '../data/yardText';
 const LETTERS = 'fushimi.letters', GUESTS = 'fushimi.guests';
 interface Guest { name: string; day: string }
 export interface YardHooks { read: (t: Text, sub: string, x: Text) => void; sound: (k: 'coin' | 'light' | 'suzu' | 'bow') => void; paper: () => void; bilingual: () => boolean; name: () => string; found: () => { foxes: [number, number]; slip: boolean; wish: boolean } }
+/** shared corners, so the light runs smoothly over the stone */
+const round = (g: THREE.BufferGeometry): THREE.BufferGeometry => { g.deleteAttribute('normal'); g.deleteAttribute('uv'); const m = mergeVertices(g, 1e-3), p = m.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * 0.5 + p.getY(i) * 0.3; uv[i * 2 + 1] = p.getZ(i) * 0.5 + p.getY(i) * 0.3; } m.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return m; };
 const load = <V,>(k: string, d: V): V => { try { return (JSON.parse(localStorage.getItem(k) ?? 'null') as V | null) ?? d; } catch { return d; } };
 const save = (k: string, v: unknown): void => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage may be unavailable */ } };
 
@@ -35,7 +37,7 @@ export class HouseYard {
     const dz = k.z + 3.56; for (const s of [-1, 1]) { put(parts, m.verm, cyl(0.085, 0.1, 2.5), k.x + s * 1.02, k.y + 1.25, dz); put(parts, m.black, cyl(0.12, 0.13, 0.22), k.x + s * 1.02, k.y + 0.11, dz); world.colliders.addObb(k.x + s * 1.02, dz, 0.1, 0.1, 0, 15, k.y + 2.4, k.y - 0.1); }
     put(parts, m.verm, box(2.5, 0.12, 0.1), k.x, k.y + 2.18, dz); put(parts, m.verm, box(2.7, 0.14, 0.18), k.x, k.y + 2.53, dz); put(parts, m.black, box(2.86, 0.07, 0.24), k.x, k.y + 2.635, dz); put(parts, m.black, box(0.2, 0.26, 0.05), k.x, k.y + 2.35, dz + 0.04);
     // ---- the shelf of found things and the guest book, on and over the cabinet of floor 1 ----
-    this.at = { book: new THREE.Vector3(k.x + 2.1, k.y + 1.03, k.z + 2.86), shelf: new THREE.Vector3(k.x + 1.85, k.y + 1.72, k.z + 2.98) }; const sh = this.at.shelf;
+    this.at = { book: new THREE.Vector3(k.x + 2.1, k.y + 1.03, k.z + 2.86), shelf: new THREE.Vector3(k.x + 3.06, k.y + 1.55, k.z + 0.85) }; const sh = this.at.shelf;
     put(parts, m.wood, box(1.1, 0.035, 0.2), sh.x, sh.y - 0.13, sh.z); put(parts, m.wood, box(1.1, 0.035, 0.2), sh.x, sh.y + 0.17, sh.z); for (const s of [-1, 1]) put(parts, m.wood, box(0.035, 0.44, 0.2), sh.x + s * 0.55, sh.y + 0.02, sh.z);
     const fg = mergeGeometries([new THREE.SphereGeometry(0.034, 10, 8).scale(1, 1.3, 0.9).translate(0, 0.045, 0), new THREE.SphereGeometry(0.024, 10, 8).translate(0, 0.105, -0.012), new THREE.ConeGeometry(0.009, 0.028, 6).translate(-0.012, 0.135, -0.01), new THREE.ConeGeometry(0.009, 0.028, 6).translate(0.012, 0.135, -0.01), new THREE.ConeGeometry(0.01, 0.03, 8).rotateX(-Math.PI / 2).translate(0, 0.1, -0.04), new THREE.SphereGeometry(0.018, 8, 6).scale(0.8, 2, 0.8).translate(0.03, 0.05, 0.02)])!;
     this.foxes = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.55, emissive: 0x4a3c2a }), 12); const q = new THREE.Matrix4(); for (let i = 0; i < 12; i++) this.foxes.setMatrixAt(i, q.makeRotationY(((i * 5) % 7 - 3) * 0.09).setPosition(sh.x - 0.44 + (i % 6) * 0.13, sh.y + (i < 6 ? 0.19 : -0.112), sh.z - 0.01)); this.foxes.count = 0; this.foxes.name = 'found-foxes'; this.group.add(this.foxes);
@@ -47,7 +49,7 @@ export class HouseYard {
     const taken: (Spot & { r: number })[] = [{ ...out, r: 1.4 }], pond = freeSpot(world, out.x, out.z, 4, 15, 2.5, 0.75, taken) ?? freeSpot(world, out.x, out.z, 4, 22, 2.2, 1.2, taken), rnd = mulberry32(909);
     if (pond) {
       this.at.pond = pond; taken.push({ ...pond, r: 2.6 }); const R = 1.75, wy = pond.y + 0.3, rocks: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, s = 0.32 + rnd() * 0.16, g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; const f1 = rnd() * 9; for (let j = 0; j < p.count; j++) { const kx = 1 + 0.13 * Math.sin(p.getX(j) * 3.1 + f1) * Math.cos(p.getZ(j) * 2.7 + f1) + 0.05 * Math.sin(p.getY(j) * 7 + f1); p.setXYZ(j, p.getX(j) * kx, p.getY(j) * kx, p.getZ(j) * kx); } g.computeVertexNormals(); const x = pond.x + Math.cos(a) * (R + 0.16), z = pond.z + Math.sin(a) * (R + 0.16); rocks.push(g.scale(s * 1.1, s * (0.95 + rnd() * 0.4), s).rotateY(rnd() * 6).translate(x, Math.min(world.groundAt(x, z), pond.y) + 0.2, z)); }
+      for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283, s = 0.33 + rnd() * 0.15, g = round(new THREE.IcosahedronGeometry(1, 3)), p = g.attributes.position; const f1 = rnd() * 9; for (let j = 0; j < p.count; j++) { const kx = 1 + 0.13 * Math.sin(p.getX(j) * 3.1 + f1) * Math.cos(p.getZ(j) * 2.7 + f1) + 0.05 * Math.sin(p.getY(j) * 7 + f1); p.setXYZ(j, p.getX(j) * kx, p.getY(j) * kx, p.getZ(j) * kx); } g.computeVertexNormals(); const x = pond.x + Math.cos(a) * (R + 0.16), z = pond.z + Math.sin(a) * (R + 0.16); rocks.push(g.scale(s * 1.1, s * (0.95 + rnd() * 0.4), s).rotateY(rnd() * 6).translate(x, Math.min(world.groundAt(x, z), pond.y) + 0.2, z)); }
       for (const g of rocks) put(near, m.granite, g, 0, 0, 0); put(near, new THREE.MeshStandardMaterial({ color: 0x23332c, roughness: 1 }), new THREE.CylinderGeometry(R + 0.1, R + 0.1, 0.04, 28), pond.x, pond.y + 0.0, pond.z); put(near, m.stone, new THREE.CylinderGeometry(R + 0.22, R + 0.3, 1.2, 28, 1, true), pond.x, pond.y - 0.35, pond.z);
       const water = new THREE.MeshStandardMaterial({ color: 0x2c4f48, transparent: true, opacity: 0.62, roughness: 0.06, metalness: 0.05, depthWrite: false }); water.customProgramCacheKey = () => 'yard-water';
       water.onBeforeCompile = (s) => { s.uniforms.uTime = sharedUniforms.uTime; s.uniforms.uRain = sharedUniforms.uRain; s.vertexShader = 'varying vec2 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xz;'); s.fragmentShader = 'varying vec2 vW; uniform float uTime, uRain;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '{ vec2 r = 0.035 * (1.0 + 2.5 * uRain) * vec2(cos(vW.x * 5.0 + uTime * 0.9) + cos(vW.y * 8.3 - uTime * 1.3), sin(vW.y * 6.1 + uTime * 1.1) + cos(vW.x * 9.7 + uTime * 0.7)); normal = normalize(normal + (viewMatrix * vec4(r.x, 0.0, r.y, 0.0)).xyz); }'); };

@@ -53,6 +53,7 @@ import { WorldHouse } from './story/WorldHouse';
 import { Fireflies } from './world/Fireflies';
 import { GamepadInput } from './player/Gamepad';
 import { Foxes } from './world/Foxes';
+import { markStyle } from './story/Foxfire';
 import { Minimap } from './ui/Minimap';
 import { Journal } from './ui/Journal';
 import { PhotoMode, fullscreen, shareGame } from './ui/PhotoMode';
@@ -62,6 +63,9 @@ import { menuBar } from './ui/MenuBar';
 import { WayStones } from './world/WayStones';
 import { clearCover } from './world/Spots';
 import { HouseYard } from './story/HouseYard';
+import { Echoes } from './story/Echoes';
+import { Credits } from './story/Credits';
+import { MENU, PLUS, ROLL } from './data/plusText';
 import { makeDepthBlur } from './post/DepthBlur';
 import { PlayerName } from './story/PlayerName';
 import { HomeLife } from './story/HomeLife';
@@ -79,6 +83,9 @@ async function main(): Promise<void> {
   const setLoad = (pct: number, msg: string): void => { if (loadMsg) loadMsg.textContent = msg; if (loadBar) loadBar.style.width = `${pct}%`; };
   setLoad(8, 'Preparing renderer…');
   let journey: Journey | null = null;
+  // the menu without a mouse: Enter walks in. Registered before the scenes, which hold the other keys back while they play
+  let menuOpen = (): boolean => false, enterByKey = (): void => undefined;
+  addEventListener('keydown', (e) => { const t = e.target as HTMLElement, go = t.classList?.contains('go'); if (e.repeat || !menuOpen() || !(go || (t === document.body && e.code === 'Enter')) || (e.code !== 'Enter' && e.code !== 'Space')) return; e.preventDefault(); e.stopImmediatePropagation(); enterByKey(); }, true);
   const settings = new SettingsPanel({ onChange: (st, k) => onSetting(st, k), onWeather: (id) => setWeather(id), onRestart: () => journey?.restart() });
   // quality tier: ?quality=low|medium|high, else the settings panel's choice, else picked from GPU / device hints
   const requested = requestedTier(settings.state.quality), detected = detectTier(renderer.getContext());
@@ -236,7 +243,7 @@ async function main(): Promise<void> {
   const interact = new Interactor(world, bilingual), seasonTint = new THREE.Color(1, 1, 1);
   // the journey: stages, clues and machines from the journey pack; without a usable pack the mountain can still be walked
   // ?world: the whole mountain with no story, in any era, and the bedroom of the ending standing on it for good
-  const worldMode = new URLSearchParams(location.search).has('world');
+  const worldMode = new URLSearchParams(location.search).has('world'); document.body.classList.toggle('world', worldMode);
   journey = JOURNEY && !worldMode ? new Journey(JOURNEY, world, era, controller, audio, new StageHUD((title, sub, text) => interact.read(title, sub, text))) : null;
   let house: WorldHouse | null = null, life: HomeLife | null = null, houseTrees: HouseBlossoms | null = null;
   /** the playable house (and its kitchen and mother): built once; for the story's ending it stands near the valley of the ending's window view */
@@ -267,7 +274,8 @@ async function main(): Promise<void> {
   if (journey) { const j = journey; if (j.over || localStorage.getItem('fushimi.home') === '1') ensureHouse(); j.onWalk = () => { try { localStorage.setItem('fushimi.home', '1'); } catch { /* storage may be unavailable */ } const h = ensureHouse(); j.wake(); /* "Walk the mountain": wake up in the user's room on the top floor, facing the window */ void h.ready.then(() => controller.place(h.at.x - 0.2, h.at.z - 0.5, 0)); };  scene.add(j.group); interact.story = j; j.speech.onOpen = () => interact.hideNote(); interact.onNote = () => j.speech.stop(); }
   const viewDir = new THREE.Vector3(), lookout = lm('lookout'); let trailTold = false;                      // the side path is pointed out once
   const info = document.getElementById('info')!;
-  const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; document.body.classList.toggle('menu', open); journey?.menu(open); };
+  menuOpen = () => info.style.display === 'block'; enterByKey = () => controller.enter(true);
+  const menu = (open: boolean): void => { info.style.display = open ? 'block' : 'none'; if (!open && info.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); document.body.classList.toggle('menu', open); journey?.menu(open); };
   const ask = new AskBox(() => controller.enter());
   const picks = new ListBox(bilingual, () => controller.enter()), gallery = new Gallery(() => { if (!photo.on) menu(!controller.locked); });
   controller.onLockChange = (l) => menu(!l && !journey?.asking && !ask.open && !picks.open && !gallery.open && !photo.on);
@@ -360,7 +368,8 @@ async function main(): Promise<void> {
 
   let saved: { quality: SettingsState['quality']; fpsCap: SettingsState['fpsCap']; renderScale: number } | null = null;
   try { saved = JSON.parse(localStorage.getItem('fushimi.beforeSaver') ?? 'null') as typeof saved; } catch { /* storage may be unavailable */ }
-  const applyComfort = (): void => { const st = settings.state; applyMotion(); controller.sway = st.cameraSway && !st.reducedMotion ? 1 : 0; controller.bob = st.headBob && !st.reducedMotion ? 1 : 0; setFlickerLimit(st.flashLimit); if (journey) journey.guardian.voiceGlow = st.flashLimit ? 0.06 : 0.3; };
+  let markMap = (): void => undefined;
+  const applyComfort = (): void => { const st = settings.state; applyMotion(); controller.sway = st.cameraSway && !st.reducedMotion ? 1 : 0; controller.bob = st.headBob && !st.reducedMotion ? 1 : 0; setFlickerLimit(st.flashLimit); markStyle.value.set(st.safeMarks ? 1 : 0, st.highContrast ? 1 : 0); markMap(); if (journey) journey.guardian.voiceGlow = st.flashLimit ? 0.06 : 0.3; };
   let onCalm: ((on: boolean) => void) | null = null, calmWait = 0;
   function onSetting(st: SettingsState, k: keyof SettingsState): void {
     if (k === 'quality') { rememberTier(null); if (st.quality === 'auto') { const d = detectTier(renderer.getContext()); applyTier(d.tier, d.why); } else applyTier(st.quality, 'chosen by you'); applyShading(); }
@@ -375,7 +384,7 @@ async function main(): Promise<void> {
     else if (k === 'calm') onCalm?.(st.calm);
     else if (k === 'tips') { if (st.tips) tour.again(); else tour.over = true; }
     else if (k === 'haptics') haptics.on = st.haptics;
-    else if (k === 'reducedMotion' || k === 'headBob' || k === 'cameraSway' || k === 'flashLimit') applyComfort();
+    else if (k === 'reducedMotion' || k === 'headBob' || k === 'cameraSway' || k === 'flashLimit' || k === 'safeMarks' || k === 'highContrast') applyComfort();
     else if (k === 'language') hud.bilingual = st.language === 'both';
     else if (k === 'batterySaver') {                       // one switch: low graphics, 60 or 30 fps, a smaller picture; the choices made before are put back when it is turned off
       const on = st.batterySaver;
@@ -456,7 +465,16 @@ async function main(): Promise<void> {
     if (yard) return; yard = new HouseYard(world, h, things, ask, { read: (t, s, x) => interact.read(t, s, x), sound: (k) => audio.rite(k), paper: () => audio.cue('read'), bilingual, name: () => PlayerName.get(), found: () => { const p = charm.probe(); return { foxes: foxes.tally, slip: p.slips > 0, wish: !!p.wish }; } });
     h.group.add(yard.group); clearCover(scene, yard.clear); void yard.koi?.loadModel(import.meta.env.BASE_URL + 'models/koi/').then(() => yard!.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER))).catch(() => undefined);
   };
-  const buildStones = (): void => { if (stones) return; stones = new WayStones(world, things, picks, (x, z, yaw) => controller.place(x, z, yaw), () => (house ? { x: house.outside.x, z: house.outside.z } : null), () => audio.rite('light')); scene.add(stones.group); stones.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); clearCover(scene, stones.spots.map((s) => ({ x: s.x, z: s.z, r: 0.75 }))); minimap.stones = stones.spots; };
+  const buildStones = (): void => { if (stones) return; stones = new WayStones(world, things, picks, (x, z, yaw) => controller.place(x, z, yaw), () => (house ? { x: house.outside.x, z: house.outside.z } : null), () => audio.rite('light')); scene.add(stones.group); stones.group.traverse((o) => o.layers.disable(PlanarReflection.LAYER)); clearCover(scene, stones.spots.map((s) => ({ x: s.x, z: s.z, r: 1.35 }))); minimap.stones = stones.spots; };
+  const echoes = new Echoes(world, things, (t, s, x) => interact.read(t, s, x), () => audio.cue('solved')); if (journey) scene.add(echoes.points); let plusTold = '';
+  const credits = new Credits(bilingual), roll = (): void => { if (!JOURNEY || credits.on) return; if (document.pointerLockElement) document.exitPointerLock(); credits.show(JOURNEY.ending.credits, JOURNEY.stages.map((s) => s.title), charm.list().filter((v) => v.done).map((v) => v.text), settings.state.reducedMotion, () => document.querySelector<HTMLElement>('#endscr.on button')?.focus({ preventScroll: true })); };
+  if (journey) journey.ending.onCredits = roll;
+  const chooseChapter = (): void => {
+    const j = journey; if (!j) return; const busy = !j.still_, C = j.chapters(), lock = bilingual() ? `${MENU.locked.en} · ${MENU.locked.ja}` : MENU.locked.en;
+    picks.show(MENU.chapters, MENU.chaptersHint, [...C.map((c, i) => ({ text: c.title, note: c.open ? '' : lock, off: busy || !c.open, run: () => { settings.sync({ calm: false }); calmOn = false; j.chapter(i); } })),
+      { text: MENU.memories, off: busy || !C.some((c) => c.memory), sub: true as const, run: () => picks.show(MENU.memories, MENU.memoriesHint, C.map((c, i) => ({ text: c.title, note: c.memory ? '' : lock, off: !c.memory, run: () => { j.recall(i); } }))) },
+      { text: ROLL.open, off: !j.over, run: roll }]);
+  };
   const touch = new TouchControls(() => { controller.touch = haptics.touch = true; controller.enter(); }, () => controller.leave());
   controller.guide = () => {                      // walking by itself: towards a point of the path a few metres ahead, in the direction the player faces
     if (near.d > near.hw + 6) return null; const f = world.frame(near.s), fwd = -Math.sin(controller.yaw) * f.tx - Math.cos(controller.yaw) * f.tz, t = world.frame(near.s + (fwd >= 0 ? 5 : -5)); return Math.atan2(controller.pos.x - t.x, controller.pos.z - t.z);
@@ -470,9 +488,9 @@ async function main(): Promise<void> {
     else if (!worldMode) { weather.flow = 0; setWeather('golden'); settings.setWeather('golden'); }
   }
   onCalm = setCalm; if (!worldMode) addEventListener('keydown', (e) => { const i = calmOn && !e.repeat ? ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code) : -1; if (i >= 0 && !era.active) era.travelTo(([1, 2, 0, 3] as const)[i], camera.position); });
-  const minimap = new Minimap(world, worldMode);
+  const minimap = new Minimap(world, worldMode); markMap = () => minimap.style(settings.state.safeMarks, settings.state.highContrast); markMap();
   const journal = new Journal(() => bilingual());
-  menuBar(info, [['settings', 'Settings · 設定', () => settings.toggle()], ['journal', 'Journal · 日記', () => journal.toggle()], ['gallery', 'Gallery · アルバム', () => gallery.show()], ['photo', 'Photo mode · 写真', () => photo.set(true)], ['full', 'Full screen · 全画面', () => fullscreen()], ['share', 'Share · 共有', () => shareGame((s) => toast(s, 4))]]);
+  menuBar(info, [...(journey ? [['chapters', 'Chapters · 章', chooseChapter] as [string, string, () => void]] : []), ['settings', 'Settings · 設定', () => settings.toggle()], ['journal', 'Journal · 日記', () => journal.toggle()], ['gallery', 'Gallery · アルバム', () => gallery.show()], ['photo', 'Photo mode · 写真', () => photo.set(true)], ['full', 'Full screen · 全画面', () => fullscreen()], ['share', 'Share · 共有', () => shareGame((s) => toast(s, 4))]]);
   journal.visit = () => charm.list();
   if (journey) journey.speech.onHeard = (l) => journal.add(l);
   audio.onCaption = (en, ja) => { if (settings.state.captions) captions.show(bilingual() ? `${en}  ${ja}` : en); };
@@ -570,7 +588,7 @@ async function main(): Promise<void> {
       const f = era.active ? THREE.MathUtils.lerp(era.era === 3 ? 1 : 0, era.target === 3 ? 1 : 0, era.progress) : (era.era === 3 ? 1 : 0);
       const pe = SH.perEra, soft = THREE.MathUtils.lerp(pe.modern.radius, pe.future.radius, f);
       sun.shadow.radius = preset.radius * (soft / 3) * Math.min(2, weather.soft);
-      const fair = tierName === 'low' ? 0 : 0.5 * (1 - weather.mod.cloud) * (1 - weather.mod.dark) * THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.3, 0.9);      // by day clouds also cross the mountain in the other eras, more faintly
+      const fair = tierName === 'low' ? 0 : 0.36 * (1 - weather.mod.cloud) * (1 - weather.mod.dark) * THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.3, 0.9);      // by day clouds also cross the mountain in the other eras, more faintly
       sharedUniforms.uCloud.value = Math.max(pe.future.cloudShadows ? f : 0, fair);
       sharedUniforms.uDapple.value = preset.canopyShadows ? f * pe.future.canopyStrength : 0;
     }
@@ -579,7 +597,7 @@ async function main(): Promise<void> {
     weather.streaks.follow(camera.position); weather.flakes.follow(camera.position, renderer.domElement.height);
     const pondD = camera.position.distanceTo(garden.pondCenter), night = 1 - THREE.MathUtils.smoothstep(weather.mod.sunMul, 0.05, 0.3);
     hutNight.value = weather.id === 'rain' ? 0 : night;
-    fireflies.update(dt, weather.id === 'rain' ? 0 : night * Math.max(0, 1 - 3 * (weather.rain + weather.snow)), controller.pos, world.groundAt(controller.pos.x, controller.pos.z), tier.particles, settings.state.reducedMotion);
+    fireflies.update(dt, weather.id === 'rain' ? 0 : night * Math.max(0, 1 - 3 * (weather.rain + weather.snow)), controller.pos, world.groundAt(controller.pos.x, controller.pos.z), tier.particles, settings.state.reducedMotion || settings.state.flashLimit);
     ambience.update(dt, era, camera.position, weather.id === 'rain' ? 0 : night, renderer.domElement.height, weather.drift);
     {                                             // after dusk the lanterns are the light: pools and halos, brighter flames, and streaks in the puddles
       const amt = THREE.MathUtils.clamp((weather.mod.lampMul - 1.3) / 2.1, 0, 1) * (1 - 0.6 * inside);
@@ -684,8 +702,13 @@ async function main(): Promise<void> {
     houseTrees?.look(weather.mod.dark, seasonTint); world.blossoms.look(weather.mod.dark, seasonTint);
     houseTrees?.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
     world.blossoms.update(dt, era.active ? (era.progress > 0.5 ? era.target : era.era) : era.era);
+    echoes.update(era.era, era.active, renderer.domElement.height); credits.update(dt);
+    if (journey) {
+      const j = journey; j.sky = weather.rain > 0.35 ? 'rain' : weather.snow > 0.35 ? 'snow' : weather.sky === 'mist' ? 'mist' : weather.mod.dark > 0.6 ? 'night' : 'clear';
+      if (echoes.on && !plusTold && j.still_ && !j.over && !j.speech.busy && controller.locked) { try { plusTold = localStorage.getItem('fushimi.plusTold') ?? ''; if (plusTold !== String(Echoes.round)) { plusTold = String(Echoes.round); localStorage.setItem('fushimi.plusTold', plusTold); interact.read({ en: 'New Game+', ja: '二度目の旅' }, '', PLUS); } } catch { plusTold = '1'; } }
+    }
     yard?.update(dt, camera.position, era.active && era.progress > 0.5 ? era.target : era.era, THREE.MathUtils.clamp((weather.mod.lampMul - 1.3) / 1.4, 0, 1), settings.state.reducedMotion); stones?.update(clock.getElapsed(), weather.mod.dark, roam(), settings.state.reducedMotion);
-    house?.update(dt); house?.point(camera, era.active || photo.on); life?.update(dt, camera.position);
+    house?.update(dt); house?.point(camera, era.active || photo.on || credits.on || !!journey?.flash.active); life?.update(dt, camera.position);
     interact.update(dt, camera.position, viewDir, era.era);
     yearTicker.update(dt, era.active, era.progress, era.era, era.target, era.era, era.dir);
     if (hud.tick(rawDt)) {                       // everything that builds text: four times a second

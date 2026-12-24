@@ -1,3 +1,4 @@
+import { comfort } from '../core/Comfort';
 import { WEATHER, WEATHER_ORDER, type WeatherId } from '../world/Weather';
 import type { TierName } from '../core/Quality';
 import { KEY_ACTIONS, codeLabel, keys, type KeyAction } from '../core/Keys';
@@ -11,7 +12,7 @@ import { KEY_ACTIONS, codeLabel, keys, type KeyAction } from '../core/Keys';
 export interface SettingsState {
   quality: TierName | 'auto'; dynRes: boolean; reflection: 'planar' | 'ssr' | 'env'; volume: number; /** the generated music, 0..1 */ music: number; muted: boolean; reducedMotion: boolean;
   /** the most the render scale may be (0.5 to 1): the dynamic resolution only ever goes below it */ renderScale: number;
-  ambience: number; effects: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean; captions: boolean;
+  ambience: number; effects: number; fpsCap: 'off' | '60' | '30'; mouseSens: number; invertY: boolean; highContrast: boolean; largeText: boolean; /** markers that do not rely on colour */ safeMarks: boolean; captions: boolean;
   /** low graphics and a smaller picture, drawn at most 60 or 30 times a second */ batterySaver: 'off' | '60' | '30';
   /** 'both': Japanese beside the English (key L) */ language: 'both' | 'en';
   /** slow sway of the view while standing and walking */ cameraSway: boolean;
@@ -60,7 +61,8 @@ const SECTIONS: Section[] = [
     { key: 'calm', label: ['Calm mode', 'おだやかモード'], hint: ['The mountain without puzzles: the story waits, the sky moves slowly, and keys 1 to 4 travel through time.', '謎解きのない山歩き。物語は待ち、空はゆっくり移り、1〜4キーで時代を旅します。'], check: true },
     { key: 'tips', label: ['Tips for the first minute', '最初の案内'], hint: ['Switch on to see them again.', 'もう一度見るにはオンにします。'], check: true },
     { key: 'flashLimit', label: ['Limit flashes', '光の点滅を抑える'], hint: ['For photosensitivity: no pulses, no quick flicker, soft fades.', '光に敏感な方へ：点滅やちらつきを抑えます。'], check: true },
-    { key: 'highContrast', label: ['High contrast', 'ハイコントラスト'], check: true },
+    { key: 'highContrast', label: ['High contrast', 'ハイコントラスト'], hint: ['Black panels with white edges, larger markers.', '黒い枠に白い縁、大きな印。'], check: true },
+    { key: 'safeMarks', label: ['Colour-blind-safe markers', '色覚に配慮した印'], hint: ['Blue, yellow and white on the map, and a ring where a flame has been dealt with.', '地図は青・黄・白に。調べ終えた火は輪で示します。'], check: true },
     { key: 'largeText', label: ['Large text', '大きな文字'], check: true },
   ] },
   { id: 'controls', title: ['Mouse and stick', '操作'], rows: [
@@ -98,12 +100,16 @@ const CSS = `
 .hi-contrast #settings .foot{background:#000}.hi-contrast .ja,.hi-contrast .hint,.hi-contrast .sj,.hi-contrast .nj,.hi-contrast .sn,.hi-contrast li,.hi-contrast #loc{opacity:1!important}.hi-contrast #loc{text-shadow:0 0 4px #000,0 0 2px #000}.hi-contrast #cross{width:8px;height:8px;margin:-5px;background:#fff;border:2px solid #000}
 .large-text #hud,.large-text #loc{font-size:16px!important}.large-text #info,.large-text #info .keys,.large-text #settings .card,.large-text #stage,.large-text #note,.large-text #prompt,.large-text #toast,.large-text #journal p{font-size:17px!important}.large-text #say p,.large-text #card p{font-size:21px!important}.large-text #say .who,.large-text #stage .ks,.large-text #stage .sn,.large-text #note .ns{font-size:14px!important}
 .reduce-motion *{transition-duration:.01ms!important}
+.hi-contrast #captions,.large-text #captions{bottom:44px!important}body.world #captions{left:auto!important;right:14px;bottom:130px!important;transform:none!important;max-width:26vw!important}
+.reduce-motion #fade{transition-duration:.8s!important}#veil{position:fixed;inset:0;z-index:27;background:#0b0a09;opacity:0;pointer-events:none}#veil.on{opacity:1}.reduce-motion #veil{transition:opacity .9s ease-out!important}.reduce-motion #veil.on{transition:none!important}
+.hi-contrast #ask form,.hi-contrast #listbox .card,.hi-contrast #captions,.hi-contrast #tour,.hi-contrast #hometoast,.hi-contrast #card,.hi-contrast #namebox .card{background:#000!important;color:#fff!important;border:2px solid #fff!important}.hi-contrast #listbox button,.hi-contrast #ask button,.hi-contrast #ask input,.hi-contrast #journal button,.hi-contrast #worldbar button,.hi-contrast #skyclock button,.hi-contrast #skyclock select,.hi-contrast #endscr button,.hi-contrast #namebox button,.hi-contrast #namebox input{background:#000!important;color:#fff!important;border:2px solid #fff!important}.hi-contrast #gateno{background:#000;padding:3px 12px;border:2px solid #fff}.hi-contrast #roll{background:#000}.hi-contrast #roll span,.hi-contrast #roll h3,.hi-contrast #endscr .credits,.hi-contrast #endscr .lan figcaption{opacity:1!important}.hi-contrast button:focus-visible,.hi-contrast [tabindex]:focus-visible{outline:3px solid #ff0!important;outline-offset:2px}
+.large-text #ask form,.large-text #listbox .card,.large-text #listbox button,.large-text #ask input,.large-text #journal li,.large-text #journal button,.large-text #tour,.large-text #hometoast,.large-text #gateno,.large-text #worldbar button,.large-text #skyclock,.large-text #skyclock *{font-size:18px!important}.large-text #captions{font-size:19px!important}.large-text #roll p{font-size:clamp(21px,2.6vw,32px)}.large-text #roll h3,.large-text #endscr .credits,.large-text #endscr figcaption{font-size:18px!important}
 @media (prefers-reduced-motion: reduce){#clock .ring,#clock .scan,#cnum{animation:none!important}*{transition-duration:.01ms!important}}
 `;
 
 const DEFAULTS: SettingsState = {
   quality: 'auto', dynRes: true, reflection: 'planar', volume: 0.8, music: 0.5, muted: false, reducedMotion: false, renderScale: 1, ambience: 1, effects: 1, fpsCap: 'off', mouseSens: 1, invertY: false,
-  highContrast: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, headBob: true, calm: false, tips: true, haptics: true, season: 'auto', eraWeather: true, lensFlare: true, filmGrain: false,
+  highContrast: false, safeMarks: false, largeText: false, captions: false, batterySaver: 'off', language: 'both', cameraSway: true, flashLimit: false, headBob: true, calm: false, tips: true, haptics: true, season: 'auto', eraWeather: true, lensFlare: true, filmGrain: false,
 };
 
 export class SettingsPanel {
@@ -194,7 +200,7 @@ export class SettingsPanel {
   }
 
   // ---------------------------------------------------------------- state
-  private classes(): void { const c = document.documentElement.classList; c.toggle('reduce-motion', this.state.reducedMotion); c.toggle('hi-contrast', this.state.highContrast); c.toggle('large-text', this.state.largeText); c.toggle('no-flash', this.state.flashLimit); }
+  private classes(): void { const c = document.documentElement.classList; c.toggle('reduce-motion', this.state.reducedMotion); c.toggle('hi-contrast', this.state.highContrast); c.toggle('large-text', this.state.largeText); c.toggle('no-flash', this.state.flashLimit); comfort.still = this.state.reducedMotion; comfort.soft = this.state.flashLimit; }
   private save(): void { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage may be unavailable */ } this.classes(); }
   /** push a change made elsewhere (M key, F key) into the controls and storage */
   sync(patch: Partial<SettingsState>): void {

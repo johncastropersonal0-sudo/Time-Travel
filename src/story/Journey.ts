@@ -1,3 +1,4 @@
+import { comfort, slowOpen } from '../core/Comfort';
 import * as THREE from 'three';
 import type { EraId } from '../materials/Weathering';
 import type { EraTransitionManager } from '../era/Era';
@@ -19,8 +20,12 @@ import { Opening } from './Opening';
 import { Inscriptions } from './Inscriptions';
 import { buildClue, buildMachine, RELIC_Y, type ClueProp, type Machine } from './Props';
 import { StageLogic } from './StageLogic';
+import { Echoes } from './Echoes';
+import { REMARKS, type Sky } from '../data/plusText';
 
-const SAVE = 'fushimi.progress';
+const SAVE = 'fushimi.progress', REACHED = 'fushimi.reached';
+/** what the guardian feels in each weather when nothing else moves it */
+const WEATHER_MOOD: Record<Sky, Mood> = { rain: 'worried', snow: 'happy', mist: 'calm', night: 'calm', clear: 'happy' };
 const REACH = 3.4, AIM_CLUE = 0.86, AIM_PART = 0.93;      // metres; cosines of the aiming cones
 const RUN_BEFORE = 1.7;                                    // seconds the solved machine runs before time starts to move
 const SHOW = 95;                                           // metres from which the stands are drawn
@@ -76,7 +81,7 @@ export class Journey implements Aimable {
     if (this.waking < 0) return; this.waking += dt; const t = this.waking, K = [[0, 0, 16], [0.7, 0.3, 11], [1.1, 0.08, 11], [1.9, 0.8, 5], [2.5, 1, 1.5], [3.1, 1, 0]];
     if (t >= 3.1) { this.waking = -1; document.body.classList.remove('opening'); this.opening.look(1, 0); this.wakeOff?.(); this.wakeOff = null; return; }
     let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
-    this.opening.look(a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+    if (comfort.still || comfort.soft) { const o = slowOpen(t, 3); this.opening.look(o, 16 * (1 - o)); return; } this.opening.look(a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
   }
   /** the story has been finished (now or in an earlier visit) */
   get over(): boolean { return this.finished; }
@@ -108,6 +113,27 @@ export class Journey implements Aimable {
   /** calm mode: the mountain without puzzles, guardian and hints; the story waits where it was */
   private resting = false; private get free(): boolean { return this.finished || this.resting; }
   get calm(): boolean { return this.resting; }
+  /** the weather now (set from outside); the guardian's quiet mood follows it, and it says something about each kind once */
+  sky: Sky = 'clear'; private skyNow: Sky | null = null; private skyT = 0; private told = new Set<Sky>();
+  private weatherly(dt: number): void {
+    if (this.sky !== this.skyNow) { this.skyNow = this.sky; this.skyT = 0; this.guardian.rest(WEATHER_MOOD[this.sky]); }
+    if (this.told.has(this.sky) || this.hud.hold || this.speech.busy || this.titled) { this.skyT = 0; return; }
+    if ((this.skyT += dt) > 9 && this.still < STUCK - 12) { this.told.add(this.sky); const s = this.still; this.speech.say([REMARKS[this.sky]]); this.still = s; }
+  }
+  /** the farthest chapter ever reached in this browser */
+  private reached = (() => { try { return Number(localStorage.getItem(REACHED) ?? 0) || 0; } catch { return 0; } })();
+  private reach(i: number): void { if (i <= this.reached) return; this.reached = i; try { localStorage.setItem(REACHED, String(i)); } catch { /* storage may be unavailable */ } }
+  /** chapter select: which chapters are open, and whose memory was won back */
+  chapters(): { title: Text; open: boolean; memory: boolean }[] { const n = this.logic.pack.stages.length, r = this.finished || Ending.state() ? n : Math.max(this.reached, this.logic.index); return this.logic.pack.stages.map((s, i) => ({ title: s.title, open: i <= r, memory: i < r && !!FLASHBACKS[s.id] && s.memory.length > 0 })); }
+  /** something of the story is moving: no other scene can begin */
+  get still_(): boolean { return this.phase === 'idle' && !this.opening.active && !this.flash.active && !this.era.active; }
+  /** begin at a chapter; the place in the story moves there */
+  chapter(i: number): boolean { if (!this.still_ || !this.chapters()[i]?.open) return false; this.resting = false; this.newcomer = false; this.jump(i); return true; }
+  /** watch a memory again; everything goes back to where it was afterwards */
+  recall(i: number): boolean {
+    const s = this.logic.pack.stages[i]; if (!this.still_ || !this.chapters()[i]?.memory) return false;
+    this.speech.stop(); this.hud.hideCard(); this.titled = false; const scene = FLASHBACKS[s.id]; if (FLASH_AFTER[s.id]) this.pend = { kind: scene, left: FLASH_AFTER[s.id] }; else this.flash.start(scene); this.speech.say(s.memory); return true;
+  }
   /** possible only between two scenes of the story */
   rest(on: boolean): boolean {
     if (on === this.resting) return true; if (this.phase !== 'idle' || this.opening.active || this.era.active) return false;
@@ -224,6 +250,7 @@ export class Journey implements Aimable {
 
   restart(): void {
     if (this.phase === 'travel' || this.phase === 'run' || this.ending.playing) return;
+    if (this.finished || Ending.state() === 'done') { this.reach(this.logic.pack.stages.length); Echoes.again(); }                 // the story was finished: this is a second journey
     this.finished = false; this.ending.abort(); this.pend = null; this.flash.abort(); Ending.forget(); PlayerName.clear(); this.phase = 'idle'; this.logic.enter(0); this.newcomer = true; try { localStorage.removeItem(SAVE); } catch { /* storage may be unavailable */ }
     for (const m of this.machines) m.machine.reset();
     this.begin();
@@ -240,7 +267,7 @@ export class Journey implements Aimable {
 
   /** the stage that is on now has just begun */
   private arrive(closing: boolean, words: readonly Say[] = []): void {
-    const st = this.logic.stage, L = this.logic.pack, wait = this.phase === 'travel' ? 2 : 0.6; this.phase = 'idle'; this.run = 0; this.aimed.kind = 'none'; this.labelKey = '';
+    this.reach(this.logic.index); const st = this.logic.stage, L = this.logic.pack, wait = this.phase === 'travel' ? 2 : 0.6; this.phase = 'idle'; this.run = 0; this.aimed.kind = 'none'; this.labelKey = '';
     this.clues.filter((c) => c.stage === this.logic.index).forEach((c, i) => this.fire.place(i, c.at.x, c.at.y + c.prop.aim.y + 0.85, c.at.z));
     const m = this.machines[this.logic.index]; this.fire.place(this.fire.count - 1, m.at.x, m.at.y + m.machine.top, m.at.z);
     this.fails = 0; this.helpFor = ''; this.progress();
@@ -253,7 +280,7 @@ export class Journey implements Aimable {
   }
 
   // ---------------------------------------------------------------- aiming and using (called by ui/Interact.ts)
-  get busy(): boolean { return this.phase !== 'idle' || this.opening.active; }
+  get busy(): boolean { return this.phase !== 'idle' || this.opening.active || this.flash.active; }
   /** what the player is looking at, or null when it is nothing of the journey */
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
     this.aimed.kind = 'none'; if (this.free) return null;
@@ -361,7 +388,7 @@ export class Journey implements Aimable {
     this.ending.update(dt, bilingual, talk, cam); this.flash.update(dt, this.speech.busy); this.wakeStep(dt);
     const opening = this.opening.active; this.opening.bilingual = bilingual;
     if (this.titled && !this.speech.busy && !opening) { this.titled = false; this.hud.card(L.stage.title, L.stage.intro, 9, 0.4); }
-    if (this.phase === 'idle' && !opening && !this.serving && !this.free) this.watch(dt);
+    if (this.phase === 'idle' && !opening && !this.serving && !this.free && !this.flash.active) { this.watch(dt); this.weatherly(dt); }
     this.guardian.show(!this.free && !this.flash.active && (this.phase === 'idle' || this.phase === 'run' || (this.phase === 'ending' && this.ending.guardianOn)));
     this.guardian.update(dt, cam, yaw, this.guide, this.speech.busy || opening || this.serving, talk);
     this.hud.update(dt, bilingual, this.phase === 'idle' ? Math.abs(this.targetS - this.walkS) : -1, Math.atan2(this.guide.x - cam.x, cam.z - this.guide.z) + yaw);

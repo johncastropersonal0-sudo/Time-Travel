@@ -1,3 +1,4 @@
+import { comfort, slowOpen } from '../core/Comfort';
 import type * as THREE from 'three';
 import type { AudioEngine } from '../audio/Audio';
 import type { NamePack, OpeningPack, Say } from '../packs/schema';
@@ -95,8 +96,8 @@ export class Opening {
     const dt = this.paused || this.step === 1 ? 0 : step, p = this.player; this.t += dt;
     if (!this.paused && this.advance(dt)) return;
     // the eyes: the slow blinks, then one more while getting up
-    const dizzy = this.part === 'rise' ? Math.exp(-((this.rise - 2) ** 2) * 6) : 0;
-    this.look(at(EYES, this.t, 1) * (1 - 0.92 * dizzy), at(EYES, this.t, 2));
+    const dizzy = this.part === 'rise' && !comfort.still && !comfort.soft ? Math.exp(-((this.rise - 2) ** 2) * 6) : 0;
+    if (comfort.still || comfort.soft) { const o = slowOpen(this.t, 14.86); this.look(o, 22 * (1 - o)); } else this.look(at(EYES, this.t, 1) * (1 - 0.92 * dizzy), at(EYES, this.t, 2));   // one slow opening instead of blinks
     // the head: along the keyframes, then down and away while it is you who speaks, back to the guardian (a little to the right) when it does
     const away = this.part === 'risen' && !!this.line?.you, k = 1 - Math.exp(-dt * 1.8), m = this.calm ? 0.25 : 1;
     if (this.part === 'risen') { this.yaw += ((away ? 0.42 * this.turn * m : -0.14) - this.yaw) * k; this.pitch += ((away ? -0.34 * m : -0.02) - this.pitch) * k; }

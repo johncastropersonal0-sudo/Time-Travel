@@ -58,7 +58,7 @@ export class PhotoMode {
   afterRender(): void {
     if (!this.want) return;
     const how = this.want; this.want = null; const c = this.canvas, o = document.createElement('canvas'), band = Math.round(c.height * 0.055); o.width = c.width; o.height = c.height + band;
-    const g = o.getContext('2d')!; g.drawImage(c, 0, 0); g.fillStyle = '#14100c'; g.fillRect(0, c.height, o.width, band);
+    const g = o.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); g.fillStyle = '#14100c'; g.fillRect(0, c.height, o.width, band);
     g.fillStyle = '#f4ead8'; g.font = `600 ${Math.round(band * 0.42)}px ui-serif,Georgia,serif`; g.textBaseline = 'middle'; g.fillText(this.caption(), band * 0.6, c.height + band / 2); g.textAlign = 'right'; g.fillStyle = '#d94423'; g.fillText('伏見稲荷大社', o.width - band * 0.6, c.height + band / 2);
     const s = Math.min(1, 1280 / o.width), t = document.createElement('canvas'); t.width = Math.round(o.width * s); t.height = Math.round(o.height * s); t.getContext('2d')!.drawImage(o, 0, 0, t.width, t.height); const era = this.era(); t.toBlob((j) => { if (j) void this.gallery.keep(j, era); }, 'image/jpeg', 0.86);
     o.toBlob((b) => {

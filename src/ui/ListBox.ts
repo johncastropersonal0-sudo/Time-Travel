@@ -1,6 +1,6 @@
 import type { Text } from '../packs/schema';
 
-export interface Choice { text: Text; note?: string; off?: boolean; run: () => void }
+export interface Choice { text: Text; note?: string; off?: boolean; /** opens another list: the mouse stays free */ sub?: true; run: () => void }
 /**
  * A dialog with a list of choices (fast travel, chapters, memories): arrow keys, Tab, the numbers 1 to 9, Enter or the mouse; Esc closes it. The mouse is
  * let go while it is open and taken back afterwards.
@@ -19,7 +19,7 @@ export class ListBox {
   }
   show(title: Text, hint: Text, items: Choice[]): void {
     const two = this.bilingual(), say = (t: Text): string => (two && t.ja ? `${t.en} · ${t.ja}` : t.en); this.h.textContent = say(title); this.p.textContent = say(hint); this.list.textContent = '';
-    items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.disabled = !!it.off; b.textContent = `${i < 9 ? i + 1 + '  ' : ''}${say(it.text)}`; if (it.note) { const s = document.createElement('small'); s.textContent = it.note; b.append(s); } b.addEventListener('click', () => { this.close(); it.run(); }); this.list.append(b); });
+    items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.disabled = !!it.off; b.textContent = `${i < 9 ? i + 1 + '  ' : ''}${say(it.text)}`; if (it.note) { const s = document.createElement('small'); s.textContent = it.note; b.append(s); } b.addEventListener('click', () => { if (!it.sub) this.close(); it.run(); }); this.list.append(b); });
     this.open = true; this.root.classList.add('open'); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => this.list.querySelector<HTMLButtonElement>('button:enabled')?.focus(), 30);
   }
   close(): void { if (!this.open) return; this.root.classList.remove('open'); (document.activeElement as HTMLElement | null)?.blur(); this.closed(); this.open = false; }

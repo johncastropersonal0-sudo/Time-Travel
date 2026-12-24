@@ -16,7 +16,7 @@ export class WayStones {
   constructor(private world: World, things: Things, box: ListBox, private go: (x: number, z: number, yaw: number) => void, private home: () => { x: number; z: number } | null, private sound: () => void) {
     this.group.name = 'way-stones'; const stone: THREE.BufferGeometry[] = [], lit: THREE.BufferGeometry[] = [];
     for (const id of AT) {
-      const l = world.landmarks.find((q) => q.id === id); if (!l) continue; const p = freeSpot(world, l.x, l.z, 2, 14, 0.4, 0.3); if (!p) { console.warn('[stones] no room at', id); continue; }
+      const l = world.landmarks.find((q) => q.id === id); if (!l) continue; const p = freeSpot(world, l.x, l.z, 2, 14, 0.75, 0.4); if (!p) { console.warn('[stones] no room at', id); continue; }
       const yaw = Math.atan2(l.x - p.x, l.z - p.z), put = (g: THREE.BufferGeometry, to: THREE.BufferGeometry[]): void => { to.push(g.toNonIndexed().rotateY(yaw).translate(p.x, p.y, p.z)); g.dispose(); };
       const post = new THREE.CylinderGeometry(0.17, 0.23, 1.0, 7, 4), a = post.attributes.position; for (let i = 0; i < a.count; i++) { const k = 1 + 0.07 * Math.sin(i * 12.9 + this.spots.length * 3.1); a.setXYZ(i, a.getX(i) * k, a.getY(i), a.getZ(i) * k); } post.computeVertexNormals(); put(post.translate(0, 0.42, 0), stone);
       put(new THREE.CylinderGeometry(0.08, 0.19, 0.12, 7).translate(0, 0.97, 0), stone); put(new THREE.CylinderGeometry(0.36, 0.42, 0.2, 9).translate(0, 0.02, 0), stone);

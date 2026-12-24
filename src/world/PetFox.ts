@@ -10,10 +10,10 @@ export class PetFox {
   readonly mesh: THREE.Mesh; readonly at = new THREE.Vector3(); private u = { uWalk: { value: 0 }, uGait: { value: 0 }, uSit: { value: 0 }, uT: { value: 0 }, uLook: { value: 0 }, uJoy: { value: 0 } };
   private to = new THREE.Vector3(); private yaw = 0; private wait = 1; private r = mulberry32(77); private speed = 0; private sit = 0; private joy = 0; private lastX = 0; private lastZ = 0; private calm = 0;
   constructor(private home: THREE.Vector3, private ground: (x: number, z: number) => number, private blocked: (x: number, z: number) => boolean) {
-    const O = 0xc8672a, W = 0xf1e8da, D = 0x2c211b, list: THREE.BufferGeometry[] = [], c = new THREE.Color();
+    const O = 0xa9602f, W = 0xf1e8da, D = 0x2c211b, list: THREE.BufferGeometry[] = [], c = new THREE.Color();
     const put = (g: THREE.BufferGeometry, hex: number, part: number, belly = false): void => {
-      const n = g.index ? g.toNonIndexed() : g, k = n.attributes.position.count, col = new Float32Array(k * 3), id = new Float32Array(k).fill(part); n.computeVertexNormals(); const N = n.attributes.normal;
-      for (let i = 0; i < k; i++) { c.setHex(belly && N.getY(i) < -0.35 ? W : hex); c.toArray(col, i * 3); } n.setAttribute('color', new THREE.BufferAttribute(col, 3)); n.setAttribute('aPart', new THREE.BufferAttribute(id, 1)); n.deleteAttribute('uv'); list.push(n);
+      const n = g.index ? g.toNonIndexed() : g, k = n.attributes.position.count, col = new Float32Array(k * 3), id = new Float32Array(k).fill(part); const N = n.attributes.normal;
+      for (let i = 0; i < k; i++) { c.setHex(belly && N.getY(i) < -0.12 ? W : hex); c.toArray(col, i * 3); } n.setAttribute('color', new THREE.BufferAttribute(col, 3)); n.setAttribute('aPart', new THREE.BufferAttribute(id, 1)); n.deleteAttribute('uv'); list.push(n);
     };
     const ball = (sx: number, sy: number, sz: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.SphereGeometry(1, 16, 12).scale(sx, sy, sz).translate(x, y, z);
     // +z is forward; the withers are 0.30 m high

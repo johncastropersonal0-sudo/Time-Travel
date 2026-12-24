@@ -1,3 +1,4 @@
+import { trapTab } from './focus';
 import { nameLength, type NamePack } from '../packs/schema';
 import { PlayerName } from '../story/PlayerName';
 
@@ -31,9 +32,9 @@ export class NameBox {
   constructor(private pack: NamePack, private onClose: () => void) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const bi = (tag: 'h2' | 'span', t: { en: string; ja: string }, to: HTMLElement): HTMLElement => { const e = document.createElement(tag); e.append(t.en); const j = document.createElement('span'); j.textContent = t.ja; if (tag === 'h2') e.append(j); else e.append(document.createElement('br'), j); to.append(e); return e; };
-    const card = document.createElement('div'); card.className = 'card'; this.root.id = 'namebox'; this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true');
+    const card = document.createElement('div'); card.className = 'card'; this.root.id = 'namebox'; this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true'); this.root.setAttribute('aria-label', `${pack.box.title.en} · ${pack.box.title.ja}`);
     bi('h2', pack.box.title, card);
-    this.input.type = 'text'; this.input.autocomplete = 'off'; this.input.spellcheck = false; this.input.maxLength = 64; this.input.placeholder = `${pack.box.placeholder.en} · ${pack.box.placeholder.ja}`; this.input.setAttribute('aria-label', pack.box.title.en);
+    this.input.type = 'text'; this.input.autocomplete = 'off'; this.input.spellcheck = false; this.input.maxLength = 64; this.input.placeholder = `${pack.box.placeholder.en} · ${pack.box.placeholder.ja}`; this.input.setAttribute('aria-label', `${pack.box.title.en} · ${pack.box.title.ja}`);
     this.err.className = 'err'; this.err.setAttribute('role', 'alert');
     const btns = document.createElement('div'); btns.className = 'btns';
     const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ok'; ok.append(pack.box.ok.en); { const s = document.createElement('span'); s.textContent = pack.box.ok.ja; ok.append(s); }
@@ -43,7 +44,7 @@ export class NameBox {
     card.append(this.input, this.err, btns, priv); this.root.append(card); document.body.append(this.root);
     ok.addEventListener('click', () => this.submit()); no.addEventListener('click', () => this.finish(''));
     // every key stays in the box: the game's own handlers (move, hint, weather, mute ...) are on the window and never hear it
-    for (const t of ['keydown', 'keyup', 'keypress'] as const) this.root.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'keydown' && (e as KeyboardEvent).code === 'Enter' && !(e as KeyboardEvent).isComposing) { e.preventDefault(); this.submit(); } });
+    for (const t of ['keydown', 'keyup', 'keypress'] as const) this.root.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'keydown') trapTab(this.root, e as KeyboardEvent); if (t === 'keydown' && (e as KeyboardEvent).code === 'Enter' && document.activeElement === this.input && !(e as KeyboardEvent).isComposing) { e.preventDefault(); this.submit(); } });
     this.input.addEventListener('input', () => { this.err.textContent = nameLength(this.input.value.trim()) > this.pack.maxLength ? this.pack.errors.long.en + ' ' + this.pack.errors.long.ja : ''; });
   }
 

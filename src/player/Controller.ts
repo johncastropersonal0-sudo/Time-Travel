@@ -1,3 +1,4 @@
+import { veil } from '../core/Comfort';
 import * as THREE from 'three';
 import { BOUNDS, FAR, type World } from '../world/World';
 
@@ -45,7 +46,7 @@ export class Controller {
   /** a cutscene holds the camera: it is called instead of walking, and the mouse does not turn the head */
   scene: ((dt: number, camera: THREE.PerspectiveCamera) => void) | null = null;
   /** take the mouse (needs a click; the browser refuses right after Esc, then the next click works) */
-  enter(): void { if (this.locked) return; if (this.touch || typeof this.dom.requestPointerLock !== 'function') { this.virtual = this.locked = true; this.onLockChange?.(true); return; } Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ }); }
+  enter(byKey = false): void { if (this.locked) return; if (this.touch || typeof this.dom.requestPointerLock !== 'function') { this.virtual = this.locked = true; this.onLockChange?.(true); return; } Promise.resolve(this.dom.requestPointerLock()).catch(() => { /* refused: the panel stays open */ if (byKey && !this.locked) { this.virtual = this.locked = true; this.onLockChange?.(true); } }); }   // someone who plays with the keyboard alone does not need the mouse to be taken
 
   /** leave the walk without a captured mouse (the touch menu button) */
   leave(): void { if (document.pointerLockElement) document.exitPointerLock(); else if (this.virtual) { this.virtual = this.locked = false; this.keys.clear(); this.onLockChange?.(false); } }
@@ -55,7 +56,7 @@ export class Controller {
   constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement, private world: World) {
     camera.rotation.order = 'YXZ';
     addEventListener('keydown', (e) => {
-      this.keys.add(e.code);
+      this.keys.add(e.code); if (e.code === 'Escape' && this.virtual && !this.touch) this.leave();
       if (this.locked && e.code.startsWith('Arrow')) e.preventDefault();
       if (e.code === 'KeyC' && !e.repeat) { if (this.crouch) { const c = this.world.colliders; c.head = HEAD_STAND; if (c.hit(this.pos.x, this.pos.z, PLAYER_R, this.pos.y) && !this.fly) c.head = HEAD_CROUCH; else this.crouch = false; c.head = HEAD_STAND; } else this.crouch = true; }   // no standing up under a low gate
       if (e.code === 'KeyY') { if (!e.repeat) { if (this.auto) this.setAuto(false); else if (this.locked) this.held = performance.now(); } }
@@ -89,6 +90,7 @@ export class Controller {
 
   /** stand the player on the ground at (x, z): start position, R reset */
   place(x: number, z: number, yaw?: number): void {
+    if ((x - this.pos.x) ** 2 + (z - this.pos.z) ** 2 > 9) veil();
     this.pos.set(x, this.world.footAt(x, z), z);
     this.vel.set(0, 0);
     this.vy = 0; this.grounded = true;

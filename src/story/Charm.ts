@@ -69,7 +69,8 @@ for (int i = 0; i < 2; i++) if (uNod[i].w > 0.0 && distance(modelMatrix[3].xz, u
   private site(r: number, not?: { x: number; z: number }): { x: number; z: number; yaw: number } {
     const W = this.world, s0 = W.landmarks.find((l) => l.id === 'honden')!.s; let best = { x: 0, z: 0, yaw: 0 }, bc = 1e9;
     for (let ds = -34; ds <= 34; ds += 2) for (const side of [-1, 1]) for (let l = 4; l <= 15; l += 1) {
-      const f = W.frame(s0 + ds, side * l), y = W.groundAt(f.x, f.z), c = Math.abs(ds) * 0.25 + l * 0.6; if (c >= bc || (not && Math.hypot(not.x - f.x, not.z - f.z) < 4)) continue;
+      const f = W.frame(s0 + ds, side * l), y = W.groundAt(f.x, f.z), c = Math.abs(ds) * 0.25 + l * 0.6 + (Math.abs(ds) < 9 ? 7 : 0);       // not in front of the hall
+      if (c >= bc || (not && Math.hypot(not.x - f.x, not.z - f.z) < 4)) continue;
       let free = W.path.nearest(f.x, f.z).d > W.path.nearest(f.x, f.z).hw + r * 0.8; for (let a = 0; a < 6 && free; a++) free = Math.abs(W.groundAt(f.x + Math.cos(a) * r, f.z + Math.sin(a) * r) - y) < 0.16; for (let e = 0; e < 4 && free; e++) { W.colliders.setEra(e); free = !W.colliders.hit(f.x, f.z, r + 0.5, y); }
       if (free) { bc = c; best = { x: f.x, z: f.z, yaw: Math.atan2(-f.rx * side, -f.rz * side) }; }
     }

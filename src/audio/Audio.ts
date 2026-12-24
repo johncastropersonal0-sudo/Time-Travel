@@ -45,7 +45,7 @@ export class AudioEngine {
   private lastCap = new Map<string, number>();
   /** `again`: seconds before the same caption may show again (sounds that go on, steps) */
   private cap(k: string, again = 0): void {
-    const c = CAP[k]; if (!c || !this.onCaption || this.muted) return; const now = performance.now() / 1000;
+    const c = CAP[k]; if (!c || !this.onCaption) return; const now = performance.now() / 1000;
     if (again && now - (this.lastCap.get(k) ?? -1e9) < again) return; this.lastCap.set(k, now); this.onCaption(c[0], c[1]);
   }
   /** a step was heard (the pad and the phone tremble with it), a bell was struck */
@@ -259,7 +259,7 @@ export class AudioEngine {
 
   /** resonant temple bell with a high wind shimmer; played when an era change starts */
   bell(forward = true): void {
-    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.cap('bell');
+    this.cap('bell'); const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime + 0.02, f0 = forward ? 196 : 164;
     [[1, 0.2, 7], [2.0, 0.1, 5], [2.76, 0.07, 4.2], [5.4, 0.04, 2.6], [8.93, 0.02, 1.6]].forEach(([r, a, dcy]) => this.tone(t, f0 * r, a, dcy));
     this.echo(t, f0, 0.2); this.onBell?.(1);
@@ -289,7 +289,7 @@ export class AudioEngine {
 
   /** the journey: a clue read, a drum turned, season bell `n` struck, a false note, a piece put back, a machine solved or still sealed */
   cue(kind: 'read' | 'turn' | 'ring' | 'wrong' | 'place' | 'solved' | 'sealed', n = 0): void {
-    const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.cap(kind);
+    this.cap(kind); const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime + 0.01, bell = (at: number, f: number, v: number, d: number): void => { this.tone(at, f, v, d); this.tone(at, f * 2.76, v * 0.4, d * 0.6); this.tone(at, f * 5.4, v * 0.16, d * 0.35); };
     if (kind === 'read') { bell(t, 784, 0.07, 1.6); bell(t + 0.14, 1175, 0.05, 1.8); }
     else if (kind === 'turn') { this.burst(t, 1500, 5, 'bandpass', 0.22, 0.05); this.burst(t + 0.09, 700, 3, 'bandpass', 0.2, 0.07); this.tone(t + 0.09, 190, 0.06, 0.1); }
@@ -335,7 +335,7 @@ export class AudioEngine {
     const at = this.spots.guardian; this.tone(t, f, 0.034, 0.16, at); this.tone(t, f * 2, 0.0085, 0.1, at); this.burst(t, f * 3, 1.2, 'bandpass', 0.02, 0.12, 0, at);
   }
   /** it flares up: comes to speak, or appears */
-  flare(): void { const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; this.cap('flare'); const at = this.spots.guardian; this.burst(ctx.currentTime, 620, 0.7, 'lowpass', 0.17, 0.5, 0, at); this.burst(ctx.currentTime + 0.05, 2400, 0.9, 'bandpass', 0.036, 0.35, 0, at); }
+  flare(): void { this.cap('flare'); const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return; const at = this.spots.guardian; this.burst(ctx.currentTime, 620, 0.7, 'lowpass', 0.17, 0.5, 0, at); this.burst(ctx.currentTime + 0.05, 2400, 0.9, 'bandpass', 0.036, 0.35, 0, at); }
 
   /** loudness of everything that is heard now (root mean square and peak), for the automated checks */
   meter(): { rms: number; peak: number } {

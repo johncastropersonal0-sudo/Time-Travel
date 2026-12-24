@@ -174,6 +174,8 @@ export class Guardian {
   }
 
   /** shows a mood for some seconds (for good when none are given), then goes back to the one before */
+  /** the mood it goes back to when nothing else moves it (the weather) */
+  rest(mood: Mood): void { this.back = mood; if (this.moodT <= 0) this.mood = mood; }
   feel(mood: Mood, seconds = 0): void { this.mood = mood; this.moodT = seconds; if (!seconds) this.back = mood; }
   /** there or not; it grows out of a spark and shrinks back into one */
   show(on: boolean): void { this.wanted = on ? 1 : 0; }
