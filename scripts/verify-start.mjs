@@ -4,8 +4,8 @@
  * Checks: a new player starts at that era's stage (and the opening plays); the address is cleaned so a reload keeps the progress;
  * a saved player is moved to the asked stage and a reload keeps it; an unknown value or the last stage is ignored; trees stay 1900.
  */
-import { finish, openGame } from './browser.mjs';
-const { page, hook: D, problems, close } = await openGame({ quality: 'low', fresh: true });
+import { arg, finish, flag, openGame } from './browser.mjs';
+const { page, hook: D, problems, close } = await openGame({ quality: arg('quality', 'low'), gpu: !flag('software'), fresh: true });
 const base = page.url().split('?')[0], q = (extra) => `${base}?quality=low&dyn=0&test${extra}`;
 const load = async (extra) => { page.removeAllListeners('framenavigated'); await page.goto(q(extra)); await page.waitForFunction(() => window.__READY__ === true, null, { timeout: 300000 }); await page.waitForTimeout(1200); return D('story'); };
 const stage = (s) => s?.stage ?? s?.id ?? JSON.stringify(s).slice(0, 80);

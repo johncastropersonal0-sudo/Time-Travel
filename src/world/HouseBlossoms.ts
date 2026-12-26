@@ -85,7 +85,8 @@ export class HouseBlossoms {
 
   /** every frame: grow when the era changes */
   update(dt: number, era: number): void {
-    if (era !== this.era) { const first = this.era < 0; this.era = era; this.t = first ? 99 : 0; this.done = false; this.mat.emissiveIntensity = GLOW[era] ?? 0.3; }
+    if (era !== this.era) { const first = this.era < 0; this.era = era; this.t = first ? 99 : 0; this.done = false; }
+    this.mat.emissiveIntensity = (GLOW[era] ?? 0.3) * this.glow;
     if (this.done) return;
     this.t += dt; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), size = SIZE[era] ?? 1;
     this.base.forEach((b, i) => {
@@ -94,5 +95,8 @@ export class HouseBlossoms {
     });
     this.mesh.instanceMatrix.needsUpdate = true; if (this.t > 4.8) this.done = true;
   }
+  private glow = 1;
+  /** `dark` 0 day .. 1 night: the crowns stop glowing by themselves; `tint` the colour of the season */
+  look(dark: number, tint: THREE.Color): void { this.glow = 1 - 0.85 * dark; this.mat.color.copy(tint); this.mat.emissive.setHex(0x8a3a52).multiply(tint); }
   dispose(): void { this.mesh.geometry.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }
 }

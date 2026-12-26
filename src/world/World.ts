@@ -55,6 +55,10 @@ export class World {
   /** per-lantern snuffed flag (1 = unlit), index-aligned with `lanterns` */
   lanternOff!: THREE.InstancedBufferAttribute;
   readonly lamps: THREE.Vector3[] = [];
+  /** the water pavilion, the three halls and the middle of the great gate, for what visitors do there (story/Rites.ts) */
+  /** every gate of the line in the order they were laid out: place along the path, right and forward directions, eras (bits) */
+  readonly gateLine: { s: number; x: number; y: number; z: number; rx: number; rz: number; tx: number; tz: number; mask: number }[] = [];
+  readonly shrine = { basin: null as THREE.Object3D | null, halls: [] as THREE.Object3D[], gate: new THREE.Vector3() };
   eraProps: EraProp[] = [];
   blossoms!: Blossoms;
   private mossEdge = new THREE.MeshStandardMaterial({ color: 0x5d7a22, roughness: 1 });
@@ -235,7 +239,7 @@ export class World {
     {
       const u = 3.0, s = seg('plaza').s0 + 26, f = this.frame(s);
       const g = buildOtorii(u, m), model = this.toriiModel, plain = model ? ERA_BITS[1] | ERA_BITS[2] : 15, y = P.steppedY(s), yaw = Math.atan2(f.tx, f.tz);
-      g.position.set(f.x, y, f.z); g.rotation.y = yaw;
+      g.position.set(f.x, y, f.z); g.rotation.y = yaw; this.shrine.gate.set(f.x, y + 2.6, f.z);
       this.group.add(g); this.eraProps.push({ obj: g, mask: plain });
       for (const sg of [-1, 1]) this.colliders.addCircle(f.x + f.rx * sg * 1.45 * u, f.z + f.rz * sg * 1.45 * u, 0.55 * u, plain);
       if (model) {                                                  // the big gate of the Modern Day and the Reclaimed Future: more to see, a wider way through
@@ -252,6 +256,7 @@ export class World {
     const temizuya = this.place(buildTemizuya(), c0 + 22, 5.2, 'down', 1.5);
     halls.push({ g: this.place(buildHonden(), seg('okusha').s0 + 10, 13, 'toPath', 1.2), sc: 1.2, seed: 202 });
     halls.push({ g: this.place(buildHonden(), seg('summit').s1 - 3.5, 0, 'down', 1.1), sc: 1.1, seed: 303 });
+    this.shrine.basin = temizuya; this.shrine.halls = halls.map((h) => h.g);
     // --- Kitsune pairs (guardian foxes on tiered pedestals) ---
     const fox = (s: number, lat: number, attr: FoxAttribute, facing: 'down' | 'toPath' | { yaw: number }, sc = 1) => {
       const pair = Math.floor(this.kitsune.length / 2), mirror = lat > 0;
@@ -291,6 +296,7 @@ export class World {
         for (let e = 0; e < ERA_COUNT; e++) { const kp = packs[e].gates.keep; if (kp === 'all' || (kp === 'every3rd' ? gi % 3 === 0 : gi % 3 !== 1)) mask |= 1 << e; }
         gi++;
         if (!mask) continue;
+        this.gateLine.push({ s, x: f.x, y, z: f.z, rx: f.rx, rz: f.rz, tx: f.tx, tz: f.tz, mask });
         if (mask & 8) slots.push({ x: f.x, y, z: f.z, yaw, mask, spacing }); else gates.push({ x: f.x, y, z: f.z, yaw, mask });
         for (const side of [-1, 1]) if (mask & 7) this.colliders.addCircle(f.x + f.rx * side * 1.45, f.z + f.rz * side * 1.45, 0.2, mask & 7);
         for (const side of [-1, 1]) if (mask & 7) pillars.push({ x: f.x + f.rx * side * 1.45, z: f.z + f.rz * side * 1.45, y, yaw, mask: mask & 7 });

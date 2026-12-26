@@ -159,6 +159,7 @@ export class Guardian {
   private side = 1; private reach = 2.35; private acc = 1;
   /** the ending: it stays at this point instead of following the visitor (null: free again), and waves */
   private pinAt: THREE.Vector3 | null = null; private waving = 0;
+  /** how much its light swells with every syllable (less with the "limit flashes" setting), and how far its mouth is open now */ voiceGlow = 0.3; get speaking(): number { return this.mouth; }
   private blinkAt = 2; private blink = 0; private glance = 4; private mouth = 0;
 
   constructor(private world: World) {
@@ -173,6 +174,8 @@ export class Guardian {
   }
 
   /** shows a mood for some seconds (for good when none are given), then goes back to the one before */
+  /** the mood it goes back to when nothing else moves it (the weather) */
+  rest(mood: Mood): void { this.back = mood; if (this.moodT <= 0) this.mood = mood; }
   feel(mood: Mood, seconds = 0): void { this.mood = mood; this.moodT = seconds; if (!seconds) this.back = mood; }
   /** there or not; it grows out of a spark and shrinks back into one */
   show(on: boolean): void { this.wanted = on ? 1 : 0; }
@@ -234,12 +237,15 @@ export class Guardian {
     this.face.y = damp(this.face.y, clamp((cam.y - this.at.y) / tl, -0.8, 0.8) + 0.08 * Math.sin(t * 0.9) - 0.35 * v[K.droop], 5, dt);
     this.blinkAt -= dt; if (this.blinkAt < 0) { this.blinkAt = Math.random() < 0.2 ? 0.28 : 2 + Math.random() * 3.5; this.blink = 1; }
     this.blink = Math.max(0, this.blink - dt * 6.5); this.face.z = 1 - Math.sin(Math.min(1, this.blink) * Math.PI) * 0.96 * (1 - clamp(v[K.arc], 0, 1));
-    this.mouth = damp(this.mouth, talk, 22, dt); this.face.w = this.mouth;
+    { const c = NUMBERS.length + 6; this.light.setRGB(v[c], v[c + 1], v[c + 2]); this.light.multiplyScalar(1 / Math.max(this.light.r, this.light.g, this.light.b, 0.01)); }      // its hottest colour
+    this.mouth = damp(this.mouth, talk, 22, dt); this.face.w = this.mouth; this.body.w = this.shown * (1 + this.voiceGlow * this.mouth);
   }
 
   /** for the automated checks: numbers that a mood has fully reached */
   settled(): boolean { const aim = TARGETS[this.mood]; return this.now.every((x, i) => Math.abs(x - aim[i]) < 0.03); }
   get place(): THREE.Vector3 { return this.mesh.position; }
+  /** the colour of the light it throws on what is near it */
+  readonly light = new THREE.Color();
   get visible(): boolean { return this.mesh.visible && this.shown > 0.5; }
   dispose(): void { this.mesh.geometry.dispose(); this.mat.dispose(); }
 }

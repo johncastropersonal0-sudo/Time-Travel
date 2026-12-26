@@ -11,6 +11,8 @@ const key = (ix: number, iz: number) => (ix + 4096) * 8192 + (iz + 4096);
 export class Colliders {
   private grid = new Map<number, Item[]>();
   count = 0;
+  /** height of the body above the feet, for undersides (`base`); the controller lowers it while crouching */
+  head = 1.7;
   private bit = 1;
   /** Era-filtered colliders: items only block while their era mask includes the active era. */
   setEra(e: number): void { this.bit = 1 << e; }
@@ -46,7 +48,7 @@ export class Colliders {
       const a = this.grid.get(key(ix, iz));
       if (!a) continue;
       for (const it of a) {
-        if (!(it.m & this.bit) || feetY >= it.top || feetY + 1.7 <= it.base) continue;
+        if (!(it.m & this.bit) || feetY >= it.top || feetY + this.head <= it.base) continue;
         if (it.t === 0) {
           const dx = x - it.x, dz = z - it.z, rr = it.r + pr;
           if (dx * dx + dz * dz < rr * rr) return true;

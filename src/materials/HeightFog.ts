@@ -61,7 +61,7 @@ ShaderChunk.fog_pars_fragment = /* glsl */`
 ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG
   #ifdef FOG_EXP2
-    if (fogDensity < 1.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1.0 - farAir(fogDensity, vFogRay.w));
+    if (fogDensity < 1.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(1.0), vec3(0.93, 0.97, 1.07), smoothstep(140.0, 1100.0, vFogRay.w)), 1.0 - farAir(fogDensity, vFogRay.w));   // far hills turn a little bluer
     else heightFog(gl_FragColor.rgb, vFogRay);
   #else
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogRay.w));

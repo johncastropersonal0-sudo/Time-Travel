@@ -14,6 +14,12 @@ export const flameUniforms = {
 /** different for every lamp, nearly constant within one */
 export const flamePhase = (x: number, z: number): number => x * 0.37 + z * 0.61;
 
+/** the "limit flashes" setting: lamps then breathe slowly and barely */
+let limit = false;
+export function setFlickerLimit(on: boolean): void { limit = on; }
+/** depth and clock of the flicker, from the era packs (Ambience.ts) */
+export function setFlame(depth: number, step: number): void { const f = flameUniforms.uFlame.value; f.x = limit ? depth * 0.25 : depth; f.y = (f.y + (limit ? step * 0.2 : step)) % 6283.1853; }
+
 /** brightness 0..1 of the flame with phase `ph`; the point lights use this copy of the GLSL below */
 export function flicker(ph: number): number {
   const { x: depth, y: t } = flameUniforms.uFlame.value;

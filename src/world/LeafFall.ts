@@ -14,7 +14,7 @@ export class LeafFall {
   private size = { value: 1 };
   private cols = { value: Array.from({ length: 4 }, () => new THREE.Color()) };
   private tmp = new THREE.Color();
-  private budget = 1; private amount = 1;
+  private budget = 1; private amount = 1; /** the season's colours over the era's, and how many more leaves */ season: number[] | null = null; private more = 1;
   private geo: THREE.InstancedBufferGeometry;
   private mat: THREE.MeshStandardMaterial;
   private total: number;
@@ -84,11 +84,13 @@ diffuseColor.rgb *= vLeafCol;`);
 
   /** quality tier: fraction of the leaf budget that is drawn */
   setScale(k: number): void { this.budget = k; this.count(); }
-  private count(): void { this.geo.instanceCount = Math.max(1, Math.round(this.total * this.budget * this.amount)); }
+  private count(): void { this.geo.instanceCount = Math.max(1, Math.round(this.total * Math.min(1, this.budget * this.more) * this.amount)); }
+  setSeason(colors: number[] | null, more: number): void { this.season = colors; this.more = more; this.count(); }
 
   /** colours, size and number of leaves part-way between two eras */
   blend(a: AmbiencePack['leaves'], b: AmbiencePack['leaves'], t: number): void {
     for (let i = 0; i < 4; i++) this.cols.value[i].setHex(a.colors[i]).lerp(this.tmp.setHex(b.colors[i]), t);
+    if (this.season) for (let i = 0; i < 4; i++) this.cols.value[i].lerp(this.tmp.setHex(this.season[i]), 0.85);
     this.size.value = THREE.MathUtils.lerp(a.scale, b.scale, t);
     const n = Math.min(1, THREE.MathUtils.lerp(a.amount, b.amount, t));
     if (n !== this.amount) { this.amount = n; this.count(); }

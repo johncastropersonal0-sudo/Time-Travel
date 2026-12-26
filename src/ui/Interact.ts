@@ -4,6 +4,7 @@ import { ERA_DATA } from '../era/EraData';
 import { packAt } from '../packs/registry';
 import type { LandmarkId, Text } from '../packs/schema';
 import type { EraId } from '../materials/Weathering';
+import { keys } from '../core/Keys';
 
 const LANTERN_REACH = 3.4;   // metres
 const LANTERN_AIM = 0.72;    // cos of aim cone
@@ -25,6 +26,9 @@ export class Interactor {
   private action: 'none' | 'lantern' | 'note' | 'story' | 'home' | 'charm' = 'none';
   /** a note opens: whatever is said at the same place has to stop */
   onNote: (() => void) | null = null;
+  /** a lantern has been lit (or put out) */
+  onLantern: ((lit: boolean) => void) | null = null;
+  /** seconds the note of this place has been on offer: the prompt goes away by itself, E still works */ private offered = 0; private offeredAt = '';
   /** asked before lanterns and notes */
   story: Aimable | null = null;
   /** the playable house: asked after the journey, when the journey has nothing under the crosshair */
@@ -51,7 +55,7 @@ export class Interactor {
     if (!ask) { ask = this.home?.aim(cam, fwd) ?? null; home = !!ask; }
     let charm = false; if (!ask) { ask = this.charm?.aim(cam, fwd) ?? null; charm = !!ask; }
     if (ask) {
-      if (ask !== this.asked || this.askedBi !== this.bilingual()) { this.asked = ask; this.askedBi = this.bilingual(); this.askedText = this.askedBi ? `E · ${ask.en}  /  ${ask.ja}` : `E · ${ask.en}`; }
+      if (ask !== this.asked || this.askedBi !== this.bilingual()) { this.asked = ask; this.askedBi = this.bilingual(); this.askedText = this.askedBi ? `${keys.label('interact')} · ${ask.en}  /  ${ask.ja}` : `${keys.label('interact')} · ${ask.en}`; }
       this.action = charm ? 'charm' : home ? 'home' : 'story'; this.setPrompt(this.askedText); this.fadeNote(dt, cam);
       return;
     }
@@ -72,11 +76,12 @@ export class Interactor {
     if (best >= 0) {
       this.action = 'lantern'; this.target = best;
       const lit = off[best] < 0.5;
-      this.setPrompt(lit ? (bi ? 'E · Snuff the lantern  /  火を消す' : 'E · Snuff the lantern') : (bi ? 'E · Light the lantern  /  火を灯す' : 'E · Light the lantern'));
+      this.setPrompt(lit ? (bi ? `${keys.label('interact')} · Snuff the lantern  /  火を消す` : `${keys.label('interact')} · Snuff the lantern`) : (bi ? `${keys.label('interact')} · Light the lantern  /  火を灯す` : `${keys.label('interact')} · Light the lantern`));
     } else if (lm) {
       this.action = 'note'; this.landmark = lm;
-      this.setPrompt(this.noteFor === lm ? '' : (bi ? 'E · Read the note  /  案内を読む' : 'E · Read the note'));
-    } else { this.action = 'none'; this.setPrompt(''); }
+      if (this.offeredAt !== lm) { this.offeredAt = lm; this.offered = 0; } this.offered += dt;
+      this.setPrompt(this.noteFor === lm || this.offered > 9 ? '' : (bi ? `${keys.label('interact')} · Read the note  /  案内を読む` : `${keys.label('interact')} · Read the note`));
+    } else { this.action = 'none'; this.offeredAt = ''; this.setPrompt(''); }
     this.fadeNote(dt, cam);
   }
   private fadeNote(dt: number, cam: THREE.Vector3): void {
@@ -92,7 +97,7 @@ export class Interactor {
     else if (this.action === 'charm') this.charm?.use();
     else if (this.action === 'lantern' && this.target >= 0) {
       const a = this.world.lanternOff, v = a.array as Float32Array;
-      v[this.target] = v[this.target] > 0.5 ? 0 : 1; a.needsUpdate = true;
+      v[this.target] = v[this.target] > 0.5 ? 0 : 1; a.needsUpdate = true; this.onLantern?.(v[this.target] < 0.5);
     } else if (this.action === 'note') {
       if (this.noteFor === this.landmark) this.hideNote(); else this.showNote(this.landmark);
     }

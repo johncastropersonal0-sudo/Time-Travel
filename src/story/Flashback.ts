@@ -1,3 +1,4 @@
+import { comfort, veil } from '../core/Comfort';
 import * as THREE from 'three';
 import type { AudioEngine } from '../audio/Audio';
 import type { Controller } from '../player/Controller';
@@ -99,7 +100,7 @@ export class Flashback {
 
   /** the memory begins: call before its first sentence is said */
   start(kind: FlashKind): void {
-    if (this.active) return;
+    if (this.active) return; veil();
     this.kind = kind; this.active = true; this.t = this.beat = this.beatAt = this.out = this.broke = this.shake = 0; this.u = 0; this.stut = -1; this.sparkT = -1; this.click = -1; this.can = this.seen.has(kind);
     this.seen.add(kind); try { localStorage.setItem(SEEN, JSON.stringify([...this.seen])); } catch { /* storage may be unavailable */ }
     const p = this.player; this.home.copy(p.pos); this.homeYaw = p.yaw; this.onStage?.(true);
@@ -114,7 +115,7 @@ export class Flashback {
   heard(): void { if (this.active) { this.beat++; this.beatAt = this.t; } }
   /** over, however it came to that */
   end(): void {
-    if (!this.active) return;
+    if (!this.active) return; veil();
     this.active = false; this.figure.visible = false; this.pair.visible = false; this.wire.visible = false; for (const g of this.line) g.visible = false; this.player.scene = null; document.body.classList.remove('flash'); this.paint(0, 0, 0); this.setBlur(0);
     this.sparks.visible = false; this.ring.visible = false; if (this.canvas) this.canvas.style.transform = '';
     this.player.place(this.home.x, this.home.z, this.homeYaw); this.onStage?.(false);
@@ -131,7 +132,7 @@ export class Flashback {
 
   /** every frame: the camera and the figure (the screen effects are painted only when they change) */
   private frame = (_: number, cam: THREE.PerspectiveCamera): void => {
-    const sh = this.shake * 0.05;
+    const sh = comfort.still ? 0 : this.shake * 0.05;
     cam.position.set(this.cam.x + sh * Math.sin(this.t * 63), this.cam.y + sh * Math.sin(this.t * 71), this.cam.z + sh * Math.cos(this.t * 57)); cam.rotation.set(this.pitch, this.yaw, 0); if (this.ring.visible) this.ring.quaternion.copy(cam.quaternion);
   };
 
@@ -148,12 +149,12 @@ export class Flashback {
     this.figure.position.y += bob; this.body.rotation.z = Math.sin(t * 2.7) * 0.05 * walk; this.figure.rotation.x = 0.1 * walk + (this.out >= 1 ? 0.22 : 0);
     // the flame: steady, then it gutters in the wind (third sentence) and goes out
     if (c >= 3) this.out = Math.min(1, since / 3.2);
-    const gust = c >= 3 ? 0.6 + 0.4 * Math.sin(t * 31) * (1 - this.out) : 1, size = this.out >= 1 ? 0 : (0.62 + 0.04 * Math.sin(t * 9)) * gust * (1 - ease(this.out) * 0.8);
+    const gust = comfort.soft ? 1 : c >= 3 ? 0.6 + 0.4 * Math.sin(t * 31) * (1 - this.out) : 1, size = this.out >= 1 ? 0 : (0.62 + 0.04 * Math.sin(t * 9)) * gust * (1 - ease(this.out) * 0.8);
     this.flame.scale.setScalar(Math.max(0.001, size)); this.flame.visible = size > 0.01;
     // time breaks a moment after the flame is gone: sparks, a ring of light, a stutter, a flash, the colour drains, a shake that dies away
     if (c >= 3) { const b = (since - 3.4) / 1.2; if (b > 0 && this.broke === 0) { this.audio.cue('ring'); this.shake = 1; this.burst(); } this.broke = Math.min(1, Math.max(0, b)); }
     this.shake = Math.max(0, this.shake - dt * 0.7); this.breaking(dt);
-    const heal = c >= 4 ? ease((t - this.beatAt) / 5) : 0, flash = this.broke > 0 && this.broke < 1 ? Math.max(0, 1 - this.broke * 7) : c >= 4 ? Math.max(0, 0.6 - (t - this.beatAt) * 0.8) : 0;
+    const heal = c >= 4 ? ease((t - this.beatAt) / 5) : 0, flash = comfort.still || comfort.soft ? 0 : this.broke > 0 && this.broke < 1 ? Math.max(0, 1 - this.broke * 7) : c >= 4 ? Math.max(0, 0.6 - (t - this.beatAt) * 0.8) : 0;
     this.paint(ease(Math.min(1, t / 2.5)) * (1 - heal * 0.6), flash * 0.9, (1 - heal) * ease(this.broke * 2));
     this.setBlur(2.6 * ease(Math.min(1, t / 2.5)) * (1 - ease(this.broke * 3) * 0.7) * (1 - heal));
     this.figure.visible = this.broke < 0.55 || c < 3;
@@ -242,6 +243,7 @@ export class Flashback {
 
   /** the golden tone, a white flash, and how grey the picture is; each touches the page only when it changed */
   private paint(tone: number, white: number, grey: number): void {
+    if (comfort.soft) white *= 0.35;
     const tq = Math.round(tone * 100), wq = Math.round(white * 100), gq = Math.round(grey * 100);
     if (tq !== this.lastTone) { this.lastTone = tq; this.tone.style.opacity = String(tq / 100); }
     if (wq !== this.lastWhite) { this.lastWhite = wq; this.white.style.opacity = String(wq / 100); }
@@ -256,7 +258,7 @@ export class Flashback {
       this.spark[i * 3] = this.wp.x; this.spark[i * 3 + 1] = this.wp.y; this.spark[i * 3 + 2] = this.wp.z;
       this.sv[i * 3] = Math.cos(th) * sp; this.sv[i * 3 + 1] = up * sp; this.sv[i * 3 + 2] = Math.sin(th) * sp;
     }
-    this.sparkT = 0; this.sparks.visible = true; this.ring.visible = true; this.ring.position.copy(this.wp); this.canvas = document.querySelector('canvas');
+    this.sparkT = 0; this.sparks.visible = true; this.ring.visible = !comfort.still && !comfort.soft; this.ring.position.copy(this.wp); this.canvas = document.querySelector('canvas');
   }
   /** every frame while it breaks: the sparks drift up and fade, the ring grows, and the picture stutters (jumps a little, in steps) for a moment */
   private breaking(dt: number): void {
@@ -268,7 +270,7 @@ export class Flashback {
     }
     pos.needsUpdate = true; (this.sparks.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - T / 3.2);
     const r = 0.3 + T * 9; this.ring.scale.setScalar(r); (this.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - T / 1.4) * 0.9;
-    const step = T < 0.9 ? Math.floor(T * 14) : -1;
+    const step = T < 0.9 && !comfort.still && !comfort.soft ? Math.floor(T * 14) : -1;
     if (step !== this.stut && this.canvas) {
       this.stut = step;
       this.canvas.style.transform = step < 0 ? '' : `translate(${((step * 37) % 11 - 5) * 0.9}px,${((step * 53) % 9 - 4) * 0.7}px) scale(${1 + (step % 3) * 0.012})`;

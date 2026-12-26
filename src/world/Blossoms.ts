@@ -64,7 +64,8 @@ export class Blossoms {
   }
   /** every frame: when the era changes the trees grow up from nothing to that era's size, one after another (a few hundred matrix writes for about 4 s, then nothing) */
   update(dt: number, era: number): void {
-    if (era !== this.era) { const first = this.era < 0; this.era = era; this.t = first ? 99 : 0; this.done = false; this.mat.emissiveIntensity = GLOW[era] ?? 0.34; }
+    if (era !== this.era) { const first = this.era < 0; this.era = era; this.t = first ? 99 : 0; this.done = false; }
+    this.mat.emissiveIntensity = (GLOW[era] ?? 0.34) * this.glow;
     if (this.done) return;
     this.t += dt; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), size = SIZE[era] ?? 1;
     this.base.forEach((b, i) => {
@@ -75,5 +76,8 @@ export class Blossoms {
   }
   /** quality tier: fraction drawn */
   setScale(k: number): void { this.mesh.count = Math.max(1, Math.round(this.total * k)); }
+  private glow = 1;
+  /** `dark` 0 day .. 1 night: the crowns stop glowing by themselves; `tint` the colour of the season */
+  look(dark: number, tint: THREE.Color): void { this.glow = 1 - 0.85 * dark; this.mat.color.copy(tint); this.mat.emissive.setHex(0x8a3a52).multiply(tint); }
   dispose(): void { this.geo.dispose(); this.mat.dispose(); }
 }

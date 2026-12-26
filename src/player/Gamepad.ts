@@ -8,6 +8,7 @@ const BUTTONS: [number, string][] = [[0, 'Space'], [1, 'KeyC'], [2, 'KeyE'], [3,
 export class GamepadInput {
   /** analog walk (x right, y forward) and look (x right, y down), each -1..1, 0 when no pad is used */
   mx = 0; my = 0; lx = 0; ly = 0; active = false;
+  /** something on the pad is being held or pushed right now */ get busy(): boolean { return this.active && (this.down.size > 0 || !!(this.mx || this.my || this.lx || this.ly)); }
   private down = new Set<string>();
   private dz = (v: number): number => Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD);
   poll(): void {

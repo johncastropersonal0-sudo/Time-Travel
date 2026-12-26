@@ -1,4 +1,5 @@
 import type { Mood, Say } from '../packs/schema';
+import { keys } from '../core/Keys';
 
 const TINT: Record<Mood, string> = { calm: '70,170,255', happy: '255,200,84', worried: '168,212,255', sad: '78,116,235', angry: '255,92,66' };
 const CSS = `
@@ -58,7 +59,7 @@ export class Speech {
     this.box.style.setProperty('--m', l.you ? YOU : l.mom ? MOM : TINT[l.mood]); this.box.classList.add('on'); this.words(); this.onLine?.(l); this.onHeard?.(l);
   }
   private words(): void {
-    const you = this.line?.you, mom = this.line?.mom; this.who.textContent = this.bi ? (you ? 'You · わたし' : mom ? 'Mom · お母さん' : 'Fire guardian · 火の守り') : you ? 'You' : mom ? 'Mom' : 'Fire guardian'; this.key.textContent = this.bi ? 'H · next 次へ' : 'H · next';
+    const you = this.line?.you, mom = this.line?.mom; this.who.textContent = this.bi ? (you ? 'You · わたし' : mom ? 'Mom · お母さん' : 'Fire guardian · 火の守り') : you ? 'You' : mom ? 'Mom' : 'Fire guardian'; this.key.textContent = `${keys.label('hint')} · next${this.bi ? ' 次へ' : ''}`;
     this.parts[0].full = this.line?.en ?? ''; this.parts[1].full = this.bi ? this.line?.ja ?? '' : ''; this.draw();
   }
   private draw(): void {

@@ -33,6 +33,8 @@ export class Foxes implements Aimable {
   }
   get count(): number { return this.found.size; } get total(): number { return this.fox.length; }
   /** every frame: only the current era's foxes show */
+  /** found, of how many */
+  get tally(): [number, number] { return [this.found.size, this.fox.length]; }
   update(era: number, travelling: boolean): void { for (let e = 0; e < 4; e++) this.groups[e].visible = e === era && !travelling; }
   aim(cam: THREE.Vector3, fwd: THREE.Vector3): Text | null {
     this.near = null; let best = 0.88;

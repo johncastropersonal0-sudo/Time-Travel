@@ -1,3 +1,4 @@
+import { comfort, slowOpen } from '../core/Comfort';
 import * as THREE from 'three';
 import type { AudioEngine } from '../audio/Audio';
 import type { EndingPack } from '../packs/schema';
@@ -65,6 +66,8 @@ export class Ending {
   onClear: ((k: number) => void) | null = null;
   /** a button of the last screen was pressed */
   onChoose: ((what: 'walk' | 'again') => void) | null = null;
+  /** the last screen asks for the credits roll */
+  set onCredits(f: () => void) { this.screen.onCredits = f; }
   /** the fire guardian is wanted on the screen */
   guardianOn = false;
   private part: Part = 'off'; private pt = 0; private r = -1; private clear = 0;
@@ -197,11 +200,11 @@ export class Ending {
   }
   /** walking into the light: white, then black; the room is built while nobody can see */
   private enterStep(): void {
-    const t = this.pt;
+    const t = this.pt, full = comfort.soft || comfort.still ? 110 : 255;              // a dim light instead of a white one for those who asked for no flashes
     const u = ease(t / 2.2); this.p.lerpVectors(this.from, this.portal.position, u); this.pitch += (0 - this.pitch) * 0.03;
-    if (t < ENTER_WHITE + 0.6) this.setFade(ease(t / ENTER_WHITE), 255);
+    if (t < ENTER_WHITE + 0.6) this.setFade(ease(t / ENTER_WHITE), full);
     if (!this.room && t >= ENTER_WHITE) this.build();
-    if (t >= ENTER_WHITE + 0.6) this.setFade(1, Math.round(255 * (1 - ease((t - ENTER_WHITE - 0.6) / 1.3))));
+    if (t >= ENTER_WHITE + 0.6) this.setFade(1, Math.round(full * (1 - ease((t - ENTER_WHITE - 0.6) / 1.3))));
     if (this.room) { this.clearTo(ease((t - ENTER_WHITE) / 3)); this.bodyPose(0); }
     if (t >= ENTER_BLACK) { this.part = 'wake'; this.pt = this.r = 0; this.beat = 0; this.said = false; this.portal.visible = false; this.setFade(0, 0); }
   }
@@ -214,7 +217,7 @@ export class Ending {
     this.look.set(x, y + 1.4, z); this.opening.look(0, 18); this.audio.heart(1);
   }
   private bodyPose(r: number): void {
-    const o = this.origin; this.p.set(o.x + at(BODY, r, 1), o.y + at(BODY, r, 2), o.z + at(BODY, r, 3)); this.yaw = at(BODY, r, 4); this.pitch = at(BODY, r, 5); this.roll = at(BODY, r, 6);
+    const o = this.origin; this.p.set(o.x + at(BODY, r, 1), o.y + at(BODY, r, 2), o.z + at(BODY, r, 3)); this.yaw = at(BODY, r, 4); this.pitch = at(BODY, r, 5); this.roll = at(BODY, r, 6) * (comfort.still ? 0.25 : 1);
   }
 
   private roomStep(dt: number, bi: boolean, talk: number): void {
@@ -222,7 +225,7 @@ export class Ending {
     this.r += dt; room.update(this.r); this.clearTo(1);
     // the eyes, the heartbeats, the first thought
     if (this.part === 'wake') {
-      this.opening.look(at(EYES, this.r, 1), at(EYES, this.r, 2));
+      if (comfort.still || comfort.soft) { const o = slowOpen(this.r, 9.5); this.opening.look(o, 18 * (1 - o)); } else this.opening.look(at(EYES, this.r, 1), at(EYES, this.r, 2));
       if (this.beat < 4 && this.r > [0.6, 1.8, 3.2, 5][this.beat]) this.audio.heart(1 - 0.22 * this.beat++);
       if (!this.said && this.r > 10.2) { this.said = true; this.speech.say(this.pack.wake); }
     }

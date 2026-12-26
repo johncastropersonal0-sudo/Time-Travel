@@ -44,8 +44,17 @@ export class FinishPass extends Pass {
   soft = 0;
   readonly sun = { uv: new THREE.Vector2(0.5, 0.7), tint: new THREE.Color(1, 0.8, 0.52), visible: 1, strength: 0.24 };
   time = 0;
+  /** colour grade: tint of the shadows and highlights, colour strength (LightingRig.grade) */
+  tone = { lo: new THREE.Vector3(1.02, 0.95, 0.86), hi: new THREE.Vector3(1.12, 1, 0.8), sat: 1.24 };
+  /** 0..1 lens flare of the sun, film grain, and how far red and blue drift apart (only during time travel) */
+  flare = 0; grain = 0; split = 0;
+  /** shimmer of hot air above the nearest lantern: place on the picture (0..1), size as a share of its height, strength; w = 0 is off */
+  readonly haze = new THREE.Vector4(); hazeTime = 0;
   /** 0 .. 1: looking into a bright daytime sky; its glow then lies over the whole picture like fog, so the bloom is held back */
   veil = 0;
+  /** the sun shafts are drawn at 1/n of the resolution (quality tier) */
+  private raysDiv = 2; private size: [number, number] = [1, 1];
+  setRays(on: boolean, div: number): void { this.rays = on; if (div !== this.raysDiv) { this.raysDiv = div; this.shafts.setSize(Math.max(1, Math.floor(this.size[0] / div)), Math.max(1, Math.floor(this.size[1] / div))); } }
   private quad = new FullScreenQuad();
   private shafts = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private levels = KERNELS.map(() => [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })));
@@ -78,25 +87,44 @@ export class FinishPass extends Pass {
     void main() { gl_FragColor = vec4((bright(vec2(-1.0)) + bright(vec2(1.0)) + bright(vec2(-1.0, 1.0)) + bright(vec2(1.0, -1.0))) * 0.25, 1.0); }`,
     { tDiffuse: { value: null }, tShafts: { value: null }, uCap: { value: 3.2 }, uFrom: { value: 2 }, uTexel: { value: new THREE.Vector2() } });
   private combine = raw(/* glsl */`
-    uniform sampler2D tDiffuse, tShafts, tGlow, tB0, tB1, tB2, tB3; uniform float uCap, uBloom, uGrade; uniform vec2 uSoft;
+    uniform sampler2D tDiffuse, tShafts, tGlow, tB0, tB1, tB2, tB3; uniform float uCap, uBloom, uGrade, uSat, uGrain, uSplit, uTime; uniform vec2 uSoft; uniform vec3 uLo, uHi, uTint; uniform vec4 uFlare, uHaze; uniform float uHazeT;
+    float disc(vec2 p, vec2 at, float r, float soft) { return smoothstep(r, r * soft, length(p - at)); }
     #include <tonemapping_pars_fragment>
     #include <colorspace_pars_fragment>
     void main() {
-      vec4 t = texture2D(tDiffuse, vUv);
+      vec2 at = vUv;
+      if (uHaze.w > 0.0) {
+        vec2 q = (vUv - uHaze.xy) * vec2(uFlare.z, 1.0) / uHaze.z; float m = smoothstep(1.0, 0.2, abs(q.x)) * smoothstep(0.0, 0.5, q.y) * smoothstep(3.4, 0.8, q.y) * uHaze.w * uHaze.z;
+        if (m > 0.0) at += vec2(sin(q.y * 9.0 - uHazeT * 6.0 + sin(q.x * 5.0)), 0.6 * cos(q.y * 7.0 - uHazeT * 5.0 + q.x * 4.0)) * m * 0.028;
+      }
+      vec4 t = texture2D(tDiffuse, at);
+      if (uSplit > 0.0) { vec2 o = (vUv - 0.5) * uSplit; t.r = texture2D(tDiffuse, vUv + o).r; t.b = texture2D(tDiffuse, vUv - o).b; }
       vec3 c = min(t.rgb + texture2D(tShafts, vUv).rgb, vec3(uCap));
       c += (texture2D(tGlow, vUv).rgb + texture2D(tB0, vUv).rgb + texture2D(tB1, vUv).rgb + texture2D(tB2, vUv).rgb + texture2D(tB3, vUv).rgb) * uBloom;
       if (uSoft.x > 0.0) c = mix(c, mix(texture2D(tB0, vUv).rgb, texture2D(tB1, vUv).rgb, uSoft.y), uSoft.x);
+      if (uFlare.w > 0.0) { // ghosts of the sun on the line through the middle of the picture; the blurred picture tells whether something stands in front of it
+        float seen = smoothstep(0.25, 1.6, dot(texture2D(tB1, uFlare.xy).rgb, vec3(0.333))) * uFlare.w;
+        if (seen > 0.0) {
+          vec2 asp = vec2(uFlare.z, 1.0), p = (vUv - 0.5) * asp, s = (uFlare.xy - 0.5) * asp; float ring = length(p - s);
+          vec3 f = vec3(1.0, 0.55, 0.25) * disc(p, -0.35 * s, 0.07, 0.5) * 0.5 + vec3(0.5, 0.8, 0.45) * disc(p, -0.72 * s, 0.035, 0.6) * 0.7 + vec3(0.45, 0.6, 1.0) * disc(p, -1.25 * s, 0.12, 0.75) * 0.35;
+          f += vec3(1.0, 0.7, 0.4) * smoothstep(0.03, 0.0, abs(ring - 0.34)) * 0.12;
+          c += f * uTint * seen * 0.09;
+        }
+      }
       c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb;
       // warm golden-hour grade: teal-green shadows, golden highlights, saturation, soft highlight knee, vignette
       vec3 g = c; float l = dot(g, vec3(0.299, 0.587, 0.114));
-      g = mix(vec3(l), g, 1.24);
+      g = mix(vec3(l), g, uSat);
       g = min(g, vec3(0.8)) + (1.0 - exp(-(max(g, vec3(0.8)) - 0.8) * 5.0)) * 0.2;
-      g *= mix(vec3(1.02, 0.95, 0.86), vec3(1.12, 1.0, 0.8), smoothstep(0.15, 0.8, l));              // warm throughout (brown-amber shadows, golden highlights): the benchmark photos glow orange, not green
+      g *= mix(uLo, uHi, smoothstep(0.15, 0.8, l));              // warm throughout (brown-amber shadows, golden highlights): the benchmark photos glow orange, not green
       g *= 1.0 - 0.34 * smoothstep(0.35, 1.05, distance(vUv, vec2(0.5)));
-      gl_FragColor = vec4(mix(c, g, uGrade), t.a);
+      c = mix(c, g, uGrade);
+      if (uGrain > 0.0) c += (fract(sin(dot(floor(gl_FragCoord.xy * 0.75), vec2(12.9898, 78.233)) + uTime * 61.0) * 43758.5453) - 0.5) * uGrain * (0.075 - 0.045 * l);
+      gl_FragColor = vec4(c, t.a);
     }`, {
     tDiffuse: { value: null }, tShafts: { value: null }, tGlow: { value: null }, tB0: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null },
     uCap: { value: 3.2 }, uBloom: { value: 0 }, uSoft: { value: new THREE.Vector2() }, uGrade: { value: 1 }, toneMappingExposure: { value: 1 },
+    uSat: { value: 1.24 }, uLo: { value: this.tone.lo }, uHi: { value: this.tone.hi }, uGrain: { value: 0 }, uSplit: { value: 0 }, uTime: { value: 0 }, uTint: { value: this.sun.tint }, uFlare: { value: new THREE.Vector4() }, uHaze: { value: this.haze }, uHazeT: { value: 0 },
   });
 
   constructor() {
@@ -108,7 +136,7 @@ export class FinishPass extends Pass {
   /** `w`, `h` are drawing-buffer pixels (the composer already applies the pixel ratio) */
   override setSize(w: number, h: number): void {
     this.ldr.setSize(w, h); this.smaa.setSize(w, h);
-    this.shafts.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    this.size = [w, h]; this.shafts.setSize(Math.max(1, Math.floor(w / this.raysDiv)), Math.max(1, Math.floor(h / this.raysDiv)));
     this.levels.forEach((pair, i) => { const k = 4 << i; for (const t of pair) t.setSize(Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k))); });
     this.glow.setSize(this.levels[0][0].width, this.levels[0][0].height);
     this.bright.uniforms.uTexel.value.set(1 / w, 1 / h);
@@ -139,6 +167,8 @@ export class FinishPass extends Pass {
       });
       c.uBloom.value = soft ? 0 : 0.324 * (1 - 0.72 * this.veil);
     } else { c.uBloom.value = 0; c.tGlow.value = c.tB0.value = c.tB1.value = c.tB2.value = c.tB3.value = this.black; }
+    c.uHazeT.value = this.hazeTime; c.uSat.value = this.tone.sat; c.uGrain.value = this.grain; c.uSplit.value = this.split; c.uTime.value = this.time;
+    const at = this.sun.uv; c.uFlare.value.set(at.x, at.y, this.size[0] / this.size[1], this.bloom && !soft && at.x > 0 && at.x < 1 && at.y > 0 && at.y < 1 ? this.flare * this.sun.visible : 0);
     c.tDiffuse.value = read.texture; c.tShafts.value = shafts; c.uCap.value = cap; c.uGrade.value = this.grade ? 1 : 0; c.toneMappingExposure.value = r.toneMappingExposure;
     this.draw(r, this.combine, this.ldr);
     this.smaa.renderToScreen = this.renderToScreen; this.smaa.render(r, write, this.ldr, dt, mask);

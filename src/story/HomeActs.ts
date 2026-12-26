@@ -3,6 +3,7 @@ import type { Text } from '../packs/schema';
 import type { WorldHouse } from './WorldHouse';
 import { LEVEL2 } from './HomeFloors';
 import { SPOT } from './Bedroom';
+import { DAWN } from '../data/yardText';
 
 /**
  * Things to do in the playable house, with the same E prompt as everything else. Each act has a place, a bilingual label and a result you can see or hear
@@ -22,6 +23,7 @@ export interface ActHooks {
   tier?: 'low' | 'medium' | 'high';
   bi?: () => boolean;
   read?: (title: Text, sub: string, text: Text) => void;
+  /** the player sleeps: morning comes (true when the clock could be moved) */ dawn?: () => boolean;
 }
 const KIT = { x: -1.8, z: -1.3, yaw: -Math.PI / 2 };
 
@@ -45,7 +47,7 @@ export class HomeActs {
   private bpuffs: { s: THREE.Sprite; t: number; x: number; z: number }[] = []; private bsteam = 0; private steamTex: THREE.Texture | null = null;
   private script: [number, () => void][] = []; private scriptT = 0; private camP = new THREE.Vector3();
   private wins: { o: number; to: number; apply: (o: number, t: number) => void }[] = [];
-  private seated = false; private seatT = 0; private onKey = (e: KeyboardEvent): void => { if (this.seated && this.seatT > 0.4 && /^Key[WASD]$|^Arrow/.test(e.code)) this.stand(); };
+  private slept = false; private seated = false; private seatT = 0; private onKey = (e: KeyboardEvent): void => { if (this.seated && this.seatT > 0.4 && /^Key[WASD]$|^Arrow/.test(e.code)) this.stand(); };
 
   constructor(private house: WorldHouse, private hk: ActHooks = {}) {
     const k = house.kitchenAt, g = house.group, mat = (c: number, rough = 0.7, metal = 0): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }); this.owned.push(m); return m; };
@@ -313,8 +315,8 @@ export class HomeActs {
       if (t > 0.5 && !(this.sleepFlags & 1)) { this.sleepFlags |= 1; this.hk.audio?.home('sit'); }
       if (t > 1.3 && !(this.sleepFlags & 2)) { this.sleepFlags |= 2; (this.hk.audio as { heart?(v: number): void } | undefined)?.heart?.(0.8); }
       if (t > 2.4 && !(this.sleepFlags & 4)) { this.sleepFlags |= 4; (this.hk.audio as { heart?(v: number): void } | undefined)?.heart?.(0.55); }
-      if (t > 3.4 && !(this.sleepFlags & 8)) { this.sleepFlags |= 8; this.fade.style.opacity = '0'; this.hk.audio?.home('cloth'); if (c) { c.pitch = 0; c.yaw = 0; } }
-      if (t > 4.6) { this.sleepT = -1; if (c) c.hold = false; this.say(T('You sleep a little, and wake rested.', 'しばらく眠って、すっきり目が覚めた。')); }
+      if (t > 3.4 && !(this.sleepFlags & 8)) { this.sleepFlags |= 8; this.slept = this.hk.dawn?.() ?? false; this.fade.style.opacity = '0'; this.hk.audio?.home('cloth'); if (c) { c.pitch = 0; c.yaw = 0; } }
+      if (t > 4.6) { this.sleepT = -1; if (c) c.hold = false; this.say(this.slept ? DAWN : T('You sleep a little, and wake rested.', 'しばらく眠って、すっきり目が覚めた。')); }
     }
     if (this.seated) this.seatT += dt;
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toast.style.opacity = '0';

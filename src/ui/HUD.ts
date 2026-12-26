@@ -7,6 +7,7 @@ export class HUD {
   private loc = document.getElementById('loc')!;
   private show = false;
   bilingual = true;
+  /** the language key was pressed (the setting follows) */ onLanguage: ((bilingual: boolean) => void) | null = null;
   private frames = new Float32Array(60);
   private fi = 0; private fn = 0; private fsum = 0;
   private acc = 0;
@@ -23,7 +24,7 @@ export class HUD {
       if (e.repeat) return;
       if (e.code === 'KeyP' || e.code === 'F3') { this.show = !this.show; this.stats.style.display = this.show ? 'block' : 'none'; }
       if (e.code === 'F3') e.preventDefault();
-      if (e.code === 'KeyL') this.bilingual = !this.bilingual;
+      if (e.code === 'KeyL') { this.bilingual = !this.bilingual; this.onLanguage?.(this.bilingual); }
     });
   }
 

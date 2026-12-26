@@ -7,13 +7,17 @@ import type { World } from '../world/World';
 import type { Garden } from '../world/Garden';
 import type { KoiSchool } from '../world/Koi';
 import type { Wildlife } from '../world/Wildlife';
-import type { Weather, WeatherId } from '../world/Weather';
+import type { SkyId, Weather, WeatherId } from '../world/Weather';
 import type { Controller } from '../player/Controller';
 import type { EraTransitionManager, LightingRig } from '../era/Era';
 import type { AudioEngine } from '../audio/Audio';
 import type { SettingsPanel, SettingsState } from '../ui/Settings';
 import type { HUD } from '../ui/HUD';
 import type { Journey } from '../story/Journey';
+import type { Charm } from '../story/Charm';
+import type { Rites } from '../story/Rites';
+import type { Things } from '../ui/Things';
+import type { Visitors } from '../world/Visitors';
 import type { FinishPass } from '../post/FinishPass';
 import type { makeWaterSSR } from '../post/WaterSSR';
 import { VARIANTS } from '../world/GateRuins';
@@ -27,11 +31,11 @@ type ShadowPreset = 'minimal' | 'low' | 'medium' | 'high';
 export interface TestContext {
   world: World; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controller: Controller; era: EraTransitionManager; wildlife: Wildlife; koi: KoiSchool; garden: Garden;
   audio: AudioEngine; weather: Weather; rig: LightingRig; settings: SettingsPanel; sun: THREE.DirectionalLight; finish: FinishPass; renderer: THREE.WebGLRenderer; hud: HUD;
-  journey: Journey | null;
+  journey: Journey | null; charm: Charm; things: Things; rites: Rites; visitors: Visitors;
   house: { at: THREE.Vector3; outside: THREE.Vector3 } | null;
   water: Garden['water']; ssr: ReturnType<typeof makeWaterSSR>; adaptive: AdaptiveQuality;
   onSetting: (s: SettingsState, k: keyof SettingsState) => void; applyShadowPreset: (n: ShadowPreset) => void; setAO: (on: boolean) => void;
-  live: () => { tierName: TierName; tierWhy: string; shadowRenders: number; shadowFrames: number }; resetReflection: () => void;
+  frame: () => void; live: () => { tierName: TierName; tierWhy: string; shadowRenders: number; shadowFrames: number }; resetReflection: () => void;
 }
 export interface TestHook {
   landmarks: () => string[];
@@ -52,6 +56,8 @@ export interface TestHook {
   flyProbe: () => { meshes: string[]; centers: number[][]; now: number[][]; amt: number };
   nearTrees: (x: number, z: number, n?: number) => { x: number; y: number; z: number; d: number }[];
   show: (name: string, on: boolean) => number;
+  /** the small things of the visit: what is done, and every place where E does something */
+  charm: () => ReturnType<Charm['probe']>; things: () => { at: number[]; text: string; mask: number }[]; useThing: (i: number) => void; visitors: () => number[][];
   /** where the first visible object of that name is now */
   where: (name: string) => number[] | null;
   shadowPreset: (name: 'minimal' | 'low' | 'medium' | 'high') => void;
@@ -59,10 +65,13 @@ export interface TestHook {
   /** freeze or release the dynamic resolution (for timing runs) */
   adaptive: (on: boolean) => void;
   shadowStats: () => { renders: number; frames: number };
+  /** what is in the air, and the hour of the day; both at once and at full strength */
+  sky: (id: SkyId) => void; hour: (h: number, flow?: number) => void;
   weather: (id?: WeatherId) => { id: WeatherId; wet: number; rain: number };
   reflection: (mode?: 'planar' | 'ssr' | 'env') => { mode: 'planar' | 'ssr' | 'env'; active: boolean; ssr: boolean };
   garden: () => { x: number; y: number; z: number; r: number; rot: number; koi: number; walkY: number };
-  audio: () => { started: boolean; running: boolean; muted: boolean };
+  audio: () => { started: boolean; running: boolean; muted: boolean; rms: number; peak: number };
+  rite: (kind: Parameters<AudioEngine['rite']>[0]) => void;
   wildlife: () => { birds: number; butterflies: number; koi: number };
   koiProbe: (i: number) => number[];
   settings: (open?: boolean) => SettingsState & { open: boolean };
@@ -99,6 +108,7 @@ export interface TestHook {
   fx: (name: 'rays' | 'bloom' | 'grade' | 'ao' | 'shadow', on: boolean) => void;
   report: () => Record<string, number>;
   texHistogram: () => Record<string, number>;
+  bench: (n: number) => { low: number; mid: number };
   perf: () => { cpuMs: number; renderMs: number; avgMs: number; low1Ms: number; geometries: number; textures: number; textureMB: number; programs: number };
   state: () => { x: number; y: number; z: number; eyeY: number; yaw: number; pitch: number; groundY: number; grounded: boolean };
 }
@@ -132,14 +142,18 @@ export function installTestHook(ctx: TestContext): void {
     pinFlies: (x, y, z, on = true) => wildlife.pin(x, y, z, on),
     nearTrees: (x, z, n = 5) => world.forest.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, d: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.d - b.d).slice(0, n),
     show: (name, on) => { let n = 0; scene.traverse((o) => { if (o.name === name) { if (!on) o.userData.was ??= o.visible; o.visible = on && (o.userData.was ?? true); if (on) delete o.userData.was; n++; } }); return n; },
+    charm: () => ctx.charm.probe(), things: () => ctx.things.all.map((t) => ({ at: t.at.toArray(), text: (typeof t.text === 'function' ? t.text() : t.text)?.en ?? '', mask: t.mask ?? 15 })), useThing: (i) => ctx.things.all[i]?.use(),
+    visitors: () => { const m = new THREE.Matrix4(), p = new THREE.Vector3(); return Array.from({ length: ctx.visitors.mesh.count }, (_, i) => { ctx.visitors.mesh.getMatrixAt(i, m); return p.setFromMatrixPosition(m).toArray(); }); },
     where: (name) => { let at: number[] | null = null; scene.traverseVisible((o) => { if (!at && o.name === name) at = o.getWorldPosition(new THREE.Vector3()).toArray(); }); return at; },
     shadowPreset: (name) => applyShadowPreset(name),
     quality: (name) => { if (name) { settings.sync({ quality: name }); onSetting(settings.state, 'quality'); } return { tier: live().tierName, scale: adaptive.scale, why: live().tierWhy }; },
     adaptive: (on) => { adaptive.enabled = on; },
+    sky: (id) => { weather.setSky(id, true); rig.reapply(); }, hour: (h, flow = 0) => { weather.setHour(h, true); weather.flow = flow; rig.reapply(); },
     weather: (id) => { if (id) { weather.set(id, true); rig.reapply(); } return { id: weather.id, wet: weather.wet, rain: weather.rain }; },
     reflection: (mode) => { if (mode) { settings.sync({ reflection: mode }); resetReflection(); } return { mode: settings.state.reflection, active: water.u.uPlanar.value > 0.5 || ssr.pass.enabled, ssr: ssr.pass.enabled }; },
     garden: () => { const w = world.walkAt(garden.pondCenter.x, garden.pondCenter.z); return { x: garden.pondCenter.x, y: garden.pondCenter.y, z: garden.pondCenter.z, r: garden.pondRadius, rot: garden.rot, koi: koi.mesh.count, walkY: w }; },
-    audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted }),
+    audio: () => ({ started: audio.started, running: audio.running, muted: audio.muted, ...audio.meter() }),
+    rite: (k) => audio.rite(k),
     koiProbe: (i: number) => koi.probe(i),
     wildlife: () => ({ birds: wildlife.birdCount(), butterflies: wildlife.butterflyCount(), koi: koi.count }),
     settings: (open) => { if (open === true) settings.open(); else if (open === false) settings.close(); return { ...settings.state, open: settings.isOpen }; },
@@ -234,6 +248,11 @@ export function installTestHook(ctx: TestContext): void {
       const seen = new Set<THREE.Texture>(), h: Record<string, number> = {};
       scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; for (const mm of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(mm)) { const t = v as THREE.Texture; if (t && (t as { isTexture?: boolean }).isTexture && !seen.has(t)) { seen.add(t); const im = t.image as { width?: number; height?: number } | null; if (im?.width) { const k = `${im.width}x${im.height}`; h[k] = (h[k] ?? 0) + 1; } } } });
       return h;
+    },
+    bench: (n) => {                                // cost of drawing: draw, wait until the GPU is done (reading one pixel back), n times. Independent of the display
+      const gl = renderer.getContext(), px = new Uint8Array(4), a: number[] = [];
+      for (let i = 0; i < n + 2; i++) { const t = performance.now(); ctx.frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 1) a.push(performance.now() - t); }
+      a.sort((x, y) => x - y); return { low: a[Math.floor(n * 0.1)], mid: a[n >> 1] };
     },
     perf: () => {
       // rough GPU texture memory of every texture reachable from a scene material (RGBA8, +1/3 for mips)

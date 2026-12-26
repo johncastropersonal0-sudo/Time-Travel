@@ -22,7 +22,7 @@ export async function loadTreeHouse(maxAniso = 4): Promise<THREE.Group> {
   const tl = new THREE.TextureLoader(), tex = (f: string, srgb: boolean): THREE.Texture => { const t = tl.load(DIR + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; return t; };
   const warn = console.warn;                                                                   // the loader warns about two material maps it skips (shininess, reflection): known, harmless
   console.warn = (...a: unknown[]): void => { if (!String(a[0]).startsWith('THREE.FBXLoader')) warn(...a); };
-  let root: THREE.Group; try { root = await new FBXLoader().loadAsync(DIR + 'TreeHouse.fbx'); } finally { console.warn = warn; }
+  let root: THREE.Group; try { const own = new THREE.LoadingManager(); own.setURLModifier((u) => (u.endsWith('TreeHouse.fbx') ? u : 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')); root = await new FBXLoader(own).loadAsync(DIR + 'TreeHouse.fbx'); } finally { console.warn = warn; }
   const out = new THREE.Group(); out.name = 'tree-house';
   root.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;

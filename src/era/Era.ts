@@ -9,6 +9,16 @@ import { ERA_ORDER, GATE_BUILD, getOpenPack, markKnownGood, openDataPack, packAt
 /** the share of the fog written in the era packs and the weathers that is drawn: the owner found the full amount far too thick */
 const CLEAR_AIR = 0.5;
 
+/** colour grade per era slot (0 modern, 1 Edo, 2 Meiji, 3 2126) and of the night: tint of the shadows, tint of the highlights, colour strength. Small steps around the warm look of the benchmark pictures */
+interface Grade { lo: [number, number, number]; hi: [number, number, number]; sat: number }
+const GRADES: Grade[] = [
+  { lo: [1.02, 0.95, 0.86], hi: [1.12, 1.0, 0.8], sat: 1.24 },
+  { lo: [1.05, 0.95, 0.83], hi: [1.14, 1.0, 0.77], sat: 1.2 },      // lamp oil and old paper
+  { lo: [0.99, 0.96, 0.91], hi: [1.08, 1.0, 0.87], sat: 1.13 },     // softer, a little silver
+  { lo: [0.96, 0.99, 0.86], hi: [1.07, 1.03, 0.8], sat: 1.27 },     // greener shadows
+];
+const NIGHT_GRADE: Grade = { lo: [0.88, 0.95, 1.12], hi: [1.12, 1.0, 0.84], sat: 1.1 };
+
 /** Anything that can compact its instances to the gates present in the given era bits. */
 export interface EraGatePresence {
   applyEras?(bits: number): void;
@@ -35,6 +45,9 @@ export class LightingRig {
   /** weather modifiers (src/world/Weather.ts) layered on top of the era pack; main.ts calls `reapply()` while they ease */
   weather: WeatherMod = neutralMod();
   reapply(): void { this.apply(...this.last); }
+  /** grade of the finished picture (FinishPass reads it) */
+  readonly grade = { lo: new THREE.Vector3(1.02, 0.95, 0.86), hi: new THREE.Vector3(1.12, 1, 0.8), sat: 1.24 };
+  private gv = new THREE.Vector3();
   /** developer panel only: the fog switched off */
   noFog = false;
   /** dev only: no sunlight, no sun in the sky, no sun shafts */
@@ -74,6 +87,9 @@ export class LightingRig {
     this.skyU.turbidity.value = L(A.skyTurbidity, B.skyTurbidity, t) + W.turbAdd;
     this.skyU.rayleigh.value = L(A.skyRayleigh, B.skyRayleigh, t) * (this.weather.sunMul < 0.15 ? 2.2 : 1);
     this.wind = L(A.windSway, B.windSway, t);
+    const g = this.grade, G0 = GRADES[a], G1 = GRADES[b], dk = W.dark * (1 - 0.7 * this.inside);
+    g.lo.set(...G0.lo).lerp(this.gv.set(...G1.lo), t).lerp(this.gv.set(...NIGHT_GRADE.lo), dk); g.hi.set(...G0.hi).lerp(this.gv.set(...G1.hi), t).lerp(this.gv.set(...NIGHT_GRADE.hi), dk);
+    g.sat = L(L(G0.sat, G1.sat, t), NIGHT_GRADE.sat, dk) * W.sat;
     this.col(this.ca, A.lampColor, B.lampColor, t);
     for (const l of this.lamps) l.color.copy(this.ca);
     this.lampLevel = L(A.lampIntensity, B.lampIntensity, t) * W.lampMul;

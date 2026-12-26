@@ -1,3 +1,206 @@
+# GAME UPGRADE (branch `feat/game-upgrade`, started 2026-12-24)
+
+Backup tag of the starting commit: `pre-upgrade-backup` (4d39357). Work happens in a separate git worktree, `/Users/johnmarkcastro/Time-Travel-Upgrade`, because another session was editing the main folder at the same time; `main` and its uncommitted files are untouched.
+
+## Rules (copy of the task's rules; they never bend)
+- **Git:** never stash, overwrite or discard uncommitted work. Work only on `feat/game-upgrade`; never merge to `main` or push without explicit human approval after the Final Checks.
+- **Resuming:** read this file and `git log -5`; if the tree is dirty, preserve everything, stop and report. When clean, go on from the first step that is not `DONE`.
+- **Priority when things compete:** 1. gameplay stability and 1900 trees. 2. Frame time (at most +0.3 ms per step on `medium`, never a regression on weak devices). 3. Accessibility and bilingual text. 4. Core features before decoration (tier down or defer honestly).
+- **Trees:** 1900 in every era; `npm run verify:visual -- --gpu` must keep proving it.
+- **Performance:** instanced meshes, merged geometry, shared materials, shader tricks; no more than a handful of real-time lights; no per-frame allocations. Everything that costs frame time is gated by the tiers (`src/core/Quality.ts`) and the auto performance mode. Measure before and after. A step over 0.3 ms on medium is optimised, switched off on medium/low, or deferred and logged.
+- **Assets:** everything really created, wired up and included; procedural textures, geometry and Web Audio preferred; no dead paths.
+- **DONE means:** works end to end in the live build, settings persist, respects tiers, reduced motion and EN/JA, and all checks pass. No stubs. What does not fit is deferred honestly.
+- **Visual and story integrity:** no visible downgrade on high. Do not replace the lantern, torii or koi models. Do not edit existing story text or pack data; new text of steps 5 to 7 is logged under `## New Story Text`.
+- **After each step:** `npx tsc --noEmit`, `npm run test:packs`, build, the step's checks; regression of the five stages, era travel, guardian and `?world`; look at the screenshots; mark it `DONE` here with decisions and frame-time delta; commit locally (message ends with `Co-Auth-By: Claude <noreply@anthropic.com>`).
+- **Autonomy:** no questions; pick the sensible default and write it down. Stop only for a real failure that cannot be fixed or a dirty tree.
+- **Concurrency:** never two verify or capture scripts at once; never edit `src/` while one runs against the dev server. Temporary files go to the scratchpad.
+- **Security:** no API key, passcode or `.env.local` content in the repo or build; `/play/` holds only salted hashes; `claude-kit/dev-names.txt` stays out of git.
+- **Accessibility and language:** every new setting is remembered, works with the keyboard and respects prefers-reduced-motion; every new label, caption and text is English and Japanese.
+
+## Status Tracker
+- Step 1 settings, auto performance, safety: DONE
+- Step 2 sound: DONE
+- Step 3a sky, time of day, weather, wetness: DONE
+- Step 3b wind, particles, surface detail: DONE
+- Step 4 movement and feel: DONE
+- Step 5 charm and collectables: DONE
+- Step 6 world mode, house, photo mode: DONE
+- Step 7 story and ending polish: DONE
+- Step 8 accessibility: DONE
+- Final Checks: DONE
+
+## Baseline numbers
+Commit 4d39357, Apple A18 Pro (Metal), 1920 x 1080, modern era, golden hour, dynamic resolution off. Measured with `claude-kit/scripts/compare-frame.mjs`: draw a frame, wait until the GPU has finished it, fastest tenth of 24 frames, best of 4 rounds. The display was asleep during the night, which lowers the GPU clock, so the absolute numbers are higher than in daytime play; the differences between two builds are what counts. Baseline against itself gives 0.1 to 0.2 ms, which is the accuracy.
+
+| tier | senbon | honden | yotsutsuji | mean |
+|---|---|---|---|---|
+| high | 21.1 ms | 19.8 ms | 19.5 ms | 20.1 ms (50 fps) |
+| medium | 20.5 ms | 19.1 ms | 18.2 ms | 19.3 ms (52 fps) |
+| low | 12.7 ms | 14.0 ms | 11.0 ms | 12.6 ms (80 fps) |
+
+`tsc` clean and `test:packs` 659 checks at the baseline. `verify:world` failed at the baseline in 2 places (it still expected the one-storey house that has since become the tree house); the check was corrected, not the game.
+
+## New Story Text
+All of it is in `src/data/charmText.ts` (step 5), `src/data/yardText.ts` (step 6) and `src/data/plusText.ts` (step 7). Nothing in the packs was changed.
+
+**Step 5: fortunes (omikuji)**
+- *Great blessing 大吉* The path you doubt is the one that climbs. Keep walking; the view is already waiting. · 迷う道こそ登る道。歩みを止めなければ、景色はもう待っています。
+- *Great blessing 大吉* Something you gave away long ago is on its way back, a little larger than before. · 昔手放したものが、少し大きくなって戻ってきます。
+- *Middle blessing 中吉* Ask the question you have been carrying. The answer is shorter than your worry. · 抱えてきた問いを口にしましょう。答えは心配より短いものです。
+- *Middle blessing 中吉* A small repair today saves a large one next year. Start with the hinge that squeaks. · 今日の小さな手入れが、来年の大仕事を減らします。きしむ蝶番から始めましょう。
+- *Small blessing 小吉* Travel light. Two pockets are enough for what matters. · 荷は軽く。大切なものは、ふところ二つに収まります。
+- *Small blessing 小吉* A fox has noticed you. Be kind to the next stranger, just in case. · 狐があなたに気づきました。念のため、次に会う人に親切に。
+- *Blessing 吉* Rain first, then colour. Do not leave before the second part. · まず雨、それから彩り。後半を見ずに帰らないように。
+- *Blessing 吉* Someone keeps a lamp lit for you. Let them know you have seen it. · 誰かがあなたのために灯をともしています。気づいたと伝えましょう。
+- *Blessing to come 末吉* Not yet, but closer than it looks from here. Sit down for one breath, then go on. · まだです。でも、ここから見えるより近い。一息ついて、また進みましょう。
+- *Blessing to come 末吉* What you lost is not lost; it is resting. Look where you last laughed. · 失くしたのではなく、休んでいるだけ。最後に笑った場所を探して。
+- *Misfortune, gently 凶* A slow day. Tie this slip to the rack and leave the slowness here. · ゆっくりな一日。このくじを結んで、重さはここに置いていきましょう。
+- *Misfortune, gently 凶* Check the knot, the lock and the last sentence. Then sleep well. · 結び目と、鍵と、最後の一文をもう一度。それからよく眠ること。
+
+**Step 5: the poem on six gates**
+- gate 108: One gate is a promise somebody kept. · 一つの鳥居は　誰かの守った約束
+- gate 262: Two gates are a door the wind may use. · 二つ並べば　風の通う戸
+- gate 410: A hundred, and the light learns to walk in steps. · 百を数えて　光も段を踏む
+- gate 575: Moss reads the names when nobody is reading. · 読む人なき名を　苔が読んでいる
+- gate 733: The mountain counts in foxes, never in years. · 山が数えるは　年ではなく狐
+- gate 888: Go through. What you were looking for looks back. · くぐれば　探しものがふり返る
+
+**Step 5: the low gates and the thousandth gate**
+- You bowed low to come this far. Small gates remember that best. · ここまで身を低くして来ましたね。小さな鳥居は、それをいちばんよく覚えています。
+- The thousandth gate · 千本目の鳥居
+- A thousand times somebody hoped, and built something to walk through. For a moment every one of them is standing here with you. · 千の願いが、千の門になりました。いま、そのひとりひとりが、あなたと並んで立っています。
+
+**Step 5: the visit checklist**
+- Bow at a gate · 鳥居で一礼; Wash your hands · 手水で清める; Toss a coin · お賽銭; Ring the bell · 鈴を鳴らす; Light a lantern · 灯籠に火を灯す; Draw a fortune · おみくじを引く; Write a wish · 絵馬に願いを書く; Find the low gates · 低い鳥居を見つける; Find the six lines of the poem · 六つの詩の行を見つける; Find the hidden foxes · 隠れた狐を見つける; Pass the thousandth gate · 千本目の鳥居をくぐる
+
+**Step 6: the guardian's letters**
+- Modern: You left the light on. I did not put it out; I sat beside it. Come by when your feet are tired. The mountain keeps no visiting hours. · 灯がつけっぱなしだったよ。消さずに、そばに座っていた。足が疲れたら、寄っていって。この山に、閉門の時刻はないんだ。
+- Edo: The carpenters went home at dusk and left one gate without a name. I am minding it for you. Bring a brush, or only your hand. · 大工たちは日暮れに帰って、名のない鳥居をひとつ残していった。きみのために預かっているよ。筆を、なければその手だけを持っておいで。
+- Meiji: The wire over the valley hummed all night. I think it was trying to say your name and had only two sounds to do it with. It managed. · 谷を渡る電線が、一晩じゅう鳴っていた。音は二つしかないのに、きみの名を言おうとしていたんだと思う。ちゃんと言えていたよ。
+- 2126: Nobody sweeps the steps any more, so the leaves have learned to do it themselves. Your house is still here. So am I. · もう石段を掃く人はいない。だから葉っぱが、自分で掃くことを覚えた。きみの家は、まだここにあるよ。わたしも。
+
+**Step 6: house and yard**
+- A letter from the guardian · 守り手からの手紙
+- What you found · 見つけたもの
+- An empty shelf, dusted and waiting. What you find on the mountain will stand here. · 埃をはらわれて、待っている空の棚。山で見つけたものが、ここに並びます。
+- e.g. 5 of 12 little foxes, a fortune slip folded small, and a copy of your wish. · 小さな狐が12匹のうち5匹、小さく折ったおみくじ、あなたの願いの写し。
+- Guest book · 芳名帳
+- The first line is a paw print. The second line is empty, and somebody has sharpened the pencil. · 一行目は、足あと。二行目は空いていて、鉛筆が削ってあります。
+- After the paw print: (name), (date). · 足あとの次に、(name)　(date)。
+- The little fox leans into your hand. · 小さな狐が、手に寄りかかってきます。
+- It closes its eyes. You have been chosen. · 目を閉じました。どうやら選ばれたようです。
+- It smells of leaves and warm stone. · 葉っぱと、日なたの石のにおい。
+- Four koi, one cloud. The cloud is the slow one. · 鯉が四匹、雲がひとつ。ゆっくりなのは雲のほう。
+- You slept until dawn. · 夜明けまで眠りました。
+
+**Step 7: the guardian about the weather**
+- rain: Rain. I do not melt, but I do complain. · 雨だ。溶けはしないけど、文句は言うよ。
+- snow: Snow! Every step you take is a signature. · 雪だ！一歩ごとに、きみの署名が残るね。
+- mist: Mist. The gates come one at a time now, the way they were built. · 霧だね。鳥居がひとつずつ現れる。建てられたときと同じように。
+- night: Dark enough to see me properly, at last. · やっと、わたしがちゃんと見える暗さになった。
+- clear: A clear sky. I am nearly invisible and entirely happy. · 晴れたね。わたしはほとんど見えないけど、すごくいい気分。
+
+**Step 7: New Game+, the echoes**
+- The same mountain, a second time. Four golden flames are hidden on it, one in each era. · 同じ山を、もう一度。四つの時代にひとつずつ、金色の炎が隠れている。
+- An echo · こだま
+- Modern: You came back. The mountain noticed. It moved one stone, so that you would have something new to find. · 帰ってきたね。山は気づいたよ。新しく見つけるものがあるように、石をひとつ動かしておいたんだ。
+- Edo: The first carpenter measured with his arm and a length of rope. The gates are all one arm apart, and it is always his. · 最初の大工は、自分の腕と一本の縄で測った。鳥居の間は、どれも腕ひとつ分。いつまでも、その人の腕だ。
+- Meiji: Every night the wire carries the same two words over the valley. Still here. Still here. · 電線は毎晩、同じ言葉を谷の向こうへ運ぶ。まだここに。まだここに。
+- 2126: Nothing here was lost. It was only waiting to be read a second time. · ここでは何も失われていない。もう一度読まれるのを、待っていただけ。
+- all four: Four echoes, one voice. It was yours the first time, too. · 四つのこだま、ひとつの声。初めから、きみの声だった。
+
+**Step 7: around the credits, menus**
+- Fushimi Inari Taisha · Time Travel · 伏見稲荷大社・時の旅
+- The chapters · 章
+- What you did on the way · 道すがら、あなたがしたこと
+- For everyone who ever put up a gate · 鳥居を奉納した、すべての人に
+- The last gate carries your name · 最後の鳥居に、あなたの名を
+- Any key: back · 何かキーを押すと戻ります
+- Credits · クレジット
+- Chapters · 章をえらぶ
+- Your place in the story moves to the chapter you choose. · 物語の続きは、選んだ章からになります。
+- Memories · 記憶をたどる
+- Watch a memory again. Your place in the story stays. · 取り戻した記憶をもう一度。物語の進みは変わりません。
+- not reached yet · まだたどり着いていない
+
+## Upgrade log
+
+### 1. Steps 1 and 2 (one commit: both touch the same files)
+**Step 1, settings and performance.** One data-driven panel (O) with picture, sound, comfort, controls and keys; new: battery saver 60/30 fps, language, camera sway, flash limit, live fps line, rebindable keys (`src/core/Keys.ts`; a clash swaps the two keys and says so, reserved keys are refused, reset to defaults). Auto quality measures real frames while loading and starts at the right tier and resolution, then keeps adapting. Low-tier savers: sun shafts at 1/3 and 1/4 resolution, shadow map redrawn less often, shorter ground cover, lower phone pixel-ratio cap, half the frames after a minute untouched, nothing drawn or heard in a hidden tab.
+- Decision: keys are remapped in one capture listener to the standard codes, so every existing key handler (and `verify:journey`) works unchanged.
+- Decision: AO stays half resolution on high and medium and off on low, as before.
+
+**Step 2, sound.** All made in code (`src/audio/Audio.ts`, `Music.ts`): per-era beds that cross-fade with time travel, cicadas by day and crickets at night, footsteps on stone, gravel, wood, earth, grass, wet and snow, bell with an echo off the mountain, 3D positions for water, lanterns, guardian, kettle, clock and shrine, chant and flute near the halls, muffled sound indoors with rain on the roof, ambience that steps back while the guardian speaks, and quiet music in the scale of the era. The guardian's light swells with its voice, using one of the four existing lamp lights. Captions for 18 kinds of sound, bilingual.
+- Decision: music is on by default at a low level (no measurable frame time) and has its own slider.
+
+**Frame time, both steps together** (baseline -> now): high 20.13 -> 20.37 ms (+0.23), medium 19.27 -> 18.90 ms (-0.37, noise), low 12.57 -> 12.63 ms (+0.07).
+**Checks:** tsc, 659 pack checks, `verify-upgrade --only=settings,sound` (new), `verify:world`, `verify:journey`; trees 1900 in every era.
+
+### 2. Steps 3a and 3b (one commit: both live in the same shaders)
+**3a, sky, time of day, weather, wetness.** `Weather.ts` has an hour track: sun, sky, fog, lamps and grade move together from dawn to night, with a row in world mode (slider, "let time pass", weather). Each era has its grade (`GRADES` in `Era.ts`) and its weather (thin mist in Edo, showers in Meiji, clear today, drifting spores in 2126; a setting). Night: moon, stars and, in 2126, a faint band (`NightSky.ts`); lanterns light the ground with draped pools and halos in two draw calls (`LightPools.ts`), no new real lights. Rain rings, puddles with lamp streaks, lying snow, moss that grows with the age of the era, bluish far air, lens flare, optional film grain, colour fringes only during time travel.
+**3b, wind, particles, surface.** Gusts travel visibly over grass, ferns and leaves (one field in the vertex shaders); sparrows that scatter when one runs near; footprints in mud and snow; breath in the cold; valley mist at dawn; cloud shadows in every era (medium and high); heat haze over near lanterns. Falling leaves, petals, fireflies and contact shadows existed as instanced meshes and now follow the wind and the light.
+- Decision: cloud shadows, haze, flare and valley mist are off on low; puddles stay a high-only feature.
+- Decision: fog stays light everywhere (the owner found it too thick), so mist is air colour and valley banks, not a wall.
+**Frame time:** measured together with step 4, below.
+
+### 3. Step 4, movement and feel
+Gamepad and touch (two sticks and round buttons) with vibration for steps and bells; hold Z to look closer; hold Y to walk by itself along the path; head bob that follows the sound of the footfalls, and sway (both optional, off with reduced motion); seven low gates near the Okusha that only a crouching visitor passes (`LowGates.ts`); prompts fade when they are not needed; a first-minute tour that only points things out (`Tour.ts`); calm mode (no puzzles, the sky moves slowly, 1 to 4 travel through time). At the shrine (`Rites.ts`): washing the hands, bowing (U), a coin that rings, the bell on its rope, lighting lanterns.
+- Decision: `Things.ts` is one list of small usable things, asked after the story and the house, so nothing gets in the way of the five stages.
+**Frame time, baseline -> steps 1 to 4:** medium 19.40 -> 19.40 ms (+0.00; senbon -0.5, honden +0.7, yotsutsuji -0.2).
+**Checks:** tsc, `verify:journey` (all five stages, travel, reachability; its only complaints were 404s of texture names inside the tree house model, which the baseline has too and `vite preview` hides; fixed in step 6), `verify:world`, new parts `sky` and `feel` in `verify-upgrade`; pictures of eleven light and weather states next to the baseline.
+
+### 4. Step 5, charm and collectables
+A rack with fortune slips by the main hall (twelve fortunes; the drawn slip is tied to the rack), a wish board whose one line stays in this browser, stone foxes that nod when one comes close, six poem lines on the backs of six gates, a gate counter ("gate 312 of 1000", English and Japanese), a moment at the thousandth gate, distant visitors (one instanced mesh, no collision), a visit checklist in the journal (J), and cherry blossom or red leaves by today's date (setting: by date, always, never). The hidden foxes were already there in every era; the checklist now counts them.
+- Decision: the counter speaks in numbers "of 1000", as asked; the number of gates that are really drawn is unchanged.
+- Decision: the rack and the board stand beside the hall, not in front of it, and the ferns around them are cleared.
+- Checks: `node scripts/verify-upgrade.mjs --only=charm`.
+**Frame time** (steps 1 to 5 together against the baseline): high 21.23 to 21.93 ms (+0.70 over five steps), low 13.13 to 13.20 ms (+0.07).
+
+### 5. Step 6, world mode, house, photo mode
+**World.** The round map (N) has a compass ring and shows the gates of the era, the way stones, the lookouts and the house. Way stones at the lookouts carry one from place to place (E, then a list that works with the keyboard). After dusk a trail of lanterns leads to the house. The B key, the beam and the pointer are unchanged.
+**House.** A vermilion gate frame round the door, a shelf for what was found, a guest book, a letter box with a letter from the guardian for each era, a small garden with azaleas and a pond with four koi, a small fox that wanders and can be stroked. Sleeping in the futon now lasts until dawn. Tea, futon, books and a window that follows era and time were already there.
+**Photo mode (K).** Free camera, hidden interface, depth of field, looks (Edo sepia, Meiji film, ink), a PNG postcard with era and date, a gallery of the newest 40 pictures in IndexedDB, share and full screen buttons.
+- Decision: the look keys belong to photo mode only while it is open; the camera may go 32 m from where one stood.
+- Fixed on the way: the tree house model asked for textures of its author that do not exist (four 404 messages at every start, also at the baseline).
+- Fixed on the way: leaf edges were white in saved postcards (half transparent pixels); they are now laid on black as on the page. The fix is in the commit of step 8.
+- Checks: `--only=photo,yard`.
+
+### 6. Step 7, story and ending
+A menu with chapters and memories (a chapter moves the story there, a memory leaves it where it is), a journal with the name of the speaker on every line, subtitles that name the speaker, New Game+ (the same mountain with one golden flame hidden in each era), a guardian whose mood follows the weather with one remark for each kind, and a credits roll that ends at the last gate with the player's name carved in it.
+- Decision: chapters open as they are reached; finishing the story opens all of them.
+- Decision: New Game+ starts with "Begin again" on the last screen. The credits come from their own button there, or by themselves 18 seconds after the buttons.
+- Decision: with reduced motion the credits stand still and are scrolled by hand.
+- Checks: `--only=story`.
+
+### 7. Step 8, accessibility
+- **Reduce motion** (also set by the browser's own preference): no sway, no shaking, eyes open once and slowly instead of blinking, no picture that jumps, and every jump to another place fades in from the dark (`src/core/Comfort.ts`).
+- **Limit flashes:** no flash and no stutter in the memories, a dim light instead of a white one at the portal, steady flames, no rings or colour fringes during time travel, no blinking fireflies. There is no lightning in the game.
+- **Markers:** the map uses a shape for each kind of place (square, peak, ring, dot, diamond, house). New setting "Colour-blind-safe markers": blue, yellow and white on the map, and a ring where a flame has been dealt with. High contrast makes the flames larger, on a dark disc, and the map black and white.
+- **Large text and high contrast** now cover every panel that this upgrade added.
+- **Sound captions** also appear while the sound is muted, and when the browser has not started the sound yet.
+- **Keyboard only:** Tab and Enter work in the menu, Enter walks in (even when the browser refuses to take the mouse), arrow keys look, E uses. Tab stays inside every open dialog; Esc closes it and gives the focus back.
+- **Screen readers:** every dialog, toolbar and control has a name in English and Japanese; prompts, notes, speech and captions are announced.
+- Decision: in the story the map (N) moved to the lower right corner; it was hidden behind the stage panel. In `?world` it stays at the top.
+- Checks: `--only=access`: names, Tab order, focus, walking without a mouse, captions while muted, and 1348 frames of the breaking memory without a flash or a jump.
+**Frame time** (all eight steps against the baseline, medium): 20.03 to 19.97 ms (-0.07; by view -0.60, +0.70, -0.30).
+
+### 8. Final checks
+All passed on the final source, one after another: `tsc`, `test:packs` (659 checks), `verify:start`, `verify:world`, `verify:journey` (five stages with the keyboard, nothing leaks), `verify:visual -- --gpu` (1900 trees in every era), `check-dev-edition.mjs`, `build-site.mjs --url=https://github.io`, and all ten parts of `scripts/verify-upgrade.mjs`.
+**Frame time, baseline against all eight steps:**
+
+| tier | baseline | final | difference |
+|---|---|---|---|
+| high | 21.40 ms (47 fps) | 21.53 ms (46 fps) | +0.13 ms |
+| medium | 20.93 ms (48 fps) | 20.77 ms (48 fps) | -0.17 ms (8 rounds) |
+| low | 13.87 ms (72 fps) | 13.83 ms (72 fps) | -0.03 ms |
+
+Medium was measured three times: -0.07, +1.30 and, with twice the rounds, -0.17 ms. The +1.30 did not repeat and is taken for noise. Not measured: the frame time beside the house in `?world`, and per-step numbers for steps 6, 7 and 8 alone.
+- Fixed during the final checks: a quick tap on W, A, S or D did not always stop auto-walk (it was only looked for once per frame).
+- `verify:start` uses the GPU now (`--software` for the old way); it made the same checks in 3 minutes instead of about 45.
+- Known and not changed: `claude-kit/dev-names.txt` has been in git and on origin/main since 54b33f9 (2026-12-19), although `.gitignore` names it.
+
+---
+
 # PROGRESS — Fushimi Inari upgrade
 
 ## How we name things (to avoid confusion)
