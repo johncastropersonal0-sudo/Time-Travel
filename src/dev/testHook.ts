@@ -45,6 +45,7 @@ export interface TestHook {
   country: () => { stats: Record<string, unknown>; plots: number[][] };
   noFog: (on: boolean) => void;
   noSun: (on: boolean) => void;
+  blockers: (x: number, z: number, hx?: number, hz?: number) => number[];
   gateVariants: () => number;
   foxes: () => { x: number; y: number; z: number; yaw: number }[];
   pinFlies: (x: number, y: number, z: number, on?: boolean) => void;
@@ -123,6 +124,8 @@ export function installTestHook(ctx: TestContext): void {
     country: () => ({ stats: { ...world.country.stats, designs: [...world.country.stats.designs] }, plots: world.country.footprints }),
     noFog: (on) => { rig.noFog = on; },
     noSun: (on) => { rig.noSun = on; rig.reapply(); },
+    /** per era: how many cells of a 1.2 m grid over a box round (x, z) are blocked by a collider (what stands where a house could) */
+    blockers: (x, z, hx = 4, hz = 3) => [0, 1, 2, 3].map((e) => { world.colliders.setEra(e); let n = 0; for (let ix = -hx; ix <= hx; ix += 1.2) for (let iz = -hz; iz <= hz; iz += 1.2) if (world.colliders.hit(x + ix, z + iz, 0.7)) n++; world.colliders.setEra(0); return n; }),
     gateVariants: () => VARIANTS.length,
     foxes: () => world.kitsune.map((k) => ({ ...k })),
     flyProbe: () => wildlife.probe(),
